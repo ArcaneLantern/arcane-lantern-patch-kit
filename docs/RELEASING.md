@@ -62,7 +62,8 @@ node tools/alext/alext.mjs keygen <a folder outside the repository>/release.key
    every time) and stops a tag build unless the signature is a release key's over exactly that file. Any change to `catalogue/`
    after signing means signing again.
 5. **Tag** the commit `desktop-vX.Y.Z` and push the tag. The build drafts the release.
-6. **Read the draft**: both editions for each system, the three `SHA256SUMS-*.txt`, and the notes below. Then publish it.
+6. **Read the draft**: both editions for each system, and the three `SHA256SUMS-*.txt` (the build stops if an edition lacks an
+   installer the other has). Put the notes on it with `gh release edit <tag> --notes-file docs/releases/<tag>.md`, then publish it.
 
 ## The installers are not code-signed
 
@@ -81,7 +82,8 @@ sha256sum <installer>          # Linux
 
 ## Release notes
 
-Keep them to what the run records say. For each release:
+Each release's notes are a file in `docs/releases/`, named after its tag and committed before the tag. Keep them to what the
+run records say. For each release:
 
 - what is new, in a person's words;
 - **the installers are not code-signed**, and how to check them against `SHA256SUMS`;

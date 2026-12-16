@@ -1,41 +1,73 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
 
-// Writes the SHA-256 of each installer a build made, one line per file ("<sha256>  <file name>", sorted by name, as
-// sha256sum writes them), so anyone can check a download: the installers are not code-signed yet. Run by
-// .github/workflows/desktop-build.yml with tauri-action's artifactPaths (JSON lists of paths); folders in the lists (a
-// macOS .app) are left out, their archives are listed. With --into, the installers and the list are also copied into that
-// folder (a build run by hand keeps them as the run's artifact, for testers). Node.js 22 or newer; no packages.
+// The installers a build made, and their SHA-256, so anyone can check a download: the installers are not code-signed
+// yet. Run by .github/workflows/desktop-build.yml. Node.js 22 or newer; no packages.
 //
-//   node scripts/checksums.mjs [--into <folder>] <out file> '<JSON list of paths>' ['<JSON list>' ...]
+//   node scripts/checksums.mjs gather <folder> '<JSON list of paths>' ['<JSON list>' ...]
+//       Copies each installer file in the lists (tauri-action's artifactPaths) into the folder. Run it right after each
+//       edition's build: the next build empties Tauri's dmg and AppImage folders. Folders in the lists (a macOS .app)
+//       are left out, their archives are listed. A listed file that is not there stops it.
+//
+//   node scripts/checksums.mjs sums <folder> <list name> [--editions "<name>|<name>"]
+//       Writes <folder>/<list name>: "<sha256>  <file name>" for every installer in the folder, sorted by name, as
+//       sha256sum writes them. With --editions, each edition (by the start of its file names) must have the same kinds
+//       of installer as the others, or it stops: a missing installer is never left out quietly.
 
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-const args = process.argv.slice(2);
-const intoAt = args.indexOf("--into");
-const into = intoAt >= 0 ? args.splice(intoAt, 2)[1] : null;
-const [out, ...lists] = args;
-if (!out || !lists.length || (intoAt >= 0 && !into)) {
-  console.error("usage: node scripts/checksums.mjs [--into <folder>] <out file> '<JSON list of paths>' ...");
-  process.exit(2);
+function fail(text, code = 1) {
+  console.error(`checksums: ${text}`);
+  process.exit(code);
 }
-const files = new Map();
-for (const list of lists) {
-  for (const path of JSON.parse(list || "[]")) {
-    if (statSync(path, { throwIfNoEntry: false })?.isFile()) files.set(basename(path), path);
+
+const [command, folder, ...rest] = process.argv.slice(2);
+if (!folder || !["gather", "sums"].includes(command)) {
+  fail("usage: checksums.mjs gather <folder> '<JSON list>' ... | sums <folder> <list name> [--editions \"<a>|<b>\"]", 2);
+}
+
+if (command === "gather") {
+  if (!rest.length) fail("gather needs at least one JSON list of paths", 2);
+  mkdirSync(folder, { recursive: true });
+  let copied = 0;
+  for (const list of rest) {
+    for (const path of JSON.parse(list || "[]")) {
+      const st = statSync(path, { throwIfNoEntry: false });
+      if (!st) fail(`${path} is listed but not there`);
+      if (!st.isFile()) continue;
+      copyFileSync(path, join(folder, basename(path)));
+      console.log(`gathered ${basename(path)}`);
+      copied++;
+    }
   }
+  if (!copied) fail("no installer file in the lists");
+} else {
+  const listName = rest[0];
+  if (!listName) fail("sums needs the list's file name", 2);
+  const at = rest.indexOf("--editions");
+  const editions = at >= 0 ? (rest[at + 1] ?? "").split("|").filter(Boolean) : [];
+  if (!existsSync(folder)) fail(`${folder} is not there`);
+  const names = readdirSync(folder)
+    .filter((n) => !n.startsWith("SHA256SUMS") && statSync(join(folder, n)).isFile())
+    .sort();
+  if (!names.length) fail(`no installer in ${folder}`);
+  if (editions.length) {
+    const kinds = editions.map((e) =>
+      names
+        .filter((n) => n.startsWith(e))
+        .map((n) => n.slice(e.length))
+        .join("\n"),
+    );
+    const other = names.filter((n) => !editions.some((e) => n.startsWith(e)));
+    if (other.length) fail(`not of any edition: ${other.join(", ")}`);
+    kinds.forEach((k, i) => {
+      if (!k) fail(`no installer of ${editions[i]}`);
+      if (k !== kinds[0]) fail(`${editions[i]} has other installers than ${editions[0]}:\n${k}\n---\n${kinds[0]}`);
+    });
+  }
+  const lines = names.map((n) => `${createHash("sha256").update(readFileSync(join(folder, n))).digest("hex")}  ${n}`);
+  writeFileSync(join(folder, listName), `${lines.join("\n")}\n`);
+  console.log(`checksums: ${join(folder, listName)}\n${lines.join("\n")}`);
 }
-if (!files.size) {
-  console.error("checksums: no installer file in the lists");
-  process.exit(1);
-}
-const lines = [...files.keys()].sort().map((name) => `${createHash("sha256").update(readFileSync(files.get(name))).digest("hex")}  ${name}`);
-writeFileSync(out, `${lines.join("\n")}\n`);
-if (into) {
-  mkdirSync(into, { recursive: true });
-  for (const [name, path] of files) copyFileSync(path, join(into, name));
-  copyFileSync(out, join(into, basename(out)));
-}
-console.log(`checksums: ${out}\n${lines.join("\n")}`);

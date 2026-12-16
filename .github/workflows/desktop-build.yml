@@ -102,6 +102,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Each edition's installers are gathered right after its own build: the next build empties Tauri's dmg and
+      # AppImage folders.
+      - name: The full app's installers
+        shell: bash
+        run: node scripts/checksums.mjs gather installers '${{ steps.app.outputs.artifactPaths }}'
+
       # The Setup edition: the same core and interface, the Set up the loader screen alone (src-tauri/tauri.setup.conf.json).
       - uses: tauri-apps/tauri-action@v0
         id: setup
@@ -114,9 +120,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: The Setup edition's installers
+        shell: bash
+        run: node scripts/checksums.mjs gather installers '${{ steps.setup.outputs.artifactPaths }}'
+
+      # Both editions must have the same kinds of installer, or the build stops.
       - name: Checksums of the installers
         shell: bash
-        run: node scripts/checksums.mjs --into installers "SHA256SUMS-${{ runner.os }}.txt" '${{ steps.app.outputs.artifactPaths }}' '${{ steps.setup.outputs.artifactPaths }}'
+        run: node scripts/checksums.mjs sums installers "SHA256SUMS-${{ runner.os }}.txt" --editions "Arcane Lantern Patch Kit|Arcane Lantern Setup"
 
       # A build run by hand keeps its installers and their checksums as the run's artifact: the testers' builds before a tag.
       - name: The installers, for testers
@@ -132,4 +143,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.ref_name }}" "SHA256SUMS-${{ runner.os }}.txt" --clobber
+        run: gh release upload "${{ github.ref_name }}" "installers/SHA256SUMS-${{ runner.os }}.txt" --clobber
