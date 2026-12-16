@@ -1,0 +1,64 @@
+emu.py, 2026-12-16 01:18:42, ILCE-7CR 2.01 (32013_05.2025101101), firmware files from a7cr_201
+NOTE  build alboot 1.8 ab734c95a475cf58ca80f18b0272ebb8; the body's facts against the camera's own files
+PASS  the kit's files are the ones its pins name (SHA-256)
+PASS  the RAM-only route only (7 files: no installed gate, no hook, no install library); the gate names no process id
+PASS  the kit holds no key: the starter carries one EMPTY key field (no other file has one); set_key writes its 32 bytes (at 0x2d0) and nothing else
+NOTE  the camera's state words that the card's choices read, which the start-up fills (model.py): this model is a camera in the state of ogmenu-cr-v1; the reference is run in the other states too
+NOTE  appFw.so's zero tail after its code: 0x51a724f-0x51a7718, 1225 bytes; the next segment's bytes start inside its page: the loader does not lend it (core/appmem.c), so a module's code for this body goes in the code slot; emu-code-v1 writes no tail here
+PASS  the cards (badsig, cp, main, nofile, other, try, wake; the catalogue's features: big6, log-gamut-rows, open-gate-menu) under the body's policy (alb.py): main, try and wake pass; cp POLICY, other NO_TARGET, badsig SECTION_HASH; an installed gate would refuse the try-out card (TRY)
+PASS  the reference (the loader's interpreter, built for this PC with the body's header): main and try ['APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED', 'APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED'], as the modules' WHEN records read on the model (emu-state-b-v1 and any module of another state skipped); wake the same and emu-wake-v1 applied
+PASS  the reference on the model in the state of ogmenu-pal-cr-v1 (choice 1): ogmenu-pal-cr-v1 applied, ogmenu-cr-v1 skipped; the card's other modules as in the first state ['APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED', 'APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED']
+PASS  the stand-in (stand_in.c) builds in WSL
+inner: kernel trace on, filtered on process 1597 (the kernel's number) and its children
+inner: sandbox ready for ILCE-7CR 2.01; markers []; 8 s
+== the RAM-only starter itself and the two put parts (the real libraries, under qemu in busybox)
+PASS  part 2 without part 1: NOT DONE, nothing staged
+PASS  part 1 then part 2: the RAM-only gate staged on the RAM disk byte for byte (94552 bytes, its SHA-256 checked by part 2), part 1 removed
+PASS  as the kit ships it (key field empty): NO_KEY; no key and no process id written, the staged gate left
+PASS  the starter hands over its own process id (the program it is loaded into: 69 here, the camera application on a camera): app.pid holds that number and a line end
+PASS  with the emulation key: the key written byte for byte, the staged gate checked (size, SHA-256), written as al_ram.gate and removed with the staged gate and its folder (CLONE_FAILED: qemu has no CLONE_PARENT)
+PASS  no put step first: BAD_IMAGE, no gate written
+PASS  a staged gate with one bit changed: BAD_IMAGE (SHA-256), not started
+PASS  a RAM try already ran in this battery session (its lock there): REFUSED_TRIED, nothing written
+== the RAM-only try: the card "main" (big6-a7cr-v1, ppitems-blk-cr-v1, ppitems-cr-v1, ogmenu-cr-v1, ogmenu-pal-cr-v1, emu-data-v1, emu-code-v1, emu-slots-v1, emu-state-a-v1, emu-state-b-v1; 8 modules applied by the reference)
+PASS  the RAM-only gate (put in two parts, started from the stage) reads the card; INJECT makes the two slots (64 KiB + 1 MiB)
+PASS  the card reads at the first look: no marker wait (this build knows no card-driver marker of the body)
+PASS  the camera application's process id comes from the starter (app.pid); this build has no fact of it to compare; the process is im.elf with parent 1
+PASS  the probe facts are in the report (what a port of the loader to this body needs): the build's body, /version.txt, how /etc is mounted and its cluster size, no load line and no loader folder, the card node, the boot mode, the command line (11 lines)
+PASS  no module touches the coprocessor: the writer is never placed or called; no '!!' in the report
+PASS  8 modules applied, as the reference (emu-state-b-v1 skipped: the other state of choice 2); the pointer back to 0; the camera application up; no module marked WAKE, so the gate ends
+PASS  a second RAM-only gate in the same battery session ends at its own lock: nothing done
+PASS  a try-out bundle (the card "try"): the RAM-only gate applies it (8 modules)
+PASS  t4_cp (a module that writes the coprocessor, which this body's gate has no window for): the gate's bundle check gives 25 (POLICY), as alb.py's; nothing applied, no slots made, the camera application untouched
+PASS  t4_other (a bundle only for another body): the gate's bundle check gives 17 (NO_TARGET), as alb.py's; nothing applied, no slots made, the camera application untouched
+PASS  t4_badsig (one byte the bundle signs changed): the gate's bundle check gives 20 (SECTION_HASH), as alb.py's; nothing applied, no slots made, the camera application untouched
+PASS  t4_nocard: no card at all: Rule A not judged, nothing counted; nothing applied
+PASS  t4_nofile: a card without the file; nothing applied
+== the RAM-only try: the process id the starter hands over
+PASS  no app.pid (a gate started by anything but its starter): the gate ends before it reads a card or writes anything (no process id of the camera application to use); the camera application untouched
+PASS  app.pid is not a number and a line end: the gate ends before it reads a card or writes anything (no process id of the camera application to use); the camera application untouched
+PASS  app.pid names process 1: the gate ends before it reads a card or writes anything (no process id of the camera application to use); the camera application untouched
+PASS  app.pid names a process that is not there: the gate ends before it reads a card or writes anything (the camera application is not the process expected); the camera application untouched
+PASS  app.pid names the application's number with no application there: the gate ends before it reads a card or writes anything (the camera application is not the process expected); the camera application untouched
+PASS  the RAM-only gate killed as soon as the card's first place holds its new bytes: the camera application up, the pointer 0, every place of appFw.so the card writes holds its old or its new bytes (no torn place: 16 places, 3 new when it was killed)
+== the RAM-only try with a module marked WAKE (card "wake"): the gate stays; the power switch
+PASS  the card "wake": 9 applied, one of them marked WAKE: the gate stays; it names the signs of a sleep it watches (count 0, the log's clock at 2.288 s)
+PASS  a sleep that none of the signs shows: not noticed; no report, no note, nothing written; the gate stays
+PASS  switch-on 1 (both signs): the module marked WAKE is found there already (the application kept its memory): nothing written
+PASS  switch-on 2, the kernel's count of sleeps alone: noticed; nothing to write
+PASS  switch-on 3, the kernel log's clock alone: noticed; nothing to write
+PASS  switch-on 4, the module's place holding the camera's bytes again: the gate does NOT write the camera application (a pass after a switch-on never does); that module is not put back
+PASS  the camera application gone: the gate that stayed ends
+PASS  a kernel that offers neither file: the report says so for each; the first pass is as ever (9 applied) and the gate stays
+PASS  the trace: the RAM-only gate wrote the RAM disk and the camera application's memory only (3700 calls; no exec, no mount, no folder, nothing on /etc, never /dev/mem)
+inner: done (36 checks, 0 failed) in 488 s
+PASS  t4_main: the camera application's pages the reference reads or writes (17: 16 of appFw.so, 0 of its maps) and the two slots (272 pages) = the reference byte for byte (reference ['APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED', 'APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED']); im.elf: the stub in its zero tail and the status block (2, the slots), nothing else
+PASS  t4_try: the camera application's pages the reference reads or writes (17: 16 of appFw.so, 0 of its maps) and the two slots (272 pages) = the reference byte for byte (reference ['APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED', 'APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED']); im.elf: the stub in its zero tail and the status block (2, the slots), nothing else
+PASS  s_wake_0: the camera application's pages the reference reads or writes (17: 16 of appFw.so, 0 of its maps) and the two slots (272 pages) = the reference byte for byte (reference ['APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED', 'APPLIED', 'APPLIED', 'APPLIED', 'APPLIED', 'SKIPPED', 'APPLIED']); im.elf: the stub in its zero tail and the status block (2, the slots), nothing else
+PASS  t4_cp: every watched page as the camera had it (20 pages): nothing written
+PASS  t4_other: every watched page as the camera had it (20 pages): nothing written
+PASS  t4_badsig: every watched page as the camera had it (20 pages): nothing written
+PASS  t4_nocard: every watched page as the camera had it (20 pages): nothing written
+PASS  t4_nofile: every watched page as the camera had it (20 pages): nothing written
+ALL PASS (51 checks)
+  509 s

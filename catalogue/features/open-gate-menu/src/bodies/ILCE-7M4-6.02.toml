@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the A7 IV 6.02 (ILCE-7M4). Every address is checked against the camera's own files when the block is
+# built (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-7M4"
+firmware = "6.02"
+magic = 0x374d474f                      # the block's first word ("OGM7")
+design = { ntsc = "ogmenu_v7", pal = "ogmenu_pal_v7" }   # the module of each family (the names the A7 IV's card has carried)
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x17166a0                       # dlsym, as appFw.so calls it
+system_mode = 0x28ecdf8                 # returns the system mode (2 stills, 3 movie)
+file_format = 0x7feaed0                 # the movie File Format variable (6 XAVC HS 4K, 7 XAVC S 4K)
+vdf_layout = 0x35994dc                  # lock, vdf_set_yuv_layout, unlock
+relayout = 0                            # 0: the block does not ask for a fresh layout after a choice in movie mode
+page = 0x5937460                        # Movie Settings' page record (menu id 35): children at +0x70, visibility at +0x20
+page_menu_id = 35
+page_count0 = 36                        # its child count in the file
+page_count_off = 0x64                   # where the page record holds that count (its children follow at +0x70)
+page_vis_old = 0x1c9efbc                # the shared "always visible" function the page's +0x20 points to
+row_template = 0x3fea070                # a stock option row (De-Squeeze Display's Off), the template of the item's rows
+off_text = 0x21c6e1a                    # Sony's "Off"
+column = 19                             # this body's column in the shared per-product tables
+layout = "a7iv"                         # the menu records' layout (ogmenu.LAYOUTS)
+# the block uses only its labels' texts; the A7 IV's block also carries the places of an earlier version's labels (leaf 42 and its rows:
+# at_text, at_help, text, help), unused since the item became its own, kept so that its block stays the one that ran on the camera
+legacy_labels = [[0x597ba50, 0x597ba5c, 0x200a46f, 0x2008211], [0x40691f8, 0x4069200, 0x200a1eb, 0x20088cd],
+                 [0x4069278, 0x4069280, 0x200a1ea, 0x21c6a82], [0x40692f8, 0x4069300, 0x200a1e9, 0x20088cb]]
+
+[appfw.dialog]                          # Sony's dlg_etc051 ENTER handler: for a menu id it does not know, its `b.ne` goes to an assert (the camera
+site = 0x1b375d8                        # restarts); it goes to the page-return path of the Record Setting items instead, as for the ids it knows
+target_old = 0x1b37518
+target_new = 0x1b37550
+
+[appfw.containers]                      # Sony's eight menu containers, in the order its start-up fills them
+leaf = 0x7614238
+opt = 0x7614148
+om = 0x7614208
+oa = 0x76142f8
+al = 0x7614328
+dm = 0x7614358
+md = 0x7614388
+dg = 0x76141d8
+
+[appfw.inserters]                       # the range inserter of each container, called as Sony's start-up calls them
+leaf = 0x1cd0d90
+opt = 0x1cd0fe4
+om = 0x1cd1934
+oa = 0x1cd29f8
+al = 0x1cd2bec
+dm = 0x1cd253c
+md = 0x1cd2730
+dg = 0x1cd1b88
+
+[appfw.custom_key]                      # the custom-key table: the item can be put on a button (Image Quality/Rec, else Display Option)
+base = 0x3f1dbc8
+hdr = 0x3f9e140                         # tab 4 group 6: header and item count; slots of 0x11c bytes follow the count
+count = 0x3f9e148
+g0 = 0x3f1dbd8                          # tab 0's first group, Image Quality/Rec
+g0_name = 0x200606e
+ev_on = 0x21600aa                       # the press / release events of a hidden leaf (menu id 322) the event map sends to the item
+ev_off = 0x21600ab
+ev_old = 322
+event_map = 0x76142c8
+tabs = 6                                # the table's tab count
+item_bytes = 0x11c                      # one slot: a data index, then 14 key-type bytes per product column
+ref_slot = 3                            # a known slot of Display Option (Gamma Disp. Assist): its data index and this body's column bytes,
+ref_index = 0x43b                       # which the item's slot copies (offered on stills and movie keys)
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 28                           # Image Quality/Rec's slot count (full: the item takes its first dead slot)
+hdr_id = 0x3a                           # Display Option's group id; its count in the file is 5 (6 with De-Squeeze's key)
+count_min = 5
+count_max = 9
+
+[appfw.item]                            # the new item's numbers and its descriptor's fields
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+sep_alias = 5608
+sep_option = 5592
+group = 0
+screen = 0x2ed                          # the generic option page
+key_screen = 0xd4                       # the compact selector
+modal = 0x0101                          # stills and movie
+no_setting = 0x3b98                     # no model setting: Sony's open and confirm skip the model's list
+guide = 0x4e21
+desc_b8 = [0x4e21, 0xca4]
+row_tables = [0x36, 0x36, 0x29, 0x55, 0x1086, 0x12, 0x4f, 0]      # a new row's table indexes: none
+desc_off = 0x400                        # descriptor and rows in the block's data page
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]                  # Sony's own Rec Frame Rate items (two variants): in movie mode the item waits while the listed one is greyed
+items = [[0x1c32404, 0x1c834b4], [0x1c324e4, 0x1c8332c]]   # [predicate (+0x70), availability (+0xa8)]
+
+[appfw.ntsc_pal]                        # the NTSC/PAL Selector's entry in the exclusion manager's state table
+place = 0x7face08
+ntsc = [124, 4898, 4898]
+pal = [124, 4899, 4899]
+
+[libobj]
+inst = 0x170a5c
+mktext = 0x11ffec
+impl = 0x2d1158
+
+[coprocessor]
+imager = 0x12b9ce0                      # the sensor control object: +0x684 the drive-parameter object, +0x15c its records
+ctrl_drvparam = 0x684
+rec = 0x15c
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie
+
+[coprocessor.dmm]                       # the coprocessor's memory manager, as the kit's raw write buffer step reads it
+globals = 0x01472000                    # the page that holds its pointers
+workspace = 0xabc                       # +: the start of its workspace
+units = 0x610                           # +: its unit objects, ws_units_at into the workspace
+ws_units_at = 0x107e0
+n_obj = 0x580                           # unit objects in the pool
+obj = 0x50                              # one unit object's bytes
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+dmm = "dmmwb4688_v1"
+screen = "lcdfill_v2"
+
+[families.ntsc]
+mode = 0x8c0
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_v3", l16 = "outsz2560_v1", l19 = "ogfile2560_hs_s_v2", formats = [6, 7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_v1", l16 = "og57cp_v3", l19 = "ogfile57r300m1_v4", formats = [6, 7] },
+  { name = "6.9K 1.6x", label = "6.9K 1.6x", l5 = "ogan7008_v1", l16 = "ogan69cp_v1", l19 = "ogfile69_v1", formats = [6, 7] },
+]
+
+[families.pal]
+mode = 0x880
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq880_v1", l16 = "outsz2560_v1", l19 = "ogfile2560_hs_s_v2", formats = [7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_v1", l16 = "og57cp_v3", l19 = "ogfile57r300m1_v4", formats = [7] },
+]
+
+[[free]]                                # a byte the camera sets itself: its other value is accepted in these states
+area = "coprocessor"
+address = 0x143c9b8
+value = 3
+states = [0, 1]

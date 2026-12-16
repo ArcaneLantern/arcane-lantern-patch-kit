@@ -1,0 +1,28 @@
+model = "ILCE-1"
+id = "a1"
+name = "A1"
+full_name = "Alpha 1"
+family = "bionz-xr"
+line = "Alpha"
+order = 8
+firmware = ["4.00"]
+kit = "a1-open-gate-test"
+stage = "Diagnostic tests"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[menus]
+version = "MENU › Setup › Setup Option › Version"
+usb = "MENU › Setup › USB › USB Connection Mode"
+
+[plans]
+og4k = "test"
+loader = "emulated"

@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the ZV-E1 2.02. Every address is checked against the camera's own files when the block is built
+# (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the A7 IV's and the A7C II's, through a map of this body's util_instance slots
+# onto the A7C II's (it gives the 15 slots the ZV-E1 kit's De-Squeeze menu contributors, TaoirTTV and Maximapple, found by behaviour in
+# Sony's menu code), and every place equals theirs where they named it. This body's menu records differ from the A7C II branch's:
+# its option rows have no alias word (layout "zve1": text at +4, the product columns at +0x1c), so its start-up fills no option /
+# alias maps; its custom-key groups hold 24 slots; the key screen is 0xc5 (the same record as the A7C II's 0xd4); the item borrows
+# the key events of the hidden "Viewfinder Magnifi." leaf (this body has no "Shooting for HDR" leaf), as the contributors' menu does.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ZV-E1"
+firmware = "2.02"
+magic = 0x315a474f                      # the block's first word ("OGZ1")
+design = { ntsc = "ogmenu_zv_v1", pal = "ogmenu_pal_zv_v1" }   # the module of each family
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x17de7c0
+system_mode = 0x28a6740
+file_format = 0x7e47ea0
+vdf_layout = 0x33a3558
+relayout = 0
+page = 0x552fbf0
+page_menu_id = 35
+page_count0 = 36
+page_count_off = 0x60
+page_vis_old = 0x1d2dcf4
+row_template = 0x54818c0
+off_text = 0x21c6e1a
+column = 13
+layout = "zve1"
+
+[appfw.dialog]
+site = 0x1be1438
+target_old = 0x1be1304
+target_new = 0x1be13b0
+
+[appfw.containers]
+leaf = 0x75ca348
+opt = 0x75ca258
+om = 0x75ca318
+dg = 0x75ca2e8
+dm = 0x75ca408
+md = 0x75ca438
+
+[appfw.inserters]
+leaf = 0x1d5d254
+opt = 0x1d5d4a8
+om = 0x1d5ddf8
+dg = 0x1d5e04c
+dm = 0x1d5ea00
+md = 0x1d5ebf4
+
+[appfw.custom_key]
+base = 0x3ab7550
+hdr = 0x3b1a578
+count = 0x3b1a580
+g0 = 0x3ab7560
+g0_name = 0x200606e
+ev_on = 0x21600a0
+ev_off = 0x21600a1
+ev_old = 999
+event_map = 0x75ca3d8
+tabs = 6
+item_bytes = 0x110
+ref_slot = 2
+ref_index = 0x3f3
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 24
+hdr_id = 0x38
+count_min = 4
+count_max = 8
+
+[appfw.item]
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+group = 0
+screen = 0x2cf
+key_screen = 0xc5
+modal = 0x0101
+no_setting = 0x31d6
+guide = 0x420f
+desc_b8 = [0x420f, 0x9b8]
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]
+items = [[0x1cc6208, 0x1d1d8ac], [0x1cc62e8, 0x1d1d724]]
+
+[appfw.ntsc_pal]
+place = 0x7e11d48
+ntsc = [109, 4424, 4424]
+pal = [109, 4425, 4425]
+
+[libobj]
+inst = 0x174428
+mktext = 0x123a58
+impl = 0x2eb9a0
+
+[coprocessor]
+imager = 0x17f1f64                      # the sensor control object (the ZV-E1 kit, L5): +0x684 the drive-parameter object, +0x170 its records
+ctrl_drvparam = 0x684
+rec = 0x170
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[coprocessor.dmm]                       # the coprocessor's memory manager, as the kit's raw write buffer step (L13) reads it
+globals = 0x019cf000                    # the page that holds its pointers
+workspace = 0x8f0                       # +: the start of its workspace
+units = 0x444                           # +: its unit objects, ws_units_at into the workspace
+ws_units_at = 0x107e0
+n_obj = 0x580                           # unit objects in the pool
+obj = 0x50                              # one unit object's bytes
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+dmm = "dmmwb_zv_v1"                     # L13: the movie raw write buffer's size (one word)
+screen = "lcdfill_zv_v2"                # S16: the whole 3:2 picture on the 3:2 rear screen, and the focus-frame rectangles
+
+# The state is the kit's default apply (L13, L5, L16, M19; on a PAL camera P5 for L5), which recorded 3840 x 2560 in XAVC HS 4K 24p
+# on one ZV-E1 (2026-11-24); the PAL steps are a contributor's (contrib/zv-e1/pal25). 4K 24p is drive mode 0x8c0, 4K 25p 0x820.
+[families.ntsc]
+mode = 0x8c0
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zv_v2", l16 = "outsz2560_zv_v1", l19 = "ogfile2560_hs_s_zv_v2", formats = [6, 7] },
+]
+
+[families.pal]
+mode = 0x820
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zv_pal25_v1", l16 = "outsz2560_zv_v1", l19 = "ogfile2560_hs_s_zv_v2", formats = [7] },
+]

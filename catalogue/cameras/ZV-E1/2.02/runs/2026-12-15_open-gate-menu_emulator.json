@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_zv_v1",
+ "date": "2026-12-15",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries this module and its PAL counterpart, the De-Squeeze menu and five test modules: the module applied as the loader's own interpreter applies it, after its WHEN record read the NTSC state, the PAL module skipped, and the memory the gate left equals it byte for byte. Its state is the ZV-E1 kit's 3840x2560 (XAVC HS 4K 24p recorded on one ZV-E1 over the USB kit); the block puts the raw write buffer's one word itself on stills, as that kit's step does. Its block's cases (118 per family) and Sony's own menu code of this body run on it (133 checks per family) pass. This body's menu records differ from the A7C II's (rows without an alias word, 24 custom-key slots per group, key screen 0xc5); nothing of the menu has run on a ZV-E1.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-15 (loader/bodies/ZV-E1/2.02/RESULT_emu_1.8_ab734c95.txt)"
+}

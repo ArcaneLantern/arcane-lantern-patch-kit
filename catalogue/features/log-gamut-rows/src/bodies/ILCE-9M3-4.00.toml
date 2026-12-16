@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Log and gamut rows' places in the A9 III 4.00 (ILCE-9M3). Every address is checked against the camera's own files when the block is
+# built (src/pp.py): the code at a function, the record at a table, the words in the coprocessor's image and in the colour item.
+# Each place was found in the firmware the same way as the A7 IV's, and each way gives the A7 IV's own values on the A7 IV 6.02.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-9M3"
+firmware = "4.00"
+magic = 0x33395050                      # the block's first word ("PP93")
+design = { block = "ppitems_blk_93_v1", hook = "ppitems_93_v1" }   # the two modules: the block, then the jumps through its slot
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x17bc4e0                       # dlsym, as appFw.so calls it
+# Sony's eight Picture Profile list helpers: fill the Gamma / Color Mode lists, the colour flags, the getter, value -> row, row -> value
+helpers = { gfill = 0x1ca6800, cfill = 0x1ca6904, cflags = 0x1ca69a8, get = 0x1ca6d90, gtorow = 0x1ca6ed8, ctorow = 0x1ca6f48, gval = 0x1ca6fd4, cval = 0x1ca7028 }
+slot_g = 0x54d0438                      # RELRO slot -> the gamma rows {key, list id, text} (the block's copy takes its place)
+slot_c = 0x54b4e08                      # RELRO slot -> the colour rows
+g_rows = 0x552fec8
+c_rows = 0x552ff80
+g_nrows = 15
+c_nrows = 12
+g_cap = 15                              # the lists' room: past it the two new rows are served by the getter
+c_cap = 12
+g_key = 10                              # S-Log3's key in the gamma rows
+c_key = 9                               # S-Gamut3's key in the colour rows
+alias = { gamma = [16, 17], colour = [57, 58] }   # the new rows' list ids (no row of Sony's has them)
+gamma_id = 0xea9                        # the filter's item ids for Gamma and Color Mode
+colour_id = 0xfb1
+g_title = 0x200a9b1                     # the lists' title and help texts
+g_help = 0x21c6b93
+c_title = 0x21c635c
+cfl_base = 0x15                         # a profile record's colour flag bytes start here
+hdr_word = 0x12f                        # the lists' header word +0x0c
+mode = 0x190199c                        # the system mode; the colour mode
+filter = 0x289a020                      # the menu filter (item id, key, mode, 0)
+get_fail = 0x1ca6e28                    # the getter's own failure path for other kinds (its messages, then 0): the block calls it as it is
+edit_pp = 0x7b924b0                     # the profile the edit screen shows
+cb0_table = 0x397e130                   # the getter's jump table (signed bytes) and its base
+cb0_base = 0x1ca6db4
+cflags_form = "fixed"                   # Sony's colour flags helper writes the record's bytes in its own order (no jump table); the block runs it, then adds the alias rows' flags
+# return addresses of the value -> row calls the block knows (edit screen, second screen, the profile list) and of the commits
+lr = { LR_EDIT_G = 0x2287064, LR_EDIT_C = 0x22870bc, LR_SCR2_G = 0x228505c, LR_SCR2_C = 0x22850b4, LR_COMMIT_G = 0x2286b50, LR_COMMIT_C = 0x2286bcc }
+scr2_reg = 25                           # the register the second screen keeps profile - 1 in (x24 on the A7 IV)
+preview_lr = 0x22867b0                  # the colour preview's row -> value call (not a commit)
+profile_calls = [[0x2287014, 0x2285fcc], [0x2285fd4, 0x2853284]]   # the edit screen's profile number: bl target at site
+send = 0x3331294                        # Sony's PID_SET_PICTURE_PROFILE sender, its one caller, the profile arrays it reads at x0 +
+send_caller = 0x32c9d94
+seq_gamma = 0x34
+seq_colour = 0x194
+send_words = [[0x5c, 0xb9400001], [0x11c, 0xb9400400], [0x10, 0x9102e005], [0x14, 0x91023004], [0x20, 0x91018003]]
+send_packer = [0x120, 0x3319c18]        # the packer call that takes the active profile
+send_guard = [0x54, 12]                 # the sender's bytes the jumps module guards (+0x54, 12 bytes)
+
+[libobj]
+inst = 0x171668                         # ResourceManager::sys_getInstance, the text maker, the resource manager's implementation
+mktext = 0x120c98
+impl = 0x2d3180
+
+[coprocessor]
+curve = 0x10a3264                       # the S-Log3 source table, number 31, variant 6
+table_stride = 0x240                    # the distance between this number's variants
+tone_ptrs = 0x13b9820                   # the pointer table's entries for variants 5 and 6
+colour_item = 0x1832850                 # where the colour item 0x02a4000d (0x7000 bytes) is in RAM
+sg3 = 0x1838f8c                         # its S-Gamut3 and S-Gamut3.Cine tables (13 rows of 6 numbers)
+sg3c = 0x1838ef0
+save_form = "rows"                      # the save list as rows {id, address, size} in the image
+save_rows = 0xdf5a94                    # the save rows {id, address, size} in the image, copied to RAM at start-up
+save_ram_ids = 0x1839f50                # the RAM copies the saves walk: ids, then sources
+save_ram_srcs = 0x1839fa8
+save_n = 21                             # the save list's items (19 on the A7 IV)
+save_id = 0x1839f84                     # id 13: 0 while the S-Gamut3 table is not Sony's, so no save writes the colour item
+guards = [
+  { at = 0x10a3244, len = 8, from = "image", why = "the table before it (S-Log3 variant 5): its maximum and minimum" },
+  { at = 0x10a3468, len = 12, from = "image", why = "this table's 12 division codes" },
+  { at = 0x10a347c, len = 4, from = "image", why = "this table's flags word (table number 31)" },
+  { at = 0x10a34a4, len = 16, from = "image", why = "the first four outputs of the table after it (number 32)" },
+  { at = 0x13b9820, len = 8, from = "image", why = "the pointer table's entries for S-Log3 variants 5 and 6" },
+  { at = 0x1838eb0, len = 16, from = "colour", why = "the colour item's white-balance breakpoints 0..3" },
+  { at = 0x1838ec0, len = 16, from = "colour", why = "the colour item's white-balance breakpoints 4..7" },
+  { at = 0x1838ed0, len = 16, from = "colour", why = "the colour item's white-balance breakpoints 8..11" },
+  { at = 0x1838ee0, len = 16, from = "colour", why = "the colour item's breakpoint 12 and padding" },
+  { at = 0x7ab788, len = 16, from = "image", why = "the colour matrix lookup's first bytes" },
+  { at = 0x1839f7c, len = 8, from = "ids", why = "save list ids 11, 12" },
+  { at = 0x1839f88, len = 32, from = "ids", why = "save list ids 14..20 and its end" },
+  { at = 0x1839fa8, len = 84, from = "srcs", why = "save list sources 0..20" },
+  { at = 0x2451f4, len = 16, from = "image", why = "the one-item save" },
+  { at = 0x245280, len = 16, from = "image", why = "the save of every item" },
+  { at = 0x5b2510, len = 16, from = "image", why = "the multi write (walks the list to its 0)" },
+  { at = 0x245034, len = 16, from = "image", why = "the start-up copy of the save rows to RAM" },
+]

@@ -1,0 +1,9 @@
+{
+ "about": "The one file the app needs from Sony-PMCA-RE (ma1co, MIT licence), and that project's licence, pinned by commit and SHA-256. The release build fetches them (scripts/fetch-login-keys.mjs) and packs them into the installer; the repository holds neither file.",
+ "source": "https://github.com/ma1co/Sony-PMCA-RE",
+ "commit": "a82f5baaa8e9c3d9f28f94699e860fb2e48cc8e0",
+ "files": {
+  "pmca/usb/constants.py": {"bytes": 12369, "sha256": "94bf081d3c1a51a60cf8fc214dce25a491413d4d786716460fde3fba832eb692"},
+  "LICENSE.txt": {"sha256": "a485f27d0b22eb7fd9b9419795695d0a1750ea32c961d11c1dd8ddade564dedf"}
+ }
+}

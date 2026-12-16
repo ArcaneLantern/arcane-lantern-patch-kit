@@ -1,0 +1,27 @@
+model = "ILCE-7C"
+id = "a7c"
+name = "A7C"
+full_name = "Alpha 7C"
+family = "bionz-x"
+line = "Alpha"
+order = 7
+firmware = ["2.03"]
+kit = "a7c-open-gate-test"
+kit_version = "1"
+stage = "Read-only check"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[menus]
+version = "MENU › Setup › Version"
+usb = "MENU › Setup › USB Connection"
+
+[plans]

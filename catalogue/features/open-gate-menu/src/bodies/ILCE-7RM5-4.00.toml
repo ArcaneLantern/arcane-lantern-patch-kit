@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the A7R V 4.00 (ILCE-7RM5). Every address is checked against the camera's own files when the block is
+# built (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the A7 IV's, and each way gives the A7 IV's own values on the A7 IV 6.02. This
+# body's menu code is the A7 IV's (the same 5,591 options, records and virtual functions; the same row-function tables).
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-7RM5"
+firmware = "4.00"
+magic = 0x3152474f                      # the block's first word ("OGR1")
+design = { ntsc = "ogmenu_r5_v1", pal = "ogmenu_pal_r5_v1" }   # the module of each family
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x16dac90
+system_mode = 0x28a3c28
+file_format = 0x7f1cc48
+vdf_layout = 0x35016cc
+relayout = 0
+page = 0x586c460
+page_menu_id = 35
+page_count0 = 36
+page_count_off = 0x64
+page_vis_old = 0x1c5fe6c
+row_template = 0x3f56080
+off_text = 0x21c6e1a
+column = 16
+layout = "a7iv"
+
+[appfw.dialog]
+site = 0x1af84d0
+target_old = 0x1af8410
+target_new = 0x1af8448
+
+[appfw.containers]
+leaf = 0x7546010
+opt = 0x7545f20
+om = 0x7545fe0
+dg = 0x7545fb0
+dm = 0x7546130
+md = 0x7546160
+oa = 0x75460d0
+al = 0x7546100
+
+[appfw.inserters]
+leaf = 0x1c91c40
+opt = 0x1c91e94
+om = 0x1c927e4
+dg = 0x1c92a38
+dm = 0x1c933ec
+md = 0x1c935e0
+oa = 0x1c938a8
+al = 0x1c93a9c
+
+[appfw.custom_key]
+base = 0x3e89bd8
+hdr = 0x3f0a150
+count = 0x3f0a158
+g0 = 0x3e89be8
+g0_name = 0x200606e
+ev_on = 0x21600aa
+ev_off = 0x21600ab
+ev_old = 322
+event_map = 0x75460a0
+tabs = 6
+item_bytes = 0x11c
+ref_slot = 3
+ref_index = 0x43b
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 28
+hdr_id = 0x3a
+count_min = 5
+count_max = 9
+
+[appfw.item]
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+sep_alias = 5608
+sep_option = 5592
+group = 0
+screen = 0x2ed
+key_screen = 0xd4
+modal = 0x0101
+no_setting = 0x39fc
+guide = 0x4c85
+desc_b8 = [0x4c85, 0xca4]
+row_tables = [0x36, 0x36, 0x29, 0x55, 0x1086, 0x12, 0x4f, 0]
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]
+items = [[0x1bf32b4, 0x1c44364], [0x1bf3394, 0x1c441dc]]
+
+[appfw.ntsc_pal]
+place = 0x7edebe0
+ntsc = [124, 4898, 4898]
+pal = [124, 4899, 4899]
+
+[libobj]
+inst = 0x170acc
+mktext = 0x12005c
+impl = 0x2d2160
+
+[coprocessor]
+imager = 0x1774e9c                      # the sensor control object (the A7R V kit, R5): +0x690 the drive-parameter object, +0x160 its records
+ctrl_drvparam = 0x690
+rec = 0x160
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+screen = "lcdfill_a7r5_v1"              # the A7R V kit's rear-screen step (S16): the 3:2 screen filled with the whole picture, the focus frames
+                                        # no raw write buffer step: the stock buffer holds the 3,188-row stage (the A7R V kit's helper notes)
+
+# The state is the kit's open_gate_full apply without De-Squeeze (R5, C16, L16, L19, I19, S16), the run that worked on an A7R V 4.00
+# (XAVC HS 4K at 23.98p, full frame; the kit's README and RAN_ON_BODY). R5's stored records are those of both full-frame 4K modes, 0x8c0
+# and 0x880, each in the camera's timing variant (60 Hz, 50 Hz): the kit writes both, so each family writes both (mode, mode2). C16 (the
+# full-height fine window) goes on top of R5: two of its bytes are R5's changed bytes. I19 (XAVC S-I 4K) is part of that run; the item
+# still allows only XAVC HS 4K and XAVC S 4K (6, 7), as on the other bodies: S-I with this window has not run.
+[families.ntsc]
+mode = 0x8c0
+mode2 = 0x880
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560_a7r5_v1", l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1"], l19 = ["ogfile2560_hs_s_a7r5_v2", "ogfilesi2560_a7r5_v1"], formats = [6, 7] },
+]
+
+[families.pal]                          # the same steps on a PAL camera (25p): R5's 50 Hz variant; not run on a PAL A7R V. XAVC S 4K only, as
+mode = 0x880                            # on the other bodies' PAL families (on the A7 IV only XAVC S 4K has 25p)
+mode2 = 0x8c0
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560_a7r5_v1", l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1"], l19 = ["ogfile2560_hs_s_a7r5_v2", "ogfilesi2560_a7r5_v1"], formats = [7] },
+]

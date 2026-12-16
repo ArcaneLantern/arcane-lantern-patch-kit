@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+blank_issues_enabled: true
+contact_links:
+  - name: How reports work
+    url: https://github.com/ArcaneLantern/arcane-lantern-patch-kit#reporting
+    about: What the app puts in a report, what it takes out, and how a test result reaches the support matrix.

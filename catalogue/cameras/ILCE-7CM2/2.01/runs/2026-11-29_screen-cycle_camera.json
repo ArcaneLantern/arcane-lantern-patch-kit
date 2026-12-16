@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "screen-cycle",
+ "design": "lcdcycle_c2_v1",
+ "date": "2026-11-29",
+ "on": "camera",
+ "who": "Arcane Lantern (owner's report)",
+ "route": "usb-kit",
+ "result": "fails",
+ "seen": "The C2 key did not cycle the rear screen's preview on an A7C II. The kit then made the cycle a choice that is off unless asked for.",
+ "ref": "owner's report, 2026-11-29"
+}

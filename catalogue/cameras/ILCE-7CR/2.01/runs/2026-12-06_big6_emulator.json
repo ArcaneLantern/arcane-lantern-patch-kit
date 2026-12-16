@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "big6",
+ "design": "big6_a7cr_v1",
+ "date": "2026-12-06",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The kit's libraries apply and put back the three bytes in the kit's emulation, on this firmware's appFw.so.",
+ "ref": "Arcane Lantern's emulator check, 2026-12-06"
+}

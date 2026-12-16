@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "files": {
+    "includes": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.mjs", "vite.config.ts"]
+  },
+  // The formatter is off for now: turning it on reflows every file, which is a change of its own.
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        // Lists drawn here are fixed tables in a fixed order (pins, plan steps); they never reorder.
+        "noArrayIndexKey": "off"
+      },
+      "complexity": {
+        // House style for short handlers: onClick={() => (save(), close())}.
+        "noCommaOperator": "off"
+      },
+      "style": {
+        // Used on look-ups in fixed tables that always hold the key.
+        "noNonNullAssertion": "off"
+      },
+      "a11y": {
+        // Our own controls count as controls inside a <label>.
+        "noLabelWithoutControl": { "level": "error", "options": { "inputComponents": ["Checkbox", "Switch", "Input"] } }
+      }
+    }
+  }
+}

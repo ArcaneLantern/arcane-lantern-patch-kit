@@ -1,0 +1,125 @@
+{
+ "$comment": "Made by features/big6/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "big6",
+ "model": "ILCE-7M4",
+ "firmware": "6.02",
+ "recipe": {
+  "file": "features/big6/recipe.py",
+  "version": 1,
+  "build": "ab422ada156d8e62d9ae363bc94c2f43"
+ },
+ "inputs": {
+  "design": "big6_v1",
+  "design_build": "bcbdef84076e24a286b90a3b19d6a50a",
+  "ported_from": null,
+  "guards": "table",
+  "column": 19,
+  "columns": 20,
+  "fx2_column": 1,
+  "menu_class": {
+   "name": "LS",
+   "feature_index": 26,
+   "getter": "0x183ee0c",
+   "column_site": "0x1c0bffc"
+  },
+  "item": "0x3f92e68",
+  "data_index": 1418,
+  "movie_item": "0x3f929f8",
+  "group": {
+   "slot": 7,
+   "menu_group": 52,
+   "count": 13
+  },
+  "table": {
+   "addr": "0x3f1dbc8",
+   "tabs": 6
+  },
+  "leaf": "0x5908e00",
+  "events": [
+   "0x2160028",
+   "0x2160029"
+  ],
+  "opener": "0x1bc3f84",
+  "opener_slot": "0x58ec9e8",
+  "model_id": "0x362e",
+  "note": "Read in this firmware's appFw.so: HOME is tab 4, group 0, slot 7 of Sony's custom-key table. The key lists and events were emulated; that the HOME press reaches Sony's opener was inferred from the FX2 (the same code), then seen on a camera."
+ },
+ "files": {
+  "appFw.so": "1e1b9202eaa69198f20df03dbfdab2f103b206cc4ebcd2e7bd817e6a710018a2"
+ },
+ "target": {
+  "model": "ILCE-7M4",
+  "firmware": "6.02",
+  "version_txt": "30181_18.2026041801",
+  "modules": [
+   {
+    "name": "big6_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x0",
+      "bytes": "7f454c46020101030000000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f1dbc8",
+      "bytes": "06000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f92698",
+      "bytes": "34000000656000020d000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f92e68",
+      "bytes": "8a050000"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f92f7c",
+      "old": "00",
+      "new": "01"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f92f7d",
+      "old": "00",
+      "new": "01"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f92f81",
+      "old": "00",
+      "new": "01"
+     }
+    ]
+   }
+  ]
+ }
+}

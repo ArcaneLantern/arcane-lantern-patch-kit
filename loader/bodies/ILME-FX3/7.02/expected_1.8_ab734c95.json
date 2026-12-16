@@ -1,0 +1,37 @@
+{
+ "$comment": "What loader/build.py must make for this body, byte for byte: sizes and SHA-256 of version 1.8. Written by loader/emu/emu.py after the whole emulation passed on the body's own files (RESULT_emu_1.8_ab734c95.txt beside it). No key is built in.",
+ "build": "alboot",
+ "version": "1.8",
+ "build_id": "ab734c95a475cf58ca80f18b0272ebb8",
+ "core_api": 4,
+ "files": {
+  "algate_ram": {
+   "size": 94552,
+   "sha256": "0c90f4950a4901347352b70e3e5b240f22f25be01bedc6c82aa1edd47e1190de"
+  },
+  "cpw.bin": {
+   "size": 744,
+   "sha256": "1cb8db6991823c71d14a146ed335c38d0038dc8fe8f7df5e3a45da762ad2569d"
+  },
+  "inject_stub.bin": {
+   "size": 192,
+   "sha256": "f34b803dcef6b2082b610235024ce369dc74328a026c9b800470506117a0ebc1"
+  },
+  "libJit_alprobe.so": {
+   "size": 9376,
+   "sha256": "cbab7054a491d7de662028702cf5bd817c6591dd3e1cbadb4507fd17aa725e21"
+  },
+  "libJit_alput1_ram.so": {
+   "size": 51168,
+   "sha256": "aed478ad5688620e394520a957a5cfdfdf08d09d236176556a9b852ae9e12497"
+  },
+  "libJit_alput2_ram.so": {
+   "size": 52928,
+   "sha256": "ffd61a4ddd3f459455a8582667c01e98341605bbc99ae7c067c78210d5426d46"
+  },
+  "libJit_alstart.so": {
+   "size": 8936,
+   "sha256": "074b9afe78b20fc100e2cc1526f183422e895097c11171150b906e9315fee748"
+  }
+ }
+}

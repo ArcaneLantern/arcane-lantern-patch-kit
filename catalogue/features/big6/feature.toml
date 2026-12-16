@@ -1,0 +1,18 @@
+id = "big6"
+name = "Big 6 Home Screen on a movie custom key"
+version = "1.0.0"
+category = "menu"
+summary = "Offers Sony's HOME function on the movie custom keys, so a key opens the Big 6 Home Screen as on the FX2. Movie only; three bytes."
+class = "data"
+when = ["session"]
+routes = ["card", "ram"]
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

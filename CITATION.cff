@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use or build on this work, credit Arcane Lantern (https://github.com/ArcaneLantern) and the contributors named in NOTICE, and keep the GPL-3.0-only licence and the NOTICE terms."
+type: software
+title: "Arcane Lantern Patch Kit"
+authors:
+  - name: "Arcane Lantern"
+    website: "https://github.com/ArcaneLantern"
+license: GPL-3.0-only
+repository-code: "https://github.com/ArcaneLantern/arcane-lantern-patch-kit"
+url: "https://github.com/ArcaneLantern"
+references:
+  - type: software
+    title: "Sony-PMCA-RE"
+    authors:
+      - alias: "ma1co"
+    license: MIT
+    repository-code: "https://github.com/ma1co/Sony-PMCA-RE"
+    notes: "The engine speaks the camera's USB service protocol and computes its login as Sony-PMCA-RE does; the installers pack its pmca/usb/constants.py and licence."
+  - type: software
+    title: "libwdi"
+    authors:
+      - name: "Pete Batard"
+    license: LGPL-3.0
+    repository-code: "https://github.com/pbatard/libwdi"
+    notes: "The Windows driver install follows it."

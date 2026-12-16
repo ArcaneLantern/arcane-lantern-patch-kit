@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "desqueeze-menu",
+ "design": "dsqmenu_zv_v1",
+ "date": "2026-11-29",
+ "on": "camera",
+ "who": "Maximapple (contributor)",
+ "route": "usb-kit",
+ "result": "works",
+ "seen": "On one ZV-E1 2.02, on PAL after the 25p open-gate state and again on NTSC after the open-gate state (2026-11-29 and 30): the step's read-only check said ready, the apply was done without a restart, Display Option showed the nine choices in stills and in movie, they reframed the preview, and the item worked on a custom key. The put back was done: the item gone, the custom key doing nothing, nothing frozen, and the check read stock again. Clips recorded with a ratio chosen were not looked at.",
+ "ref": "zve1-open-gate-test pull request 27 (contrib/zv-e1/dsq/README.md)"
+}

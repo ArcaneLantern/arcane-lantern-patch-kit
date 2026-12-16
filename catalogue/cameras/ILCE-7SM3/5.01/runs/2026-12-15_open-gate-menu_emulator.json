@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_s3_v1",
+ "date": "2026-12-15",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries this module, Big 6 and five test modules: the module applied as the loader's own interpreter applies it, after its WHEN record read the NTSC state, and the memory the gate left equals it byte for byte. This body has an NTSC module only (its kit's open gate is 23.98p). Its block's cases (96) and Sony's own menu code of this body run on it (128 checks) pass.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-15 (loader/bodies/ILCE-7SM3/5.01/RESULT_emu_1.8_ab734c95.txt)"
+}

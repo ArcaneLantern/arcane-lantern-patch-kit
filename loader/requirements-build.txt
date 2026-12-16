@@ -1,0 +1,3 @@
+# What loader/build.py needs. The zig version is part of the build: another version may give other bytes.
+ziglang==0.13.0
+capstone>=5.0

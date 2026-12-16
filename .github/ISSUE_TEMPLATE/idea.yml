@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# An idea for the app or a camera. The app fills this form in; the field ids match apps/desktop/src/lib/report.ts.
+name: Idea
+description: Something you would like the app or a camera to do.
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The app's report
+      description: Which app version and camera you have, made by the app. You can leave it out.
+    validations:
+      required: false

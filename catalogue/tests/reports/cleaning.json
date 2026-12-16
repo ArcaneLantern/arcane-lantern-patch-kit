@@ -1,0 +1,65 @@
+{
+ "about": "What a report's cleaning takes out. Two cleaners do it: the app's (apps/desktop/src/lib/report.ts, clean) before a report is shown, and the catalogue's (catalogue/tools/catalogue.py, clean_text) on what a tester wrote. Both must turn every `in` here into its `out`, and leave every `out` as it is when it is cleaned again. Every value is made up.",
+ "cases": [
+  {
+   "name": "a serial number in a tag",
+   "in": "<SerialNumber>3812345</SerialNumber> and <camera:serial>0099887</camera:serial>",
+   "out": "<SerialNumber>[serial removed]</SerialNumber> and <camera:serial>[serial removed]</camera:serial>"
+  },
+  {
+   "name": "a serial number after a name",
+   "in": "serial: 0123ABCD, Serial Number = \"99887766\", S/N=AB12CD34; serial no: 'X 1'",
+   "out": "serial: [serial removed], Serial Number = [serial removed], S/N=[serial removed]; serial no: [serial removed]"
+  },
+  {
+   "name": "a USB descriptor's serial line",
+   "in": "  iSerial                 3 0123456789AB",
+   "out": "  iSerial                 3 [serial removed]"
+  },
+  {
+   "name": "a Windows device instance",
+   "in": "USB\\VID_054C&PID_0DA5\\5A1B2C3D4E5F is the camera",
+   "out": "USB\\VID_054C&PID_0DA5\\[serial removed] is the camera"
+  },
+  {
+   "name": "a MAC address, with colons or dashes",
+   "in": "wifi 00:1A:2b:3C:4d:5E and 00-1a-2B-3c-4D-5e",
+   "out": "wifi [MAC removed] and [MAC removed]"
+  },
+  {
+   "name": "a Windows user folder, the rest of the path kept",
+   "in": "C:\\Users\\jane.doe\\Desktop\\kit and c:/Users/jane/x and D:\\Documents and Settings\\kim\\y",
+   "out": "C:\\Users\\[you]\\Desktop\\kit and c:/Users/[you]/x and D:\\Documents and Settings\\[you]\\y"
+  },
+  {
+   "name": "a home folder on macOS or Linux",
+   "in": "/home/sam/kit and \"/Users/kim/kit\" and path=/home/lee",
+   "out": "/home/[you]/kit and \"/Users/[you]/kit\" and path=/home/[you]"
+  },
+  {
+   "name": "a key-sized run of hex",
+   "in": "k=a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5 end",
+   "out": "k=[long hex removed] end"
+  },
+  {
+   "name": "a key-sized run of hex with spaces",
+   "in": "bytes 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f 7f then text",
+   "out": "bytes [long hex removed] then text"
+  },
+  {
+   "name": "a key-sized run of escaped bytes",
+   "in": "b'\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41\\x41'",
+   "out": "b'[long hex removed]'"
+  },
+  {
+   "name": "the short hex a log needs is kept",
+   "in": "build 6e3881bef4e79192755008b689918250 guard 0x1234 = 8a05 USB 054C:0336 at 0x3f92f7c",
+   "out": "build 6e3881bef4e79192755008b689918250 guard 0x1234 = 8a05 USB 054C:0336 at 0x3f92f7c"
+  },
+  {
+   "name": "plain words are kept",
+   "in": "The key opens the Big 6 Home Screen. The serial port was not used, and the series is fine.",
+   "out": "The key opens the Big 6 Home Screen. The serial port was not used, and the series is fine."
+  }
+ ]
+}

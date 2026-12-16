@@ -1,0 +1,81 @@
+{
+ "$comment": "Made by features/nr-spatial-off/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "nr-spatial-off",
+ "model": "ILCE-7M4",
+ "firmware": "6.02",
+ "recipe": {
+  "file": "features/nr-spatial-off/recipe.py",
+  "version": 1,
+  "build": "491e61249e151e88be37b3ddbf993eb4"
+ },
+ "inputs": {
+  "design": "nrsoff_v1",
+  "design_build": null,
+  "from": "the kit's helper tables for nrsoff_v1, through loader/tools/menu_bundle.py",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1a3918c",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1a39188",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ],
+  "note": ""
+ },
+ "files": {
+  "appFw.so": "1e1b9202eaa69198f20df03dbfdab2f103b206cc4ebcd2e7bd817e6a710018a2"
+ },
+ "target": {
+  "model": "ILCE-7M4",
+  "firmware": "6.02",
+  "version_txt": "30181_18.2026041801",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1a3918c",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1a39188",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ]
+ }
+}

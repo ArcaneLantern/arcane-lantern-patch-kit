@@ -1,0 +1,5 @@
+out/
+__pycache__/
+# written by the tests
+tests/policy_test.h
+tests/RESULT_*.txt

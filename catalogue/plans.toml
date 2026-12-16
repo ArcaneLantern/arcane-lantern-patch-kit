@@ -1,0 +1,47 @@
+# The Plans tab: where each body's public kit stands, in the kit's own words (its README), column by column. These are not the
+# catalogue's statuses, which come only from run records; a body's cells are in its camera.toml under [plans].
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[[column]]
+id = "og4k"
+label = "Open gate 4K 3:2"
+
+[[column]]
+id = "og57"
+label = "Open gate 5.7K"
+
+[[column]]
+id = "ogbig"
+label = "Beyond 5.7K / 4224"
+
+[[column]]
+id = "dsq"
+label = "De-Squeeze menu"
+
+[[column]]
+id = "nr"
+label = "Noise reduction off"
+
+[[column]]
+id = "codec"
+label = "S-I / HEVC"
+
+[[column]]
+id = "big6"
+label = "Big 6 home"
+
+[[column]]
+id = "loader"
+label = "SD loader"
+
+[[column]]
+id = "pico"
+label = "Pico patcher"

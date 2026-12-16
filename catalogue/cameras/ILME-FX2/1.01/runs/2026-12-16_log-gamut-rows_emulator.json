@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "log-gamut-rows",
+ "design": "ppitems_fx2_v1",
+ "date": "2026-12-16",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries the rows' block and its jumps beside this body's other card modules and five test modules: both applied as the loader's own interpreter applies them, and the memory the gate left equals it byte for byte (51 checks). Arcane Lantern's research tools ran the A7 IV's block cases on this body's block beside Sony's own list helpers of this firmware (321 + 62 cases pass), and on its coprocessor program: the S-Log3 curve becomes Log R or Log A4 and is handed on, the other variants unchanged; the S-Gamut3 matrices become Wide Gamut R or Wide Gamut A4 at 2800 to 7000 K (worst error 0.0011, no other gamut moved); the save guard: while it is on the colour item is never saved, every other item still saves one at a time, and a save of all writes items 0 to 12 (13 of 21); the items after the colour item hold factory data on the A7 IV, and this body's list has the same ids. Its two more save items are second copies of calibration data that the program only reads (a copy picker) and names to its service commands, so a save of all that stops early while the guard is on loses nothing. Which S-Log3 variant this body's movie picture uses at each ISO has not been read on a camera; nothing of the rows has run on an FX2.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-16 (loader/bodies/ILME-FX2/1.01/RESULT_emu_1.8_ab734c95.txt)"
+}

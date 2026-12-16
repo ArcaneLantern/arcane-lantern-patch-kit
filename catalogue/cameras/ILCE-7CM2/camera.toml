@@ -1,0 +1,34 @@
+model = "ILCE-7CM2"
+id = "a7cii"
+name = "A7C II"
+full_name = "Alpha 7C II"
+family = "bionz-xr"
+line = "Alpha"
+order = 3
+firmware = ["2.01"]
+kit = "a7cii-open-gate-test"
+kit_version = "1.0"
+stage = "4K, 5.7K and the De-Squeeze menu work"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[menus]
+version = "MENU › Setup › Setup Option › Version"
+usb = "MENU › Setup › USB › USB Connection Mode"
+
+[plans]
+og4k = "works"
+og57 = "works"
+ogbig = "test"
+dsq = "works"
+codec = "test"
+big6 = "works"
+loader = "emulated"

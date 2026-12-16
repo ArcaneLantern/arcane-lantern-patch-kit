@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Log and gamut rows' places in the A7S III 5.01 (ILCE-7SM3). Every address is checked against the camera's own files when the block is
+# built (src/pp.py): the code at a function, the record at a table, the words in the coprocessor's image and in the colour item.
+# Each place was found in the firmware the same way as the A7 IV's, and each way gives the A7 IV's own values on the A7 IV 6.02.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-7SM3"
+firmware = "5.01"
+magic = 0x33535050                      # the block's first word ("PPS3")
+design = { block = "ppitems_blk_s3_v1", hook = "ppitems_s3_v1" }   # the two modules: the block, then the jumps through its slot
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x16d8d60                       # dlsym, as appFw.so calls it
+# Sony's eight Picture Profile list helpers: fill the Gamma / Color Mode lists, the colour flags, the getter, value -> row, row -> value
+helpers = { gfill = 0x1be2508, cfill = 0x1be260c, cflags = 0x1be26f8, get = 0x1be2a8c, gtorow = 0x1be2b50, ctorow = 0x1be2bc0, gval = 0x1be2c4c, cval = 0x1be2ca0 }
+slot_g = 0x599ff58                      # RELRO slot -> the gamma rows {key, list id, text} (the block's copy takes its place)
+slot_c = 0x59816e0                      # RELRO slot -> the colour rows
+g_rows = 0x59f7500
+c_rows = 0x59f75b8
+g_nrows = 15
+c_nrows = 12
+g_cap = 15                              # the lists' room: past it the two new rows are served by the getter
+c_cap = 12
+g_key = 10                              # S-Log3's key in the gamma rows
+c_key = 9                               # S-Gamut3's key in the colour rows
+alias = { gamma = [16, 17], colour = [57, 58] }   # the new rows' list ids (no row of Sony's has them)
+gamma_id = 0x11a7                       # the filter's item ids for Gamma and Color Mode
+colour_id = 0x12af
+g_title = 0x200a948                     # the lists' title and help texts
+g_help = 0x21c6b93
+c_title = 0x21c635c
+c_alt_id = 0x31                         # the colour row shown with another text in movie mode, and that text
+c_alt_text = 0x21c6dbb
+cfl_base = 0x15                         # a profile record's colour flag bytes start here
+hdr_word = 0x146                        # the lists' header word +0x0c
+mode = 0x17f8030                        # the system mode; the colour mode
+cmode = 0x17f84f8
+filter = 0x2902af0                      # the menu filter (item id, key, mode, 0)
+assert = 0x35b5a44                      # Sony's assert, its file and expression texts and the getter's line
+assert_file = 0x3e2abc4
+assert_expr = 0x3e2ad50
+assert_line = 0x184
+edit_pp = 0x7f85808                     # the profile the edit screen shows
+list_pp_off = 0x8288                    # the profile list's row: its profile at this + 0x8288
+cb0_table = 0x3e2aa80                   # the getter's jump table (signed bytes) and its base
+cb0_base = 0x1be2ab0
+cflags_table = 0x3e2aa68                # the colour flags' jump table and its base
+cflags_base = 0x1be2770
+# return addresses of the value -> row calls the block knows (edit screen, second screen, the profile list) and of the commits
+lr = { LR_EDIT_G = 0x2225978, LR_EDIT_C = 0x22259d0, LR_SCR2_G = 0x222437c, LR_SCR2_C = 0x22243d0, LR_LIST_G = 0x23c2b18, LR_LIST_C = 0x23c2b58, LR_COMMIT_G = 0x2225464, LR_COMMIT_C = 0x22254e0 }
+preview_lr = 0x22250b0                  # the colour preview's row -> value call (not a commit)
+profile_calls = [[0x2225928, 0x22247f4], [0x22247fc, 0x28abce0]]   # the edit screen's profile number: bl target at site
+send = 0x355a620                        # Sony's PID_SET_PICTURE_PROFILE sender, its one caller, the profile arrays it reads at x0 +
+send_caller = 0x35025a8
+seq_gamma = 0x34
+seq_colour = 0x194
+send_words = [[0x5c, 0xb9400001], [0x11c, 0xb9400400], [0x10, 0x9102e005], [0x14, 0x91023004], [0x20, 0x91018003]]
+send_packer = [0x120, 0x354b740]        # the packer call that takes the active profile
+send_guard = [0x54, 12]                 # the sender's bytes the jumps module guards (+0x54, 12 bytes)
+
+[libobj]
+inst = 0x170b60                         # ResourceManager::sys_getInstance, the text maker, the resource manager's implementation
+mktext = 0x1200f0
+impl = 0x2d2160
+
+[coprocessor]
+curve = 0xc8d060                        # the S-Log3 source table, number 31, variant 6
+table_stride = 0x238                    # the distance between this number's variants
+tone_ptrs = 0xf39094                    # the pointer table's entries for variants 5 and 6
+colour_item = 0x1202520                 # where the colour item 0x02a4000d (0x7000 bytes) is in RAM
+sg3 = 0x1208c5c                         # its S-Gamut3 and S-Gamut3.Cine tables (13 rows of 6 numbers)
+sg3c = 0x1208bc0
+save_form = "list"                      # the save list's ids and sources in the image
+save_list = 0xf27e38
+save_src = 0xf27de8
+save_id = 0xf27e6c                      # id 13: 0 while the S-Gamut3 table is not Sony's, so no save writes the colour item
+guards = [
+  { at = 0xc8d048, len = 8, from = "image", why = "the table before it (S-Log3 variant 5): its maximum and minimum" },
+  { at = 0xc8d264, len = 12, from = "image", why = "this table's 12 division codes" },
+  { at = 0xc8d278, len = 4, from = "image", why = "this table's flags word (table number 31)" },
+  { at = 0xc8d298, len = 16, from = "image", why = "the first four outputs of the table after it (number 32)" },
+  { at = 0xf39094, len = 8, from = "image", why = "the pointer table's entries for S-Log3 variants 5 and 6" },
+  { at = 0x1208b80, len = 16, from = "colour", why = "the colour item's white-balance breakpoints 0..3" },
+  { at = 0x1208b90, len = 16, from = "colour", why = "the colour item's white-balance breakpoints 4..7" },
+  { at = 0x1208ba0, len = 16, from = "colour", why = "the colour item's white-balance breakpoints 8..11" },
+  { at = 0x1208bb0, len = 16, from = "colour", why = "the colour item's breakpoint 12 and padding" },
+  { at = 0x694bce, len = 16, from = "image", why = "the colour matrix lookup's first bytes" },
+  { at = 0xf27e64, len = 8, from = "image", why = "save list ids 11, 12" },
+  { at = 0xf27e70, len = 24, from = "image", why = "save list ids 14..18 and its end" },
+  { at = 0xf27de8, len = 76, from = "image", why = "save list sources 0..18" },
+  { at = 0x227aa4, len = 16, from = "image", why = "the one-item save" },
+  { at = 0x227b30, len = 16, from = "image", why = "the save of every item" },
+  { at = 0x4a38ec, len = 16, from = "image", why = "the multi write (walks the list to its 0)" },
+]

@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_fx6_v1",
+ "date": "2026-12-15",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries this module and five test modules: the module applied as the loader's own interpreter applies it, after its WHEN record read the NTSC state, and the memory the gate left equals it byte for byte. Its state is the FX6 kit's apply (memory step, sensor, encoder, output size), which recorded 3840x2560 at 23.98p in XAVC-I and XAVC-L on two FX6s (2026-11-26): the block writes its steps in the kit's order and puts them back in the reverse order. The FX6 has no stills mode, so the block writes while the picture runs, where the kit writes with it stopped. Its block's cases (70) and Sony's own menu code of this body run on it (36 checks) pass. This body's menu code is a framework of its own: the item is a new leaf put in with Sony's own inserters and listed last under Rec Format (the block's copy of its child list), and a state needs six setting words (Codec XAVC-I or XAVC-L, 3840x2160P, 23.98, full frame, S&Q Motion off, Proxy Rec off). No key assignment. Which of Sony's two set paths the screen takes when a row is picked is not traced (both reach the block in the emulation). Nothing of the menu has run on an FX6.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-15 (loader/bodies/ILME-FX6/6.02/RESULT_emu_1.8_ab734c95.txt)"
+}

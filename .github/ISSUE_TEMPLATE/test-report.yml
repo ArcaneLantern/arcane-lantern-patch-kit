@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# A test result from a camera. The app fills this form in (Send a report, Open on GitHub); the field ids match
+# apps/desktop/src/lib/report.ts. The owner reads each one; a reviewed result becomes a catalogue run record with
+# catalogue.py import-report. Nothing reaches the support matrix any other way.
+name: Test result
+description: Say how a change worked on your camera.
+title: "[Test] "
+labels: ["test-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. The app filled in what it knows; please check it and say what you saw.
+        Before you submit, read the report box: never paste a password, a login key or your camera's serial number.
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      placeholder: Alpha 7 IV (ILCE-7M4)
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware
+      description: As the camera's menu shows it (Setup, Version).
+      placeholder: "6.02"
+    validations:
+      required: true
+  - type: input
+    id: option
+    attributes:
+      label: What you applied
+      placeholder: 4K open gate with the De-Squeeze menu
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works
+        - Partly works
+        - Doesn't work
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What you saw
+      description: For example the menu item is there, a clip recorded and plays back, the picture is clean, or what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The app's report
+      description: Made by the app, with serial numbers, MAC addresses and user folders taken out. Leave it as it is, or paste it here if the app copied it to your clipboard.
+    validations:
+      required: false

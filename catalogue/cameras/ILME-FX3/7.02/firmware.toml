@@ -1,0 +1,52 @@
+# Written by catalogue/tools/catalogue.py firmware: run it again rather than editing this file.
+# extracted_as and the paths say where the extracted update is on the computer that checks it.
+model = "ILME-FX3"
+firmware = "7.02"
+version_txt = "39180_21.2025122503"
+version_txt_path = "0700_part_image/dev/nflasha7/version.txt"
+extracted_as = "fx3_702"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[files."DeviceInfo.xml"]
+sha256 = "e44713178fad970870ead845c93abdfcf150c418de11b306da91f2d09d67c1b7"
+size = 517
+update_path = "0700_part_image/dev/nflasha15/share/pmbp/DeviceInfo.xml"
+
+[files."appFw.so"]
+sha256 = "545c5053a74e04ffbf2bbaaf80f558092dd545ed2298b2395ca547dbba58290f"
+size = 79015712
+update_path = "0700_part_image/dev/nflasha15/lib/appFw.so"
+
+[files."im.elf"]
+sha256 = "5171f576d8b76cfbf15581389183b390c445bd6ff9dd97fd6668c5f64e77dc91"
+size = 40920
+update_path = "0700_part_image/dev/nflasha15/bin/im.elf"
+
+[files."libMWF.so"]
+sha256 = "06a80e89d1bba839bf4ea83492fb1fe0490037a8c8c46bf21d7ac46657d47a26"
+size = 353120
+update_path = "0700_part_image/dev/nflasha15/lib/libMWF.so"
+
+[files."libObj.so"]
+sha256 = "c4681d209a7fe2ed63752be3b0be89ab7b7ce400679c00068c8c6e47d39f83ae"
+size = 2876600
+update_path = "0700_part_image/dev/nflasha15/lib/libObj.so"
+
+[files."libmpr.so"]
+sha256 = "9aeef3b9edb3d011c0c90cd2387b3a47bd3b506ebfa57be39ad1a9729771b57c"
+size = 3517008
+update_path = "0700_part_image/dev/nflasha15/lib/libmpr.so"
+
+[files."libsencore.so"]
+sha256 = "a2907111c4a22314dcb12c25889e0e3142764c6a4a910a746e43908f76e7c410"
+size = 377328
+update_path = "0700_part_image/dev/nflasha15/lib/libsencore.so"

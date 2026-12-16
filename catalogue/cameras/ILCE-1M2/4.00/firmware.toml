@@ -1,0 +1,57 @@
+# Written by catalogue/tools/catalogue.py firmware: run it again rather than editing this file.
+# extracted_as and the paths say where the extracted update is on the computer that checks it.
+model = "ILCE-1M2"
+firmware = "4.00"
+version_txt = "34023_06.2025100701"
+version_txt_path = "0700_part_image/dev/nflasha7/version.txt"
+extracted_as = "a1m2_400"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[files."DeviceInfo.xml"]
+sha256 = "e44713178fad970870ead845c93abdfcf150c418de11b306da91f2d09d67c1b7"
+size = 517
+update_path = "0700_part_image/dev/nflasha15/share/pmbp/DeviceInfo.xml"
+
+[files."appFw.so"]
+sha256 = "d04cc70b41382a147ef5c67d7e86ba706d66526aee17619767b07cbb416b77ca"
+size = 94665016
+update_path = "0700_part_image/dev/nflasha15/lib/appFw.so"
+
+[files."backup.bin"]
+sha256 = "4a26a3acdd7a373f1ec940a1cc6f08bc3aec6ff0cb436dfc82941b608b368522"
+size = 2614216
+update_path = "update/0110_backup/SYSIPSX-DSLR/HC/CX89900_ALLLANG.bin"
+
+[files."cpapp-b.bin"]
+sha256 = "96b41427958c1b412b3e15c5bd9b51e34657ae1e1246344438b8368031ca4859"
+size = 19190024
+update_path = "0700_part_image/dev/nflasha8/cpapp-b.bin"
+
+[files."im.elf"]
+sha256 = "5171f576d8b76cfbf15581389183b390c445bd6ff9dd97fd6668c5f64e77dc91"
+size = 40920
+update_path = "0700_part_image/dev/nflasha15/bin/im.elf"
+
+[files."libMWF.so"]
+sha256 = "ec67b938f5a46fc343ec6fab15e614574ae74e7ab11861030f34ae6380f7ebbd"
+size = 353120
+update_path = "0700_part_image/dev/nflasha15/lib/libMWF.so"
+
+[files."libObj.so"]
+sha256 = "9e5dd2479083304ff4d7c82072bea39e890e37640381d8d312cf1766a4bb3b7e"
+size = 2893088
+update_path = "0700_part_image/dev/nflasha15/lib/libObj.so"
+
+[files."libsencore.so"]
+sha256 = "451be2666adcfb75eb49c379fa75f53b48e3a609121b2a7faf55583575faa453"
+size = 393712
+update_path = "0700_part_image/dev/nflasha15/lib/libsencore.so"

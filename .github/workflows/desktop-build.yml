@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# Builds the desktop app, and its Setup edition, on Windows, macOS and Linux.
+# Runs by hand, or on a tag "desktop-v*": then it drafts a GitHub release with
+# both editions' installers and a SHA256SUMS file per system (docs/RELEASING.md).
+
+name: Desktop build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+          - platform: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux packages
+        if: matrix.platform == 'ubuntu-22.04'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      # The catalogue's tools (npm run catalogue, run by check and before each build) and the loader's build need Python 3.11+.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: npm ci
+      - run: npm run check
+
+      # The catalogue file's signature. The owner signs src/generated/catalogue.json with the release key on his own computer
+      # and commits only the signature, as release/catalogue.json.sig (docs/RELEASING.md): the key never reaches CI. It must
+      # be a release key's signature over this very file; a tag build stops without one.
+      - name: The catalogue file's signature
+        shell: bash
+        run: |
+          if [ -f release/catalogue.json.sig ]; then
+            cp release/catalogue.json.sig src/generated/catalogue.json.sig
+            node ../../tools/alext/alext.mjs catalogue-verify src/generated/catalogue.json --sig src/generated/catalogue.json.sig --release
+          elif [ "${{ startsWith(github.ref, 'refs/tags/') }}" = "true" ]; then
+            echo "A release needs apps/desktop/release/catalogue.json.sig, a release key's signature over this catalogue file (docs/RELEASING.md)"
+            exit 1
+          fi
+
+      # The start-up loader's files ship inside the app: built here from source and checked against each body's expected
+      # list (loader/build_all.py). The repository holds none of them.
+      - run: pip install -r ../../loader/requirements-build.txt
+      - run: npm run loader
+
+      # The camera's login needs Sony-PMCA-RE's constants.py (MIT): fetched at the pinned commit, checked by SHA-256 and packed
+      # with its licence. The repository holds no key.
+      - run: node scripts/fetch-login-keys.mjs
+
+      - uses: tauri-apps/tauri-action@v0
+        id: app
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && 'Arcane Lantern Patch Kit __VERSION__' || '' }}
+          releaseBody: >-
+            Arcane Lantern Patch Kit (the full app) and Arcane Lantern Setup (the start-up loader's three steps) for Windows,
+            macOS and Linux. The installers are not code-signed yet: Windows SmartScreen and macOS Gatekeeper warn before the
+            first start. Check each file against the SHA256SUMS file of its system on this release. What runs on which camera:
+            the README and the app's Support screen.
+          releaseDraft: true
+          args: ${{ matrix.args }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The Setup edition: the same core and interface, the Set up the loader screen alone (src-tauri/tauri.setup.conf.json).
+      - uses: tauri-apps/tauri-action@v0
+        id: setup
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && 'Arcane Lantern Patch Kit __VERSION__' || '' }}
+          releaseDraft: true
+          args: ${{ matrix.args }} --config src-tauri/tauri.setup.conf.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checksums of the installers
+        shell: bash
+        run: node scripts/checksums.mjs --into installers "SHA256SUMS-${{ runner.os }}.txt" '${{ steps.app.outputs.artifactPaths }}' '${{ steps.setup.outputs.artifactPaths }}'
+
+      # A build run by hand keeps its installers and their checksums as the run's artifact: the testers' builds before a tag.
+      - name: The installers, for testers
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: apps/desktop/installers/
+          retention-days: 30
+
+      - name: The checksums on the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" "SHA256SUMS-${{ runner.os }}.txt" --clobber

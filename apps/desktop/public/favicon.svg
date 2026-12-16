@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- SPDX-License-Identifier: GPL-3.0-only -->
+  <!-- Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern> -->
+  <defs>
+    <linearGradient id="f" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE9AE"/>
+      <stop offset="0.5" stop-color="#F5A524"/>
+      <stop offset="1" stop-color="#E06A1B"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#11161D"/>
+  <g fill="none" stroke="#F5A524" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="512" cy="232" r="44" stroke-width="30"/>
+    <path d="M362 368 H662 L712 452 V672 L662 756 H362 L312 672 V452 Z" stroke-width="40"/>
+  </g>
+  <path d="M392 342 L632 342 L592 282 L432 282 Z" fill="#F5A524"/>
+  <path d="M512 438 C568 504 594 556 558 620 C541 652 483 652 466 620 C430 556 456 504 512 438 Z" fill="url(#f)"/>
+  <rect x="392" y="786" width="240" height="44" rx="16" fill="#F5A524"/>
+</svg>

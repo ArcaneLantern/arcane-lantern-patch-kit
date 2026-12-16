@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../schemas/alext-manifest.schema.json",
+  "format": "alext/1",
+  "id": "example.slide-look",
+  "name": "Slide film look (example)",
+  "version": "0.1.0",
+  "category": "look",
+  "summary": "Example look: punchier contrast and colour, cool shadows, warm highlights. Targets a made-up camera only.",
+  "authors": [{ "name": "Arcane Lantern", "url": "https://github.com/ArcaneLantern" }],
+  "licence": "GPL-3.0-only",
+  "class": "data",
+  "when": ["session", "wake"],
+  "routes": ["card", "ram"],
+  "options": [
+    {
+      "id": "strength",
+      "label": "Strength",
+      "help": "Soft blends the look half-way with the camera's own picture.",
+      "type": "choice",
+      "default": "full",
+      "choices": [{ "id": "soft", "label": "Soft" }, { "id": "full", "label": "Full" }]
+    }
+  ],
+  "resources": [
+    {
+      "name": "look",
+      "file": "resources/slide.cube",
+      "type": "cube",
+      "sha256": "ea2ac96d45bae6b06036293b884d4d42132d671bd940e47c2d4ae42a05c41102"
+    }
+  ],
+  "targets": [{ "model": "EXAMPLE-0", "firmware": "1.00", "file": "targets/EXAMPLE-0_1.00.json", "status": "test" }]
+}

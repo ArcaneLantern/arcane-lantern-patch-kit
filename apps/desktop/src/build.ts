@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+
+/** Product name, shown in the window title and the About screen. */
+export const PRODUCT = "Arcane Lantern Patch Kit";
+
+/** App version; the same value is in package.json, Cargo.toml and tauri.conf.json. */
+export const VERSION = "0.2.0";
+
+/**
+ * The interface's build id. The core carries the same id (`src-tauri/src/build_id.rs`); the window warns when they differ and
+ * `npm run check` fails when the two files disagree. Change both together, never one.
+ */
+export const BUILD_ID = "cb3abfe8681282fb996fa197a29ebd6d";
+
+export const HOME_URL = "https://github.com/ArcaneLantern";
+export const REPO_URL = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit";
+export const COPYRIGHT = "Copyright (C) 2026 Arcane Lantern";

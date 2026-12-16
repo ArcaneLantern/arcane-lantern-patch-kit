@@ -1,0 +1,14 @@
+id = "bionz-xr2"
+name = "BIONZ XR2"
+cpu = "AArch64 (64-bit ARM), Linux"
+note = "A7 V. Close to BIONZ XR, but not every BIONZ XR method carries over: the A7 IV's Big 6 change does not work here (the A7 V reads its custom-key template once at start-up). Its own recipes, or BIONZ XR recipes that say they cover it."
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

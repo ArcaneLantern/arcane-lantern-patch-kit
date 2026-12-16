@@ -1,0 +1,141 @@
+Arcane Lantern Patch Kit
+Copyright (C) 2026 Arcane Lantern
+https://github.com/ArcaneLantern
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License, version 3 only
+(SPDX: GPL-3.0-only), as published by the Free Software Foundation, with
+the additional terms below. The full licence text is in LICENSE.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.
+
+
+Additional terms (GNU GPL version 3, section 7)
+-----------------------------------------------
+
+These terms apply to all material in this repository that Arcane Lantern
+holds the copyright in, and to every copy, modified version and work based
+on it. They are additional terms permitted by section 7 of the licence.
+
+1. Credit (section 7(b)).
+   Every copy, modified version and work based on this material must keep
+   intact the line "Copyright (C) 2026 Arcane Lantern" together with the
+   link https://github.com/ArcaneLantern, both:
+     a. in the source: in LICENSE and NOTICE, and in the copyright header
+        of each file that carries one; and
+     b. where the program shows Appropriate Legal Notices (in this program:
+        Settings > About), or, for a work without such a screen, in its
+        documentation.
+   A work based on this material that is distributed in any form must also
+   say, in its README or other documentation, that it is based on Arcane
+   Lantern's work, with the link.
+   This applies equally to designs, patch data, catalogue data, file
+   formats, findings and documentation taken from this repository, whether
+   copied, translated into another language, or rewritten.
+
+2. No false origin (section 7(c)).
+   No one may misrepresent the origin of this material. In particular, no
+   one may present this material, or a work based on it, as their own
+   original work, or state or imply that they hold the copyright in the
+   parts that come from Arcane Lantern. A modified version must be marked
+   in reasonable ways as different from the Arcane Lantern original, and
+   must say that it is based on Arcane Lantern's work.
+
+3. Names and marks (section 7(e)).
+   This licence grants no right to use the name "Arcane Lantern", or the
+   Arcane Lantern logo, as a trade name, trademark or service mark, except
+   as needed to give the credit required by term 1 and to describe the
+   origin of the work truthfully.
+
+4. Names in publicity (section 7(d)).
+   No one may use the name "Arcane Lantern", or the name of any author or
+   contributor named in this file, for publicity purposes: to advertise,
+   promote or endorse a work based on this material, or to state or imply
+   that Arcane Lantern or any of them made, approved, endorses or supports
+   it. In particular, a work based on this material may not use "Arcane
+   Lantern" in its product, app, project or repository name. The truthful
+   statement of origin that terms 1 and 2 require (for example "based on
+   Arcane Lantern's work, https://github.com/ArcaneLantern") is not
+   publicity: it is required.
+
+Removing these terms from a copy is not permitted (section 7, fourth
+paragraph): they travel with the material.
+
+
+Third-party software
+--------------------
+
+This repository depends on, and the built program contains, software by
+others under their own licences, all compatible with GPL-3.0-only. Each
+keeps its own copyright and licence. The main ones:
+
+  Tauri and its plugins                   MIT or Apache-2.0
+  React, React DOM                        MIT
+  Radix UI                                MIT
+  Tailwind CSS, tw-animate-css            MIT
+  lucide icons                            ISC
+  cmdk, sonner, zustand                   MIT
+  clsx, tailwind-merge                    MIT
+  class-variance-authority                Apache-2.0
+  Inter, JetBrains Mono (fonts)           SIL Open Font License 1.1
+  sha2 (RustCrypto)                       MIT or Apache-2.0
+  nusb                                    MIT or Apache-2.0
+  libloading                              ISC
+  windows-sys                             MIT or Apache-2.0
+
+The full list, every Rust crate and npm package the built program
+contains with its version, its licence and the licence texts, is
+apps/desktop/src-tauri/THIRD_PARTY_LICENSES.txt. It is generated from
+the lock files (npm run licences in apps/desktop), checked by CI, and
+installed with the program.
+
+The engine in crates/engine speaks the camera's USB service protocol as
+Sony-PMCA-RE (https://github.com/ma1co/Sony-PMCA-RE) does, MIT licence,
+Copyright (c) 2015 ma1co: the packet header, the login and its SHA-1
+variant follow that project. Files that do so say so in their header.
+The release installers also pack two files of that project unchanged,
+fetched at a pinned commit and checked by SHA-256: pmca/usb/constants.py,
+which holds the values the login needs, and its LICENSE.txt
+(apps/desktop/src-tauri/third_party/sony-pmca-re). The repository holds
+neither file.
+
+The start-up loader in loader/ checks Ed25519 signatures with curve
+arithmetic that follows TweetNaCl (D. J. Bernstein, B. van Gastel,
+W. Janssen, T. Lange, P. Schwabe, S. Smetsers; public domain), and its
+bundle tool with the reference arithmetic of RFC 8032. Files that do so
+say so in their header.
+
+The start-up loader is started by one line in the camera's
+/etc/ld.so.preload. That a library named there is loaded when the camera
+starts, that the line survives a battery pull and that the camera still
+starts normally was first shown on a camera, an FX2, by zayday2255
+(2026-11-27), together with the SD card as the loader's on/off switch.
+The loader builds on that research. Its code and its bundle format are
+Arcane Lantern's own.
+
+The ZV-E1's De-Squeeze menu records
+(catalogue/cameras/ZV-E1/2.02/desqueeze-menu.json) come from the design
+dsqmenu_zv_v1 by Maximapple (zve1-open-gate-test, pull request 27), a
+port of Arcane Lantern's A7C II design, with Maximapple's emulation and
+camera results in that file's run records. Maximapple keeps the copyright
+in that port, licensed under GPL-3.0-only as it was contributed.
+
+The FX2's HEVC at 25p records (catalogue/cameras/ILME-FX2/1.01/hevc-25p.json)
+are the places and guards of the FX2 kit's steps rdD and s25D by yanispap
+(fx2-open-gate-test, pull request 19), with yanispap's camera results in
+that file's run record; the A7 IV and A7C II designs of the feature port
+those two places. yanispap keeps the copyright in those steps, licensed
+under GPL-3.0-only as they were contributed.
+
+The Windows driver install in crates/engine/src/usb/winsetup.rs follows
+libwdi by Pete Batard (https://github.com/pbatard/libwdi), LGPL-3.0, the
+library inside Zadig: its catalog attributes and its signing steps. On a
+PC that Zadig set up, the engine uses that PC's own libusb0.dll from
+libusb-win32 (LGPL-3.0); it is not part of this repository.
+
+Some interface components in apps/desktop/src/components/ui follow the
+component patterns of shadcn/ui (https://ui.shadcn.com), MIT licence,
+Copyright (c) 2023 shadcn. Files that do so say so in their header.

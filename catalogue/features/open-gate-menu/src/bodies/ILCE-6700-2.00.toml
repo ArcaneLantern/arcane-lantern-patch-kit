@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the A6700 2.00. Every address is checked against the camera's own files when the block is built
+# (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the other bodies', through a map of this body's util_instance slots onto the
+# A7C II's. This body's menu branch is the ZV-E10 II's with 10 product columns (layout "a67"): its option rows are 0xa0 bytes, and in its
+# leaves and its page records everything after the product columns sits 0x10 bytes earlier (leaf: rows +0x48, functions from +0x60;
+# Movie Settings: its count at +0x50, its children from +0x60). Like the ZV-E10 II's, its start-up fills no {D, M} / {M, D} maps (a
+# menu id is its data index). Its text ids differ from the other bodies' (Movie Settings is 0x20089a7, not 0x2008215), and its dialog
+# handler is a chain of compares without the range test: the site is the chain's last compare, the new target the path of the Rec Frame
+# Rate item. The rows follow the "Viewfinder Magnifi." leaf; the item borrows the key events of the hidden "Write IPTC Info" leaf.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-6700"
+firmware = "2.00"
+magic = 0x3736474f                      # the block's first word ("OG67")
+design = { ntsc = "ogmenu_a67_v1", pal = "ogmenu_pal_a67_v1" }   # the module of each family
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x176b3d0
+system_mode = 0x2f6f630
+file_format = 0x8d36024
+vdf_layout = 0x34943c4
+relayout = 0
+page = 0x4bd38c0
+page_menu_id = 35
+page_count0 = 29
+page_count_off = 0x50
+page_vis_old = 0x2351858
+row_template = 0x4babf78
+off_text = 0x204e6d8
+column = 3
+layout = "a67"
+
+[appfw.dialog]
+site = 0x218e5a8
+target_old = 0x218e48c
+target_new = 0x218e5c8
+
+[appfw.containers]
+leaf = 0x8394bb0
+opt = 0x8394ac0
+om = 0x8394b80
+dg = 0x8394b50
+
+[appfw.inserters]
+leaf = 0x236b918
+opt = 0x236bb6c
+om = 0x236c4bc
+dg = 0x236c710
+
+[appfw.custom_key]
+base = 0x3768558
+hdr = 0x37969b4
+count = 0x37969bc
+g0 = 0x3768568
+g0_name = 0x200601d
+ev_on = 0x21600c5
+ev_off = 0x21600c6
+ev_old = 163
+event_map = 0x8394c40
+tabs = 6
+item_bytes = 0x90
+ref_slot = 2
+ref_index = 0x38a
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 22
+hdr_id = 0x37
+count_min = 4
+count_max = 8
+
+[appfw.item]
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+group = 0
+screen = 0x2a7
+key_screen = 0xbb
+modal = 0x0101
+no_setting = 0x1d61
+guide = 0x2944
+desc_b8 = [0x2944, 0x820]
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xb0
+
+[appfw.rec_frame_rate]
+items = [[0x22f6324, 0x23420d4], [0x22f6404, 0x2341f4c]]
+
+[appfw.ntsc_pal]
+place = 0x8d0ed48
+ntsc = [96, 3768, 3768]
+pal = [96, 3769, 3769]
+
+[libobj]
+inst = 0x18dfcc
+mktext = 0x13da88
+impl = 0x330390
+
+[coprocessor]
+imager = 0x17fab08                      # the sensor control object (the A6700 kit, L5): +0x684 the drive-parameter object, +0x170 its records
+ctrl_drvparam = 0x684
+rec = 0x170
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[coprocessor.dmm]                       # the coprocessor's memory manager, as the kit's raw write buffer step (L13) reads it
+globals = 0x019d7000                    # the page that holds its pointers
+workspace = 0x1058                      # +: the start of its workspace
+units = 0xbac                           # +: its unit objects, ws_units_at into the workspace
+ws_units_at = 0x107e0
+n_obj = 0x580                           # unit objects in the pool
+obj = 0x50                              # one unit object's bytes
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+dmm = "dmmwb_a6700_v1"                  # L13: the movie raw write buffer's size (four words)
+screen = "lcdfill_a6700_v2"             # S16: the whole 3:2 picture on the 3:2 rear screen, and the focus-frame rectangles
+
+# The state is the kit's default apply (L13, L5, L16, L19): the 4K window 5952x3876 (a contributor's port, rebuilt in our helper; its
+# first steps ran on a tester's A6700, the whole apply was reported working without logs), with our encoder design. Its level 5 writes
+# the stored records of the five 4K drive modes that share the window (which of them Sony's 24p menu setting picks was not traced), in
+# their NTSC or PAL timing; the block writes all five, as the kit does. The kit's 5.76K state is an enlargement of a smaller window and
+# its 50p state is PAL only with the contributed encoder design: neither is a row here.
+[families.ntsc]
+mode = 0x8c0
+more = [0x820, 0x880, 0x890, 0x8d0]
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a6700_v1", l16 = "outsz2560_a6700_v1", l19 = "ogfile2560_hs_s_a6700_v2", formats = [6, 7] },
+]
+
+[families.pal]
+mode = 0x8c0
+more = [0x820, 0x880, 0x890, 0x8d0]
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a6700_v1", l16 = "outsz2560_a6700_v1", l19 = "ogfile2560_hs_s_a6700_v2", formats = [6, 7] },
+]

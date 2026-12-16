@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../schemas/alext-target.schema.json",
+  "model": "EXAMPLE-0",
+  "firmware": "1.00",
+  "version_txt": "EXAMPLE0_1.00",
+  "values": {
+    "colour": { "red": "e8262bff", "amber": "ffb000ff", "green": "2ecc40ff" }
+  },
+  "modules": [
+    {
+      "name": "rec_frame_colour",
+      "if": { "option": "colour", "not": "red" },
+      "ops": [
+        { "op": "guard", "space": "app", "file": "appFw.so", "addr": "0x41c290", "bytes": "5245434652414d45" },
+        { "op": "write", "space": "app", "file": "appFw.so", "addr": "0x41c2a0", "old": "e8262bff", "new": { "option": "colour" } }
+      ]
+    }
+  ]
+}

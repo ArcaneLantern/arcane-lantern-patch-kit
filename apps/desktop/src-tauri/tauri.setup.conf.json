@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Arcane Lantern Setup",
+  "identifier": "io.github.arcanelantern.setup",
+  "build": {
+    "beforeDevCommand": "npm run dev:setup",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build:setup",
+    "frontendDist": "../dist-setup"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Arcane Lantern Setup 0.2.0",
+        "width": 1040,
+        "height": 820,
+        "minWidth": 820,
+        "minHeight": 640,
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "backgroundColor": "#0E1116",
+        "dragDropEnabled": true
+      }
+    ]
+  },
+  "bundle": {
+    "shortDescription": "Set up the Arcane Lantern start-up loader: your camera, a try in RAM, then install.",
+    "longDescription": "Arcane Lantern Setup is the start-up loader's three steps from Arcane Lantern Patch Kit: find your camera, write a card signed with your own key and try the loader in the camera's RAM, then install it once your try worked and you sent its report. Read status, Remove and Report are always on screen."
+  }
+}

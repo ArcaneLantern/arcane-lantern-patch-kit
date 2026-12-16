@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_a67_v1",
+ "date": "2026-12-15",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries this module and its PAL counterpart and five test modules: the module applied as the loader's own interpreter applies it, after its WHEN record read the NTSC state, the PAL module skipped, and the memory the gate left equals it byte for byte. Its state is the A6700 kit's default 3840x2560 apply (a contributor's port rebuilt in our helper; its first steps ran on a tester's A6700, the whole apply was reported working without logs): the block writes the stored records of the five 4K drive modes, as that kit's step does, and puts the raw write buffer's four words itself on stills. Its block's cases (129 per family) and Sony's own menu code of this body run on it (133 checks per family) pass. This body's menu records are the ZV-E10 II's with 10 product columns (everything after the columns 0x10 bytes earlier, 0xa0-byte rows), its text ids differ from the other bodies', and its dialog handler is a chain of compares; nothing of the menu has run on an A6700.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-15 (loader/bodies/ILCE-6700/2.00/RESULT_emu_1.8_ab734c95.txt)"
+}

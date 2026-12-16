@@ -1,0 +1,62 @@
+# Written by catalogue/tools/catalogue.py firmware: run it again rather than editing this file.
+# extracted_as and the paths say where the extracted update is on the computer that checks it.
+model = "ILCE-7SM3"
+firmware = "5.01"
+version_txt = "39183_16.2026041504"
+version_txt_path = "0700_part_image/dev/nflasha7/version.txt"
+extracted_as = "a7s3_501"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[files."DeviceInfo.xml"]
+sha256 = "e44713178fad970870ead845c93abdfcf150c418de11b306da91f2d09d67c1b7"
+size = 517
+update_path = "0700_part_image/dev/nflasha15/share/pmbp/DeviceInfo.xml"
+
+[files."appFw.so"]
+sha256 = "eba89299273542e9de89d64f3bd380114b2b9df67a246a6927cd7a83f2043781"
+size = 97781960
+update_path = "0700_part_image/dev/nflasha15/lib/appFw.so"
+
+[files."backup.bin"]
+sha256 = "899c7cf140c34ff04079598fd1e1ad4b148d110eb0cf7cd60f1dfe0eea44c826"
+size = 2331812
+update_path = "update/0110_backup/SYSIPSX-DSLR/OT/CX85000_ALLLANG.bin"
+
+[files."cpapp-b.bin"]
+sha256 = "63122fceaeed8934258dba414bb215e4fc48631860eb6537e1b0c84cbe5d6843"
+size = 16132064
+update_path = "0700_part_image/dev/nflasha8/cpapp-b.bin"
+
+[files."im.elf"]
+sha256 = "87d672bd6abbcf695c0a773cb096d72d18429e5107846a2f0d3e8add87e400ec"
+size = 40920
+update_path = "0700_part_image/dev/nflasha15/bin/im.elf"
+
+[files."libMWF.so"]
+sha256 = "e0c342f544acfc4e4d4affca3c4ea8313b89cfbe259d4554bdb431e191a265c6"
+size = 353120
+update_path = "0700_part_image/dev/nflasha15/lib/libMWF.so"
+
+[files."libObj.so"]
+sha256 = "5e1151d24be37ecc6281b207391e60a00de62941b3938979ddc70e8dd5638db9"
+size = 2888984
+update_path = "0700_part_image/dev/nflasha15/lib/libObj.so"
+
+[files."libmpr.so"]
+sha256 = "59ea134f5a40166379258126b7ff02c0b36b9846129b22b4cdc7faa52c927459"
+size = 3554072
+update_path = "0700_part_image/dev/nflasha15/lib/libmpr.so"
+
+[files."libsencore.so"]
+sha256 = "80b0e79f10ef0d26474e323b1621681a411ef083e7cf99547b3ec71227f77e94"
+size = 381472
+update_path = "0700_part_image/dev/nflasha15/lib/libsencore.so"

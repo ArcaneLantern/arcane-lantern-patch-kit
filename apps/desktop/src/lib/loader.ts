@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+
+// The start-up loader's jobs as the screens run them: their steps (the libraries the core sends, in order, one service
+// session each: src-tauri/src/loader.rs), what the status library's report says, and the runner that calls the core.
+
+import { Channel, invoke as tauriInvoke } from "@tauri-apps/api/core";
+import type { TryVerdict } from "@/lib/setup";
+import type { RunMode } from "@/stubs/runs";
+import type { RunCode, RunEvent, RunStep } from "@/stubs/types";
+
+/** A loader job: the core's five, and the read-back of a RAM-only try's report. */
+export type LoaderJob = "status" | "probe" | "try" | "install" | "remove" | "fetch";
+
+/** The steps of each job, as the core sends them (the names are the core's step names). */
+export const LOADER_STEPS: Record<LoaderJob, RunStep[]> = {
+  status: [{ id: "status", label: "Read the loader's status", detail: "writes nothing" }],
+  probe: [{ id: "probe", label: "Read the camera's facts for its platform file", detail: "writes nothing" }],
+  try: [
+    { id: "part 1", label: "Put part 1 of the gate on the RAM disk" },
+    { id: "part 2", label: "Put the gate together on the RAM disk", detail: "its SHA-256 checked" },
+    { id: "start", label: "Start the gate in RAM", detail: "with your card key" },
+  ],
+  install: [
+    { id: "part 1", label: "Put part 1 of the gate on the RAM disk" },
+    { id: "part 2", label: "Put the gate together on the RAM disk", detail: "its SHA-256 checked" },
+    { id: "install", label: "Write the loader to the camera's storage", detail: "the load line last" },
+  ],
+  remove: [{ id: "remove", label: "Remove the load line and the loader's folder", detail: "the next start is stock" }],
+  fetch: [{ id: "read", label: "Read the try's report", detail: "writes nothing" }],
+};
+
+/** The run screen's kind of run for each job. */
+export const LOADER_MODE: Record<LoaderJob, RunMode> = {
+  status: "verify",
+  probe: "verify",
+  try: "try",
+  install: "install",
+  remove: "remove",
+  fetch: "verify",
+};
+
+/** It writes to the camera beyond the session's own library and result: the person is asked first. */
+export const loaderJobWrites = (job: LoaderJob) => job === "try" || job === "install" || job === "remove";
+
+/** What the core sends back as a job goes. */
+export type LoaderEvent = { kind: "log"; line: string } | { kind: "step"; index: number; state: "running" | "done" | "failed"; text: string };
+
+export interface LoaderStepOutcome {
+  name: string;
+  library: string;
+  sha256: string;
+  ok: boolean;
+  text: string;
+  /** The library's report, as the camera left it. */
+  report: string | null;
+}
+
+/** How a job ended (src-tauri/src/loader.rs LoaderOutcome). */
+export interface LoaderOutcome {
+  ok: boolean;
+  code: RunCode;
+  message: string;
+  done: number;
+  failedAt: number | null;
+  steps: LoaderStepOutcome[];
+  log: string[];
+  deviceinfoSha256: string | null;
+  /** A fetch: the gate's report, final or not. */
+  report: string | null;
+  finalReport: boolean;
+  /** A fetch of the final report: what it says of the try (src-tauri/src/trial.rs). */
+  verdict?: TryVerdict | null;
+}
+
+/** The report the person is shown after a job: the last step's own report, or a fetch's. */
+export const outcomeReport = (o: LoaderOutcome): string | null => o.report ?? o.steps.at(-1)?.report ?? null;
+
+export interface LoaderRequest {
+  job: LoaderJob;
+  model: string;
+  firmware: string;
+  /** A public card key typed in (developer mode), 64 hex digits; left out, the core uses this computer's own. */
+  cardKey?: string;
+  /** Install: the link of the report the person sent of this camera's RAM-only try. */
+  reportLink?: string;
+}
+
+/** A card key's public half: 64 hex digits, not all zero. */
+export const isCardKey = (hex: string) => /^[0-9a-fA-F]{64}$/.test(hex.trim()) && !/^0+$/.test(hex.trim());
+
+/** What the status library's report says, read from its own lines (loader/core/al_install.c, the status mode). */
+export interface LoaderStatusFacts {
+  /** The load line and the loader's folder: both this loader's, both absent, or anything else. */
+  loader: "installed" | "absent" | "other";
+  /** A RAM-only try ran in this battery session (its lock is on the RAM disk). */
+  ramTryRan: boolean;
+  /** Gates running now, when the report says. */
+  gatesRunning: number | null;
+}
+
+export function statusFacts(report: string): LoaderStatusFacts | null {
+  const lines = report.split("\n");
+  // The library prints the load line's file as it is, between quotes, its own newline too: so the entry runs from
+  // "load line " to the folder's line ('load line /etc/ld.so.preload: "/etc/alboot/alhook.so' + newline + '" = this loader's').
+  const from = lines.findIndex((l) => l.startsWith("load line "));
+  const to = lines.findIndex((l, i) => i > from && l.startsWith("folder /etc/alboot: "));
+  const load = from >= 0 && to > from ? lines.slice(from, to).join("\n") : undefined;
+  const folder = to > from ? lines[to] : undefined;
+  if (!load || !folder || !lines.includes("DONE: status read; nothing is written")) return null;
+  const loadOurs = load.endsWith("\" = this loader's");
+  const loadAbsent = load.endsWith(": absent");
+  const folderThere = folder.endsWith(": there");
+  const ram = lines.find((l) => l.startsWith("RAM disk: "));
+  const gates = lines.map((l) => /^ {2}gates running now: (\d+)$/.exec(l)).find(Boolean);
+  return {
+    loader: loadOurs && folderThere ? "installed" : loadAbsent && !folderThere ? "absent" : "other",
+    ramTryRan: !!ram?.includes("RAM-only try's lock there"),
+    gatesRunning: gates ? Number(gates[1]) : null,
+  };
+}
+
+type Invoke = <T>(cmd: string, args: Record<string, unknown>) => Promise<T>;
+interface ChannelLike<T> {
+  onmessage: (m: T) => void;
+}
+interface Core {
+  invoke: Invoke;
+  channel: () => ChannelLike<LoaderEvent>;
+}
+
+const TAURI_CORE: Core = { invoke: (cmd, args) => tauriInvoke(cmd, args), channel: () => new Channel<LoaderEvent>() };
+
+/**
+ * A runner (store/run.ts) that runs one loader job through the core and turns its events into the run screen's. A
+ * session on the camera is never cut off halfway: Stop is noted, and the session ends first.
+ */
+/** A report from the camera, into the run's log: a header line, then its lines as they are, indented. */
+function logReport(log: (line: string) => void, what: string, report: string) {
+  log(`The camera's report of ${what}:`);
+  for (const line of report.replace(/\n$/, "").split("\n")) log(`  | ${line}`);
+}
+
+export function loaderRunner(req: LoaderRequest, onOutcome?: (o: LoaderOutcome) => void, core?: Core) {
+  return async ({ onEvent, signal }: { onEvent: (e: RunEvent) => void; signal: AbortSignal }): Promise<void> => {
+    const stamp = () => new Date().toTimeString().slice(0, 8);
+    const log = (line: string) => onEvent({ kind: "log", line: `${stamp()}  ${line}` });
+    signal.addEventListener("abort", () => log("Stop asked: the session on the camera ends first; nothing after it is sent."), { once: true });
+    const { invoke, channel } = core ?? TAURI_CORE;
+    const ch = channel();
+    ch.onmessage = (e: LoaderEvent) => (e.kind === "log" ? log(e.line) : onEvent({ kind: "step", index: e.index, state: e.state }));
+    try {
+      const request = { model: req.model, firmware: req.firmware, cardKey: req.cardKey?.trim() || null };
+      // Only an install carries the report's link: the core holds an install with the app's own key to it.
+      const link = req.job === "install" ? { reportLink: req.reportLink?.trim() || null } : {};
+      const o =
+        req.job === "fetch"
+          ? await invoke<LoaderOutcome>("loader_fetch", { request, onEvent: ch })
+          : await invoke<LoaderOutcome>("loader_run", { request: { ...request, ...link, job: req.job }, onEvent: ch });
+      onOutcome?.(o);
+      // The camera's reports go into the run's log, so the journal and a report the person makes keep them.
+      for (const [i, s] of o.steps.entries()) if (s.report) logReport(log, `step ${i + 1} (${s.name})`, s.report);
+      if (o.report) logReport(log, o.finalReport ? "the try (final)" : "the try (so far)", o.report);
+      if (o.verdict) log(`The try ${o.verdict.worked ? "worked" : "did not count as worked"}: ${o.verdict.why}`);
+      log(o.message);
+      onEvent({ kind: "done", ok: o.ok, code: o.code, message: o.message, failedAt: o.failedAt ?? undefined, done: o.done });
+    } catch (e) {
+      log(String(e));
+      onEvent({ kind: "done", ok: false, code: "STOPPED", message: String(e), done: 0 });
+    }
+  };
+}

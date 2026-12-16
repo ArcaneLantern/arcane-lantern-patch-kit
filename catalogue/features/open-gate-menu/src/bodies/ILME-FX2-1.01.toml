@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the FX2 1.01 (ILME-FX2). Every address is checked against the camera's own files when the block is
+# built (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the A7 IV's, and each way gives the A7 IV's own values on the A7 IV 6.02.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILME-FX2"
+firmware = "1.01"
+magic = 0x3146474f                      # the block's first word ("OGF1")
+design = { ntsc = "ogmenu_fx2_v1", pal = "ogmenu_pal_fx2_v1" }   # the module of each family
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x1991230                       # dlsym, as appFw.so calls it
+system_mode = 0x2be6b60                 # returns the system mode (2 stills, 3 movie)
+file_format = 0x8661d98                 # the movie File Format variable (6 XAVC HS 4K, 7 XAVC S 4K, as the A7 IV and A7C II)
+vdf_layout = 0x385b90c                  # lock, vdf_set_yuv_layout, unlock
+relayout = 0                            # 0: the block does not ask for a fresh layout after a choice in movie mode
+page = 0x5a30688                        # Movie Settings' page record (menu id 35): children at +0x70, visibility at +0x20
+page_menu_id = 35
+page_count0 = 36                        # its child count in the file
+page_count_off = 0x60                   # the A7C II's branch: the count is at +0x60
+page_vis_old = 0x1f31abc                # the shared "always visible" function the page's +0x20 points to
+row_template = 0x597bba8                # a stock option row (De-Squeeze Display's Off), the template of the item's rows
+off_text = 0x21c6e1a                    # Sony's "Off"
+column = 0                              # this body's column in the shared per-product tables (19 columns on this branch)
+layout = "a7c2"                         # the menu records' layout (ogmenu.LAYOUTS): rows of 0xb8 bytes whose functions are pointers
+
+[appfw.dialog]                          # Sony's dlg_etc051 ENTER handler: for a menu id it does not know, its `b.ne` goes to an assert (the camera
+site = 0x1dc5fec                        # restarts); it goes to the page-return path of the Record Setting items instead, as for the ids it knows
+target_old = 0x1dc5eb8
+target_new = 0x1dc5f64
+
+[appfw.containers]                      # Sony's eight menu containers, as its start-up fills them
+leaf = 0x7cb77e0
+opt = 0x7cb76f0
+om = 0x7cb77b0
+oa = 0x7cb78a0
+al = 0x7cb78d0
+dm = 0x7cb7900
+md = 0x7cb7930
+dg = 0x7cb7780
+
+[appfw.inserters]                       # the range inserter of each container, called as Sony's start-up calls them
+leaf = 0x1f62384
+opt = 0x1f625d8
+om = 0x1f62f28
+oa = 0x1f63fec
+al = 0x1f641e0
+dm = 0x1f63b30
+md = 0x1f63d24
+dg = 0x1f6317c
+
+[appfw.custom_key]                      # the custom-key table: the item can be put on a button (Image Quality/Rec, else Display Option)
+base = 0x4048738
+hdr = 0x40c3610                         # Display Option: header and item count; slots of 0x110 bytes follow the count
+count = 0x40c3618
+g0 = 0x4048748                          # tab 0's first group, Image Quality/Rec
+g0_name = 0x200606e
+ev_on = 0x21600a4                       # the press / release events of a hidden leaf ("Shooting for HDR", menu id 311 on this body)
+ev_off = 0x21600a5
+ev_old = 311
+event_map = 0x7cb7870
+tabs = 6                                # the table's tab count
+item_bytes = 0x110                      # one slot: a data index, then 14 key-type bytes per product column (19 columns)
+ref_slot = 3                            # a known slot of Display Option (Gamma Disp. Assist Typ.): its data index and this body's column bytes,
+ref_index = 0x41f                       # which the item's slot copies (offered on stills and movie keys; the A7 IV's bytes)
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 28                           # Image Quality/Rec's slot count (full: the item takes its first dead slot)
+hdr_id = 0x39                           # Display Option's group id; its count in the file is 5
+count_min = 5
+count_max = 9
+
+[appfw.item]                            # the new item's numbers and its descriptor's fields
+data_index = 0x700                      # free, below the caches' room and below "none" 0xbb6
+menu_id = 0x700
+option0 = 5600                          # free
+sep_alias = 5608
+sep_option = 5434                       # one past the last option
+group = 0
+screen = 0x2e1                          # the generic option page
+key_screen = 0xd4                       # the compact selector
+modal = 0x0101                          # stills and movie
+no_setting = 0x387f                     # no model setting: Sony's open and confirm skip the model's list
+guide = 0x4a82
+desc_b8 = [0x4a82, 0xbb6]
+desc_off = 0x400                        # descriptor and rows in the block's data page
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]                  # Sony's own Rec Frame Rate items (two variants): in movie mode the item waits while the listed one is greyed
+items = [[0x1ec7344, 0x1f2053c], [0x1ec7424, 0x1f203b4]]   # [predicate (+0x70), availability (+0xa8)]
+
+[appfw.ntsc_pal]                        # the NTSC/PAL Selector's entry in the exclusion manager's state table (parameter 122)
+place = 0x8627ac8
+ntsc = [122, 4837, 4837]
+pal = [122, 4838, 4838]
+
+[libobj]
+inst = 0x174f7c
+mktext = 0x1245a0
+impl = 0x2ec9a8
+
+[coprocessor]
+imager = 0x1750860                      # the sensor control object (the FX2 kit: 0xa0d74c returns it): +0x6ac the drive-parameter object
+ctrl_drvparam = 0x6ac                   # (every field of the FX2's control object is 8 bytes on from the A7C II's), +0x170 its records
+rec = 0x170
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[coprocessor.dmm]                       # the coprocessor's memory manager, as the kit's raw write buffer step reads it (FX2 kit, L13)
+globals = 0x0192f000                    # the page that holds its pointers
+workspace = 0xc28                       # +: the start of its workspace
+units = 0x77c                           # +: its unit objects, ws_units_at into the workspace
+ws_units_at = 0x107e0
+n_obj = 0x580                           # unit objects in the pool
+obj = 0x50                              # one unit object's bytes
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+dmm = "dmmwb4688_fx2_v1"
+screen = "lcd32dsq_fx2_v1"              # the FX2 kit's rear-screen step (S16): the 3:2 fill, the focus frames and De-Squeeze Display's 3:2 ratios
+
+[families.ntsc]                         # the FX2 kit's og2560 (H5: a 4336x2560 first scaler) and og57
+mode = 0x8c0
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560_fx2_v1", l16 = "outsz2560_fx2_v1", l19 = "ogfile2560_hs_s_fx2_v2", formats = [6, 7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_fx2_v1", l16 = "og57cp_fx2_v3", l19 = "ogfile57r300m1_fx2_v4", formats = [6, 7] },
+]
+
+[families.pal]                          # og2560 --pal (P5) and og57 --pal (J5): XAVC S 4K 25p
+mode = 0x880
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560880_fx2_v1", l16 = "outsz2560_fx2_v1", l19 = "ogfile2560_hs_s_fx2_v2", formats = [7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_fx2_v1", l16 = "og57cp_fx2_v3", l19 = "ogfile57r300m1_fx2_v4", formats = [7] },
+]
+
+[[free]]                                # a byte the camera sets itself (the scaler unit count): its other value is accepted in these states
+area = "coprocessor"
+address = 0x18f62e8
+value = 3
+states = [0, 1]

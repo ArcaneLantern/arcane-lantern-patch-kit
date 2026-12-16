@@ -1,0 +1,14 @@
+id = "bionz-xr"
+name = "BIONZ XR"
+cpu = "AArch64 (64-bit ARM), Linux"
+note = "The files most changes touch (appFw.so, av-cam, libmpr.so, libMWF.so) differ in every body and firmware, so places are always per camera and firmware. Lower layers are shared: one im.elf is byte for byte the same in the A7 IV 6.02, A7R V, A1, A1 II, A9 III, FX2, FX3, FX30, A7C II, A7CR, A6700, ZV-E1 and ZV-E10 II, another in the A7S III, FX6 and Burano."
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

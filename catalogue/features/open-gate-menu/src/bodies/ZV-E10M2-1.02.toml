@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the ZV-E10 II 1.02. Every address is checked against the camera's own files when the block is built
+# (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the other bodies', through a map of this body's util_instance slots onto the
+# A7C II's. This body's menu branch differs from the A7C II's and the ZV-E1's: its option rows are 0xb0 bytes (layout "e10": no alias
+# word, 18 product columns, so from +0x40 on everything 8 bytes earlier than the ZV-E1's), its leaves hold the row count at +0x50, and
+# its start-up fills no {D, M} / {M, D} maps (a menu id is its data index), so the block inserts into neither; its custom-key groups
+# hold 23 slots. It has no De-Squeeze Display leaf: the rows follow the hidden "Viewfinder Magnifi." leaf (this body has no
+# viewfinder; the kit's De-Squeeze menu takes that leaf over), and the item borrows the key events of the hidden "Write IPTC Info"
+# leaf, which nothing else of this kit touches.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ZV-E10M2"
+firmware = "1.02"
+magic = 0x3245474f                      # the block's first word ("OGE2")
+design = { ntsc = "ogmenu_e10_v1", pal = "ogmenu_pal_e10_v1" }   # the module of each family
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x16106c0
+system_mode = 0x268c6dc
+file_format = 0x9f83270
+vdf_layout = 0x30dac84
+relayout = 0
+page = 0x4f898b0
+page_menu_id = 35
+page_count0 = 36
+page_count_off = 0x60
+page_vis_old = 0x1b52178
+row_template = 0x4f57cb8
+off_text = 0x200a00f
+column = 3
+layout = "e10"
+
+[appfw.dialog]
+site = 0x1a0d804
+target_old = 0x1a0d6d0
+target_new = 0x1a0d77c
+
+[appfw.containers]
+leaf = 0x938b890
+opt = 0x938b7a0
+om = 0x938b860
+dg = 0x938b830
+
+[appfw.inserters]
+leaf = 0x1b80324
+opt = 0x1b80578
+om = 0x1b80ec8
+dg = 0x1b8111c
+
+[appfw.custom_key]
+base = 0x37949c0
+hdr = 0x37edee8
+count = 0x37edef0
+g0 = 0x37949d0
+g0_name = 0x200606e
+ev_on = 0x21600d1
+ev_off = 0x21600d2
+ev_old = 185
+event_map = 0x938b920
+tabs = 6
+item_bytes = 0x100
+ref_slot = 2
+ref_index = 0x3d4
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 22
+hdr_id = 0x38
+count_min = 4
+count_max = 8
+
+[appfw.item]
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+group = 0
+screen = 0x2c8
+key_screen = 0xc1
+modal = 0x0101
+no_setting = 0x30d1
+guide = 0x40bc
+desc_b8 = [0x40bc, 0x980]
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]
+items = [[0x1aec640, 0x1b41f9c], [0x1aec720, 0x1b41e14]]
+
+[appfw.ntsc_pal]
+place = 0x9f4d800
+ntsc = [108, 4361, 4361]
+pal = [108, 4362, 4362]
+
+[libobj]
+inst = 0x1752c0
+mktext = 0x1248f0
+impl = 0x2ec9c0
+
+[coprocessor]
+imager = 0x1459c00                      # the sensor control object (the ZV-E10 II kit, L5): +0x69c the drive-parameter object, +0x170 its records
+ctrl_drvparam = 0x69c
+rec = 0x170
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[coprocessor.dmm]                       # the coprocessor's memory manager, as the kit's raw write buffer step (L13) reads it
+globals = 0x01638000                    # the page that holds its pointers
+workspace = 0x724                       # +: the start of its workspace
+units = 0x278                           # +: its unit objects, ws_units_at into the workspace
+ws_units_at = 0x107e0
+n_obj = 0x580                           # unit objects in the pool
+obj = 0x50                              # one unit object's bytes
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+dmm = "dmmwb_zve10m2_v1"                # L13: the movie raw write buffer's size (four words)
+screen = "lcdfill_zve10m2_v1"           # S16: the whole 3:2 picture on the 3:2 rear screen, and the focus-frame rectangles
+
+# The state is the kit's default apply (L13, L5, L16, L19), which has NOT been run on a camera: the FX30 kit's exact 3:2 window (it
+# records on FX30s) on this body's tables, the ZV-E1 kit's encoder bytes. Its level 5 writes the stored records of the five 4K drive
+# modes that share the window (which of them Sony's 24p menu setting picks was not traced), in their NTSC or PAL timing; the block
+# writes all five, as the kit does.
+[families.ntsc]
+mode = 0x8c0
+more = [0x830, 0x880, 0x890, 0x8d0]
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zve10m2_v1", l16 = "outsz2560_zve10m2_v1", l19 = "ogfile2560_hs_s_zve10m2_v2", formats = [6, 7] },
+]
+
+[families.pal]
+mode = 0x8c0
+more = [0x830, 0x880, 0x890, 0x8d0]
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zve10m2_v1", l16 = "outsz2560_zve10m2_v1", l19 = "ogfile2560_hs_s_zve10m2_v2", formats = [6, 7] },
+]

@@ -1,0 +1,14 @@
+id = "bionz-x"
+name = "BIONZ X"
+cpu = "32-bit ARM"
+note = "A7 III, A7C, ZV-E10 and their relatives. Its own recipes: nothing from BIONZ XR carries over but the catalogue format."
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

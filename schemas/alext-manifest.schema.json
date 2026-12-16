@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alext-manifest.schema.json",
+  "title": "Arcane Lantern Patch Kit extension: extension.json (format alext/1)",
+  "description": "Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>, GPL-3.0-only. For editors: tools/alext/alext.mjs check is the authority, and docs/extensions/FORMAT.md says what each field means.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "name", "version", "category", "summary", "authors", "licence", "class", "when", "routes", "targets"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "format": { "const": "alext/1" },
+    "id": {
+      "description": "Lower-case words joined by dots; the first part is your own name. 'arcanelantern' and 'example' are reserved.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "version": { "description": "MAJOR.MINOR.PATCH, each 0 to 255", "type": "string", "pattern": "^(0|[1-9]\\d{0,2})\\.(0|[1-9]\\d{0,2})\\.(0|[1-9]\\d{0,2})$" },
+    "category": { "enum": ["look", "display", "menu", "recording", "sensor", "other"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "authors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 80 }, "url": { "type": "string", "pattern": "^https?://\\S+$" } }
+      }
+    },
+    "licence": { "description": "An SPDX licence expression, e.g. GPL-3.0-only", "type": "string" },
+    "based_on": {
+      "description": "Every work this extension is based on, ported from, or copies from. Keep the entries you inherit.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["what", "by", "licence", "changes"],
+        "properties": {
+          "what": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "by": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "url": { "type": "string", "pattern": "^https?://\\S+$" },
+          "licence": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "changes": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
+      }
+    },
+    "class": { "description": "data: changes data only. code: places or runs code (Developer mode only).", "enum": ["data", "code"] },
+    "when": { "oneOf": [{ "const": ["session"] }, { "const": ["session", "wake"] }] },
+    "routes": {
+      "description": "card: built into ALANTERN.BIN and applied by the installed loader at each start. ram: the same records as a try-out (written as ALANTERN.BIN with the try-out flag, core API 3), applied once by the RAM-only loader the app starts over USB with your card key, to try the extension before it goes on the card (nothing is installed; a battery pull undoes it; the installed loader never applies a try-out).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": { "enum": ["card", "ram"] }
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "app": { "type": "string", "pattern": "^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$" }, "core_api": { "type": "integer", "minimum": 1 } }
+    },
+    "conflicts": { "type": "array", "items": { "type": "string" } },
+    "after": { "type": "array", "items": { "type": "string" } },
+    "options": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "type", "default"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "help": { "type": "string", "maxLength": 400 },
+          "type": { "enum": ["choice", "switch"] },
+          "default": { "type": ["string", "boolean"] },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "label"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+                "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+                "help": { "type": "string", "maxLength": 400 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "file", "type", "sha256"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+          "file": { "type": "string", "pattern": "^resources/" },
+          "type": { "enum": ["cube", "bin", "text"] },
+          "sha256": { "description": "alext hash <folder> fills this in", "type": "string", "pattern": "^([0-9a-f]{64})?$" }
+        }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model", "firmware", "file", "status"],
+        "properties": {
+          "model": { "description": "e.g. ILCE-7M4", "type": "string", "pattern": "^[A-Za-z0-9._-]{1,15}$" },
+          "firmware": { "description": "The version the camera shows, e.g. 6.02", "type": "string", "minLength": 1, "maxLength": 16 },
+          "file": { "type": "string", "pattern": "^targets/" },
+          "status": { "description": "test: built, not run on this camera. emulated: passed an emulator. works: ran on this camera (needs evidence).", "enum": ["test", "emulated", "works"] },
+          "evidence": { "description": "Who ran it, on which camera and firmware, when, and what was seen", "type": "string", "maxLength": 1000 }
+        }
+      }
+    }
+  }
+}

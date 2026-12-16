@@ -1,0 +1,53 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-setup/
+apps/desktop/src-tauri/target/
+# the start-up loader's built files, made by loader/build_all.py (npm run loader); only its README is kept
+apps/desktop/src-tauri/loader/*
+!apps/desktop/src-tauri/loader/README.md
+# Sony-PMCA-RE's login constants and licence, fetched at release (scripts/fetch-login-keys.mjs); only the pin and README are kept
+apps/desktop/src-tauri/third_party/sony-pmca-re/*
+!apps/desktop/src-tauri/third_party/sony-pmca-re/pin.json
+!apps/desktop/src-tauri/third_party/sony-pmca-re/README.md
+crates/*/target/
+apps/desktop/src-tauri/gen/schemas/
+/target/
+# installers and checksums gathered by scripts/checksums.mjs --into
+apps/desktop/installers/
+
+# Logs and local files
+*.log
+npm-debug.log*
+.env
+.env.*
+# the Setup edition's build mode (src/lib/edition.ts): no secret, it only names the edition
+!apps/desktop/.env.setup
+*.local
+
+# Signing keys never go in the repository
+*.key
+*.pem
+*_secret*
+*.alkey
+
+# Editors and systems
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# catalogue output (catalogue.py matrix / extensions)
+/catalogue/build/
+# the app's site map, made by npm run catalogue (catalogue.py sites)
+apps/desktop/src/generated/
+# alpk-dev: a helper built from the template, and saved runs
+crates/engine/examples/helper/*.so
+alpk-dev-runs/
+__pycache__/
+
+# alext build output at the repository root (the docs' examples write these)
+/bundle-source*.json
+/try-source*.json

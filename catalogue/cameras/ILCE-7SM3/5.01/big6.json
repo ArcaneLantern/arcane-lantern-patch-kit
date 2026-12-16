@@ -1,0 +1,129 @@
+{
+ "$comment": "Made by features/big6/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "big6",
+ "model": "ILCE-7SM3",
+ "firmware": "5.01",
+ "recipe": {
+  "file": "features/big6/recipe.py",
+  "version": 1,
+  "build": "ab422ada156d8e62d9ae363bc94c2f43"
+ },
+ "inputs": {
+  "design": "big6_s3_v1",
+  "design_build": "8b43149d0724c08e1c1b4183373fde39",
+  "ported_from": "big6_v1",
+  "guards": "neighbours",
+  "column": 6,
+  "columns": 20,
+  "fx2_column": 1,
+  "menu_class": {
+   "name": "OT_UUD",
+   "feature_index": 6,
+   "getter": "0x17f8030",
+   "column_site": "0x1bcadf8"
+  },
+  "item": "0x3f0ee30",
+  "data_index": 1418,
+  "movie_item": "0x3f0e9c0",
+  "group": {
+   "slot": 7,
+   "menu_group": 52,
+   "count": 13
+  },
+  "table": null,
+  "leaf": "0x5854e00",
+  "events": [
+   "0x2160028",
+   "0x2160029"
+  ],
+  "opener": "0x1b82e00",
+  "opener_slot": "0x58389e8",
+  "model_id": "0x362e",
+  "note": "Found by the Big 6 scan of this firmware's appFw.so. The opener is the A7 IV's code byte for byte."
+ },
+ "files": {
+  "appFw.so": "eba89299273542e9de89d64f3bd380114b2b9df67a246a6927cd7a83f2043781"
+ },
+ "target": {
+  "model": "ILCE-7SM3",
+  "firmware": "5.01",
+  "version_txt": "39183_16.2026041504",
+  "modules": [
+   {
+    "name": "big6_s3_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x0",
+      "bytes": "7f454c46020101030000000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f0e660",
+      "bytes": "34000000656000020d000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f0ed14",
+      "bytes": "89050000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f0ee30",
+      "bytes": "8a050000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f0ef4c",
+      "bytes": "8b050000"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f0ee8e",
+      "old": "00",
+      "new": "01"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f0ee8f",
+      "old": "00",
+      "new": "01"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3f0ee93",
+      "old": "00",
+      "new": "01"
+     }
+    ]
+   }
+  ]
+ }
+}

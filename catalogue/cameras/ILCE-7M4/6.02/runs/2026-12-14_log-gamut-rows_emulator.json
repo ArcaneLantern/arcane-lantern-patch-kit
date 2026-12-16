@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "log-gamut-rows",
+ "design": "ppitems_v4",
+ "date": "2026-12-14",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The loader's own interpreter applied the card built from this catalogue to the A7 IV's models (NTSC and PAL on stills, NTSC in movie): both modules applied on each; the rows' block was emulated with Sony's own menu code when it was built.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-14"
+}

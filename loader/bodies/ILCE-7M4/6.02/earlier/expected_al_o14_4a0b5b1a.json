@@ -1,0 +1,69 @@
+{
+ "$comment": "The build of 2026-12-11 (build id 4a0b5b1aad5456635ae61e182e1b380f), made with the stand-in format tag that was in place until 2026-12-13: sizes and SHA-256 for the reference key. A record: build.py made exactly these files from this tree before the format tag was set, which is the proof that moving the loader here changed nothing. The tree no longer builds them.",
+ "build": "al_o14",
+ "build_id": "4a0b5b1aad5456635ae61e182e1b380f",
+ "core_api": 4,
+ "reference_public_key": "b7db12fce6ab010ef737c797efe97f3530016e719408eb0384972cb2bb895d38",
+ "files": {
+  "cpw_o14.bin": {
+   "size": 864,
+   "sha256": "aeb3fedb53c0b90a9520bf1d1bb9834ba7c3fcfedbb48a8cc2b60f2115890094"
+  },
+  "inject_stub_o12.bin": {
+   "size": 192,
+   "sha256": "f34b803dcef6b2082b610235024ce369dc74328a026c9b800470506117a0ebc1"
+  },
+  "algate_o14": {
+   "size": 80768,
+   "sha256": "c3228b1026c9d0a0c67948e2dfcef93ad29a579821db09cb40977872f87da1b7"
+  },
+  "algate_o14_ram": {
+   "size": 80872,
+   "sha256": "7602b2302ed7cfb6eff38a655987edcc47a3093d2a0e65268d6ac97486709a9a"
+  },
+  "alhook.so": {
+   "size": 6552,
+   "sha256": "7456ede124c91f60a21fb3468883f45a9b7cc731e43495be7e770a8d59a002a1"
+  },
+  "alhook_broken.so": {
+   "size": 6464,
+   "sha256": "69d438bd22df484097e01ce3774bd0c18016479039d8340cb7d6ff00b6b6b890"
+  },
+  "libJit_alinst_o14.so": {
+   "size": 16112,
+   "sha256": "13bfb16dc0ab522b9006de8b4f65235a5893de07e60167340203a5a94f77afdd"
+  },
+  "libJit_aluninst_o14.so": {
+   "size": 4520,
+   "sha256": "c6b066170ac3c5adc27a389270ba7f552cda188e521a621b7f91a7557a7fbe00"
+  },
+  "libJit_alstat_o14.so": {
+   "size": 7920,
+   "sha256": "7531a80811bae763c8014ac9b52f6ecc5c9c231cbcb59749f7da4010c854ce88"
+  },
+  "libJit_alput1_o14.so": {
+   "size": 44256,
+   "sha256": "2744b171c531538813d7206945ae7fc37c09efac9e4e560268aee3c57914c9b9"
+  },
+  "libJit_alput2_o14.so": {
+   "size": 46016,
+   "sha256": "0eb0d6d3852dd65bc50af5a3b8c15c604590fc4af2efe41045d24498acfe8e00"
+  },
+  "libJit_alput1_ram_o14.so": {
+   "size": 44304,
+   "sha256": "352d1cee309324d8fef4b6ba819ab72deebbe415e56ff556985365aea3f475e2"
+  },
+  "libJit_alput2_ram_o14.so": {
+   "size": 46064,
+   "sha256": "7194209efe557986f515d6a7fb1f7005563aeaa408d3cefcb81c19fb1a48b1bb"
+  },
+  "libJit_alstart_o14.so": {
+   "size": 8616,
+   "sha256": "06a20e57cb55341589a2321ea7bfd01c124646f5a3637951f05e1d81ded76050"
+  },
+  "libJit_alprobe_v1.so": {
+   "size": 9376,
+   "sha256": "dc4dd21b044963d64f25b0b3680f35e7e5c99ba351d6d3f0fd1085602ff6ad51"
+  }
+ }
+}

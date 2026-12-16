@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the A7S III 5.01 (ILCE-7SM3). Every address is checked against the camera's own files when the block is
+# built (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the A7 IV's, and each way gives the A7 IV's own values on the A7 IV 6.02. This
+# body's menu code is the A7 IV's (the same 5,591 options, records and virtual functions; the same row-function tables).
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-7SM3"
+firmware = "5.01"
+magic = 0x3153474f                      # the block's first word ("OGS1")
+design = { ntsc = "ogmenu_s3_v1" }      # NTSC only: the kit's open gate is 23.98p (it has no PAL steps)
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x16d8d60
+system_mode = 0x28a1408
+file_format = 0x7f81c10
+vdf_layout = 0x34fa5d0
+relayout = 0
+page = 0x5883460
+page_menu_id = 35
+page_count0 = 36
+page_count_off = 0x64
+page_vis_old = 0x1c5dd98
+row_template = 0x3f66038
+off_text = 0x21c6e1a
+column = 6
+layout = "a7iv"
+
+[appfw.dialog]
+site = 0x1af644c
+target_old = 0x1af638c
+target_new = 0x1af63c4
+
+[appfw.containers]
+leaf = 0x75aafe8
+opt = 0x75aaef8
+om = 0x75aafb8
+dg = 0x75aaf88
+dm = 0x75ab108
+md = 0x75ab138
+oa = 0x75ab0a8
+al = 0x75ab0d8
+
+[appfw.inserters]
+leaf = 0x1c8fb6c
+opt = 0x1c8fdc0
+om = 0x1c90710
+dg = 0x1c90964
+dm = 0x1c91318
+md = 0x1c9150c
+oa = 0x1c917d4
+al = 0x1c919c8
+
+[appfw.custom_key]
+base = 0x3e99b90
+hdr = 0x3f1a108
+count = 0x3f1a110
+g0 = 0x3e99ba0
+g0_name = 0x200606e
+ev_on = 0x21600aa
+ev_off = 0x21600ab
+ev_old = 322
+event_map = 0x75ab078
+tabs = 6
+item_bytes = 0x11c
+ref_slot = 3
+ref_index = 0x43b
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 28
+hdr_id = 0x3a
+count_min = 5
+count_max = 9
+
+[appfw.item]
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+sep_alias = 5608
+sep_option = 5592
+group = 0
+screen = 0x2ed
+key_screen = 0xd4
+modal = 0x0101
+no_setting = 0x39e0
+guide = 0x4c69
+desc_b8 = [0x4c69, 0xca4]
+row_tables = [0x36, 0x36, 0x29, 0x55, 0x1086, 0x12, 0x4f, 0]
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]
+items = [[0x1bf11e0, 0x1c42290], [0x1bf12c0, 0x1c42108]]
+
+[appfw.ntsc_pal]
+place = 0x7f43bb8
+ntsc = [124, 4898, 4898]
+pal = [124, 4899, 4899]
+
+[libobj]
+inst = 0x170b60
+mktext = 0x1200f0
+impl = 0x2d2160
+
+[coprocessor]
+imager = 0x12a41f0                      # the sensor control object (the A7S III kit, L5): +0x698 the drive-parameter object, +0x15c its records
+ctrl_drvparam = 0x698
+rec = 0x15c
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+screen = "lcdratio32_s3_v1"             # the A7S III kit's rear-screen step (S16): the screen and viewfinder at 3:2 with the focus frames
+                                        # no raw write buffer step: the A7S III's 3840x2560 state needs none (the kit's apply: L5, L16, L19)
+
+[families.ntsc]                         # the kit's default state (apply): WORKS on an A7S III (3840x2560, XAVC HS 4K / XAVC S 4K, 23.98p)
+mode = 0x8c0
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_s3_v5", l16 = "outsz2560_s3_v1", l19 = "ogfile2560_hs_s_s3_v2", formats = [6, 7] },
+]

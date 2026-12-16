@@ -1,0 +1,22 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "hevc-25p",
+ "design": "hevc25_fx2_v1",
+ "date": "2026-11-28",
+ "on": "camera",
+ "who": "yanispap (contributor)",
+ "route": "usb-kit",
+ "result": "works",
+ "seen": "On a PAL FX2 1.01 with XAVC S 4K 25p 140M 4:2:2 10-bit: four clips recorded as HEVC Rext 4:2:2 10-bit 25p, three at 3840 x 2160 (about 140 Mb/s, up to 3 min 34 s) and one at 5760 x 3840 with the kit's open gate (about 301 Mb/s), each decoded whole with no errors and no gap in its timestamps, with the container of a real XAVC HS clip; REC started and stopped normally. Put back without a battery pull, both words read back as before and the next clip was H.264 High 4:2:2 again. Through the kit's two steps, whose places and guards these records are.",
+ "ref": "fx2-open-gate-test pull request 19 (windows/tools/camera_tests/CT6_memory_read_check/hevc25p.md)",
+ "video": "pal"
+}

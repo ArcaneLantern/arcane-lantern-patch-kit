@@ -1,0 +1,18 @@
+id = "log-gamut-rows"
+name = "Log and gamut rows"
+version = "1.0.0"
+category = "look"
+summary = "Picture Profile gains Log R and Log A4 under Gamma, and Wide Gamut R and Wide Gamut A4 under Color Mode."
+class = "code"
+when = ["session"]
+routes = ["card", "ram"]
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

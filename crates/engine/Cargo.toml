@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+
+[package]
+name = "alpk-engine"
+version = "0.6.0"
+description = "Arcane Lantern Patch Kit engine: the camera's USB service protocol, with the kits' guard"
+authors = ["Arcane Lantern <https://github.com/ArcaneLantern>"]
+license = "GPL-3.0-only"
+repository = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+
+[features]
+default = ["usb"]
+# Real USB: WinUSB, IOKit or usbfs through nusb, and on Windows also a camera that Zadig gave the libusb-win32 driver.
+usb = ["dep:nusb", "dep:libloading", "dep:windows-sys", "dep:windows"]
+
+[[bin]]
+name = "alpk-dev"
+path = "src/bin/alpk-dev.rs"
+required-features = ["usb"]
+
+[dependencies]
+sha2 = "0.11"
+# alpk-dev's plan file (several libraries in one session).
+serde_json = "1"
+nusb = { version = "0.2.9", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+libloading = { version = "0.8", optional = true }
+windows-sys = { version = "0.61", optional = true, features = [
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Cryptography",
+  "Win32_Security_Cryptography_Catalog",
+  "Win32_Security_Cryptography_Sip",
+  "Win32_Security_WinTrust",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+] }
+# Windows' portable-device service, for the model and firmware of a camera in PC Remote mode (src/usb/wpd.rs).
+windows = { version = "0.62", optional = true, features = [
+  "Win32_Devices_PortableDevices",
+  "Win32_Foundation",
+  "Win32_System_Com",
+] }
+
+[dev-dependencies]
+serde_json = "1"

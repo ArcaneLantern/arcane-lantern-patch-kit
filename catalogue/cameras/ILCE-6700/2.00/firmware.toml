@@ -1,0 +1,52 @@
+# Written by catalogue/tools/catalogue.py firmware: run it again rather than editing this file.
+# extracted_as and the paths say where the extracted update is on the computer that checks it.
+model = "ILCE-6700"
+firmware = "2.00"
+version_txt = "32001_06.2025052401"
+version_txt_path = "0700_part_image/dev/nflasha7/version.txt"
+extracted_as = "a6700_200"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[files."DeviceInfo.xml"]
+sha256 = "e44713178fad970870ead845c93abdfcf150c418de11b306da91f2d09d67c1b7"
+size = 517
+update_path = "0700_part_image/dev/nflasha15/share/pmbp/DeviceInfo.xml"
+
+[files."appFw.so"]
+sha256 = "e65fd595052be5d0e98ce8000dfcb94f90a2f8309de70ef140375052009b0ef3"
+size = 89027992
+update_path = "0700_part_image/dev/nflasha15/lib/appFw.so"
+
+[files."im.elf"]
+sha256 = "5171f576d8b76cfbf15581389183b390c445bd6ff9dd97fd6668c5f64e77dc91"
+size = 40920
+update_path = "0700_part_image/dev/nflasha15/bin/im.elf"
+
+[files."libMWF.so"]
+sha256 = "7be0ed114b79c2d9f96fce5dc44d847d1e3508f4e2678a261c860941fc4fee9f"
+size = 353120
+update_path = "0700_part_image/dev/nflasha15/lib/libMWF.so"
+
+[files."libObj.so"]
+sha256 = "a8103e850d638df2939536fb1a2fcc041320920aa3c024f7db48bc4b5b07b8a9"
+size = 3274464
+update_path = "0700_part_image/dev/nflasha15/lib/libObj.so"
+
+[files."libmpr.so"]
+sha256 = "95756ae25a7ca0fbf226918cba37409e0b8c619d28fba8a11e3c73c4800eb99d"
+size = 3180832
+update_path = "0700_part_image/dev/nflasha15/lib/libmpr.so"
+
+[files."libsencore.so"]
+sha256 = "62241744565abf87a683c94ea8e22357aaf3d5b10adecb0821f0a42192409ba7"
+size = 385520
+update_path = "0700_part_image/dev/nflasha15/lib/libsencore.so"

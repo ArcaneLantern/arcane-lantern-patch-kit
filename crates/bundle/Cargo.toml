@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+
+[package]
+name = "alpk-bundle"
+version = "0.1.0"
+description = "Arcane Lantern Patch Kit: the card file ALANTERN.BIN (format ALB1), made, signed, read and checked"
+authors = ["Arcane Lantern <https://github.com/ArcaneLantern>"]
+license = "GPL-3.0-only"
+repository = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+
+[dependencies]
+# Ed25519 (RFC 8032): the card key's signature. The camera's own check is loader/core/ed25519.c.
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+sha2 = "0.10"
+serde_json = "1"
+# The operating system's random numbers, for a new card key.
+getrandom = "0.3"

@@ -1,0 +1,18 @@
+# Machine-readable licence and copyright for every path (REUSE specification 3.2).
+# Licence text: LICENSE (GPL-3.0-only, with the section 7 terms in NOTICE). Dependencies keep their own licences (NOTICE).
+# A file's own SPDX header, where it has one, is the closest information and wins.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Arcane Lantern <https://github.com/ArcaneLantern>"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# The list of the program's third-party packages, made by apps/desktop/scripts/third-party.mjs: the licence texts in it are
+# the packages' own, each under its own terms; the list around them is this repository's.
+[[annotations]]
+path = "apps/desktop/src-tauri/THIRD_PARTY_LICENSES.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Arcane Lantern <https://github.com/ArcaneLantern>, and each licence text's own authors"
+SPDX-License-Identifier = "GPL-3.0-only"

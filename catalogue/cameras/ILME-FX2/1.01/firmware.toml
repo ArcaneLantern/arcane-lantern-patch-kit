@@ -1,0 +1,62 @@
+# Written by catalogue/tools/catalogue.py firmware: run it again rather than editing this file.
+# extracted_as and the paths say where the extracted update is on the computer that checks it.
+model = "ILME-FX2"
+firmware = "1.01"
+version_txt = "45002_02.2025101101"
+version_txt_path = "0700_part_image/dev/nflasha7/version.txt"
+extracted_as = "fx2_101"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[files."DeviceInfo.xml"]
+sha256 = "e44713178fad970870ead845c93abdfcf150c418de11b306da91f2d09d67c1b7"
+size = 517
+update_path = "0700_part_image/dev/nflasha15/share/pmbp/DeviceInfo.xml"
+
+[files."appFw.so"]
+sha256 = "b111be7d3cc36bd031e8a67e36d2b870d6833c1c8326a5b26b72e1b38619a17f"
+size = 105168800
+update_path = "0700_part_image/dev/nflasha15/lib/appFw.so"
+
+[files."backup.bin"]
+sha256 = "fdee302d240ec1534349e6c9a688a12c883c2cbb7be3ffd97376b419592dc331"
+size = 2509712
+update_path = "update/0110_backup/SYSIPSX-DSLR/DOC/CX96900_ALLLANG.bin"
+
+[files."cpapp-b.bin"]
+sha256 = "eba723db657117a36d9593dacf640840aca893c0d6ee5d728de9d1996b8c5e29"
+size = 19173488
+update_path = "0700_part_image/dev/nflasha8/cpapp-b.bin"
+
+[files."im.elf"]
+sha256 = "5171f576d8b76cfbf15581389183b390c445bd6ff9dd97fd6668c5f64e77dc91"
+size = 40920
+update_path = "0700_part_image/dev/nflasha15/bin/im.elf"
+
+[files."libMWF.so"]
+sha256 = "3ff97f0e3d9afac48f14de3e41b2054bddb25636e3f1cc3da78d32f965dd553f"
+size = 353120
+update_path = "0700_part_image/dev/nflasha15/lib/libMWF.so"
+
+[files."libObj.so"]
+sha256 = "2ef6ae63d2c9eae79be828fe7c1a86547524899017d12ffbc180adb966c73cbe"
+size = 2997592
+update_path = "0700_part_image/dev/nflasha15/lib/libObj.so"
+
+[files."libmpr.so"]
+sha256 = "c749bfaf0bf66421509870458c26ba89599083bdc08f2d6d36c2e8cb30ef2950"
+size = 3528576
+update_path = "0700_part_image/dev/nflasha15/lib/libmpr.so"
+
+[files."libsencore.so"]
+sha256 = "63a0bc72143b58a39e7e33d5f4744e22f8c9060862494e654866dd1c31bcd175"
+size = 397808
+update_path = "0700_part_image/dev/nflasha15/lib/libsencore.so"

@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_fx3_v1",
+ "date": "2026-12-15",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries this module and its PAL counterpart and five test modules: the module applied as the loader's own interpreter applies it, after its WHEN record read the NTSC state, the PAL module skipped, and the memory the gate left equals it byte for byte. Its state is the FX3 kit's 3840x2560 apply (open gate worked on two testers' FX3s, 2026-11-24): the block writes the stored records of both 4K modes in the camera's timing variant, as that kit's step does. Its block's cases (100 per family) and Sony's own menu code of this body run on it (107 checks per family) pass. This body's menu code finds a leaf and an option by number in two plain arrays, so the item takes over a leaf this body never shows (Viewfinder Magnifi., with its two rows) and lists it under Movie Settings; there is no key assignment (no custom-key tables are known on this branch). Nothing of the menu has run on an FX3.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-15 (loader/bodies/ILME-FX3/7.02/RESULT_emu_1.8_ab734c95.txt)"
+}

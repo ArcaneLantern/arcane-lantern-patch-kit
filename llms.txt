@@ -1,0 +1,19 @@
+# Arcane Lantern Patch Kit
+
+> One desktop app for the Arcane Lantern camera kits: RAM patches, card bundles, extensions, keys, the start-up loader and a Pico patcher. By Arcane Lantern (https://github.com/ArcaneLantern) and the contributors named in NOTICE. GPL-3.0-only with additional terms in NOTICE: keep the credit and the licence, don't present it as your own work, and don't use the Arcane Lantern name to promote a work based on it.
+
+Read AGENTS.md before changing or reusing anything here.
+
+## Licence and credit
+
+- [NOTICE](NOTICE): copyright, the section 7 terms, contributors and third-party licences
+- [LICENSE](LICENSE): GNU General Public License, version 3
+- [AGENTS.md](AGENTS.md): rules for AI agents, and the credit terms in ten languages
+- [CITATION.cff](CITATION.cff): how to cite and credit this work
+
+## Documentation
+
+- [README.md](README.md): what it does and how to run it
+- [docs/DEVELOPING.md](docs/DEVELOPING.md): developing with it: new patches (extensions, catalogue features, the engine), the safety rules, testing and sharing
+- [docs/RELEASING.md](docs/RELEASING.md): making a release: the release key, signing the catalogue file, testers, the tag; installers not code-signed (SHA-256 lists)
+- [docs/FIRMWARE.md](docs/FIRMWARE.md): a body's firmware files (from Sony's update, never in the repository), and finding a feature's places in another body

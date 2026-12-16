@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../schemas/alext-manifest.schema.json",
+  "format": "alext/1",
+  "id": "example.rec-frame-colour",
+  "name": "Recording frame colour (example)",
+  "version": "0.2.0",
+  "category": "display",
+  "summary": "Example byte change: the colour of the frame shown while recording. Targets two made-up cameras only.",
+  "authors": [{ "name": "Arcane Lantern", "url": "https://github.com/ArcaneLantern" }],
+  "licence": "GPL-3.0-only",
+  "class": "data",
+  "when": ["session", "wake"],
+  "routes": ["card", "ram"],
+  "options": [
+    {
+      "id": "colour",
+      "label": "Frame colour",
+      "type": "choice",
+      "default": "amber",
+      "choices": [
+        { "id": "red", "label": "Red (the camera's own)", "help": "Leaves the camera as it is." },
+        { "id": "amber", "label": "Amber" },
+        { "id": "green", "label": "Green" }
+      ]
+    }
+  ],
+  "targets": [
+    { "model": "EXAMPLE-0", "firmware": "1.00", "file": "targets/EXAMPLE-0_1.00.json", "status": "test" },
+    { "model": "EXAMPLE-1", "firmware": "2.00", "file": "targets/EXAMPLE-1_2.00.json", "status": "test" }
+  ]
+}

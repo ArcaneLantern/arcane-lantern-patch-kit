@@ -1,0 +1,57 @@
+# Written by catalogue/tools/catalogue.py firmware: run it again rather than editing this file.
+# extracted_as and the paths say where the extracted update is on the computer that checks it.
+model = "ILME-FX6"
+firmware = "6.02"
+version_txt = "49186_18.2026091001"
+version_txt_path = "0700_part_image/dev/nflasha3/initrd.img.unpacked/version.txt"
+extracted_as = "fx6_602"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[files."DeviceInfo.xml"]
+sha256 = "e44713178fad970870ead845c93abdfcf150c418de11b306da91f2d09d67c1b7"
+size = 517
+update_path = "0700_part_image/dev/nflasha15/share/pmbp/DeviceInfo.xml"
+
+[files."appFw.so"]
+sha256 = "626431e071302ff7b092273c1f2b30773ec049c0195adafac822dca4c659196a"
+size = 50520424
+update_path = "0700_part_image/dev/nflasha15/lib/appFw.so"
+
+[files."im.elf"]
+sha256 = "87d672bd6abbcf695c0a773cb096d72d18429e5107846a2f0d3e8add87e400ec"
+size = 40920
+update_path = "0700_part_image/dev/nflasha15/bin/im.elf"
+
+[files."libMWF.so"]
+sha256 = "c118495ca536751b053f317133ec5714df68574b52e13fa4aecb35ceb46cd4af"
+size = 353120
+update_path = "0700_part_image/dev/nflasha15/lib/libMWF.so"
+
+[files."liblibra.so"]
+sha256 = "3dffc66daede059cbbdde30d3106185cb3f634cc0309dff69d5a63758ceb5d90"
+size = 290992
+update_path = "0700_part_image/dev/nflasha15/lib/liblibra.so"
+
+[files."libmpr.so"]
+sha256 = "f3c0e3c8c12415b7ec6225736f847a27ac320b761ef88c7c63a8616349df09a3"
+size = 28930040
+update_path = "0700_part_image/dev/nflasha15/lib/libmpr.so"
+
+[files."libsencore.so"]
+sha256 = "0bb14b72ac75840de801a63d51a1bd9b6772c5ba9fc0293c416f2b5ed3b4bee1"
+size = 401952
+update_path = "0700_part_image/dev/nflasha15/lib/libsencore.so"
+
+[files."libuxengine.so"]
+sha256 = "11dbc9a7283587d27692cfdf5d54c9b89e79ac6d509e88107d4c7f3878868876"
+size = 742128
+update_path = "0700_part_image/dev/nflasha15/lib/libuxengine.so"

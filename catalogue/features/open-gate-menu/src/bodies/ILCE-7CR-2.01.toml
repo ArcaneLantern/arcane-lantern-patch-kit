@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the A7CR 2.01 (ILCE-7CR). Every address is checked against the camera's own files when the block is
+# built (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the A7 IV's, and each way gives the A7 IV's own values on the A7 IV 6.02. This
+# body's menu code is the A7C II's branch (5,424 options; rows of 0xb8 bytes whose condition and inhibit are pointers).
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-7CR"
+firmware = "2.01"
+magic = 0x5243474f                      # the block's first word ("OGCR")
+design = { ntsc = "ogmenu_cr_v1", pal = "ogmenu_pal_cr_v1" }   # the module of each family
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x165e8f0
+system_mode = 0x285f404
+file_format = 0x7e6cbd8
+vdf_layout = 0x34c6400
+relayout = 0
+page = 0x5a5f6f8
+page_menu_id = 35
+page_count0 = 36
+page_count_off = 0x60
+page_vis_old = 0x1bf21c0
+row_template = 0x59ab578
+off_text = 0x21c6e1a
+column = 8
+layout = "a7c2"
+
+[appfw.dialog]
+site = 0x1a8f740
+target_old = 0x1a8f60c
+target_new = 0x1a8f6b8
+
+[appfw.containers]
+leaf = 0x7602fa0
+opt = 0x7602eb0
+om = 0x7602f70
+dg = 0x7602f40
+dm = 0x76030c0
+md = 0x76030f0
+oa = 0x7603060
+al = 0x7603090
+
+[appfw.inserters]
+leaf = 0x1c225c4
+opt = 0x1c22818
+om = 0x1c23168
+dg = 0x1c233bc
+dm = 0x1c23d70
+md = 0x1c23f64
+oa = 0x1c2422c
+al = 0x1c24420
+
+[appfw.custom_key]
+base = 0x3e3a5a8
+hdr = 0x3eadd50
+count = 0x3eadd58
+g0 = 0x3e3a5b8
+g0_name = 0x200606e
+ev_on = 0x21600a2
+ev_off = 0x21600a3
+ev_old = 310
+event_map = 0x7603030
+tabs = 6
+item_bytes = 0x110
+ref_slot = 2
+ref_index = 0x41f
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 28
+hdr_id = 0x38
+count_min = 4
+count_max = 8
+
+[appfw.item]
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+sep_alias = 5608
+sep_option = 5425
+group = 0
+screen = 0x2e1
+key_screen = 0xd4
+modal = 0x0101
+no_setting = 0x379e
+guide = 0x4946
+desc_b8 = [0x4946, 0xb81]
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]
+items = [[0x1b888b0, 0x1be0c78], [0x1b88990, 0x1be0af0]]
+
+[appfw.ntsc_pal]
+place = 0x7e34b98
+ntsc = [115, 4728, 4728]
+pal = [115, 4729, 4729]
+
+[libobj]
+inst = 0x174f78
+mktext = 0x12459c
+impl = 0x2ec9b8
+
+[coprocessor]
+imager = 0x18ad93c                      # the sensor control object (the A7CR kit, L5): +0x684 the drive-parameter object, +0x170 its records
+ctrl_drvparam = 0x684
+rec = 0x170
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+screen = "lcdfill_a7cr_v1"              # the A7CR kit's rear-screen step (S16): the 3:2 screen filled with the whole picture, the focus frames
+                                        # no raw write buffer step: the stock buffer holds the stage (the A7CR kit's helper notes)
+
+# The state is the kit's default apply (L5, L16, L19, I19, then S16); no step of it has run on an A7CR yet. L5's stored records are those
+# of both full-frame 4K modes, 0x8c0 and 0x880, each in the camera's timing variant (60 Hz, 50 Hz): the kit writes both, so each family
+# writes both (mode, mode2). I19 (XAVC S-I 4K) is part of the kit's apply; the item allows XAVC HS 4K and XAVC S 4K (6, 7), on PAL XAVC
+# S 4K only, as on the other bodies.
+[families.ntsc]
+mode = 0x8c0
+mode2 = 0x880
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a7cr_v1", l16 = "outsz2560_a7cr_v1", l19 = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1"], formats = [6, 7] },
+]
+
+[families.pal]
+mode = 0x880
+mode2 = 0x8c0
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a7cr_v1", l16 = "outsz2560_a7cr_v1", l19 = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1"], formats = [7] },
+]

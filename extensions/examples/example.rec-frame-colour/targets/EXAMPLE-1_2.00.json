@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../schemas/alext-target.schema.json",
+  "model": "EXAMPLE-1",
+  "firmware": "2.00",
+  "version_txt": "EXAMPLE1_2.00",
+  "core_api_min": 2,
+  "values": {
+    "colour": { "red": "e8262bff", "amber": "ffb000ff", "green": "2ecc40ff" }
+  },
+  "modules": [
+    {
+      "name": "rec_frame_colour_ntsc",
+      "if": { "option": "colour", "not": "red" },
+      "ops": [
+        { "op": "when", "space": "app", "file": "appFw.so", "addr": "0x7a0010", "bytes": "01", "choice": "video-system" },
+        { "op": "guard", "space": "app", "file": "appFw.so", "addr": "0x4310c0", "bytes": "5245434652414d45" },
+        { "op": "write", "space": "app", "file": "appFw.so", "addr": "0x4310d0", "old": "e8262bff", "new": { "option": "colour" } }
+      ]
+    },
+    {
+      "name": "rec_frame_colour_pal",
+      "if": { "option": "colour", "not": "red" },
+      "ops": [
+        { "op": "when", "space": "app", "file": "appFw.so", "addr": "0x7a0010", "bytes": "02", "choice": "video-system" },
+        { "op": "guard", "space": "app", "file": "appFw.so", "addr": "0x4310c0", "bytes": "5245434652414d45" },
+        { "op": "write", "space": "app", "file": "appFw.so", "addr": "0x4310d0", "old": "e8262bff", "new": { "option": "colour" } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+model = "ILME-FX6"
+id = "fx6"
+name = "FX6"
+full_name = "FX6"
+family = "bionz-xr"
+line = "Cinema Line"
+order = 16
+firmware = ["6.02"]
+kit = "fx6-open-gate-test"
+stage = "3840×2560 records in XAVC-I/L"
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+
+[menus]
+version = "MENU › Maintenance › Version"
+
+[plans]
+og4k = "works"
+loader = "emulated"

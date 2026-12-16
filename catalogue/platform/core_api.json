@@ -1,0 +1,30 @@
+{
+ "$comment": "What a loader of each core interface lends a card's modules inside the camera application: its two slots, in bytes. The slots are the loader core's own (loader/core/policy.h), so the sizes are the same on every body that has a loader. A row holds from its core_api up to the next row's. From core API 4 the loader keeps the last 4 KiB of each slot for itself (its coprocessor writer, and the writer's job block). loader/build.py stops unless the rows agree with policy.h; catalogue.py slots, tools/alext and the app take the sizes from here.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "slots": [
+  {
+   "core_api": 1,
+   "code": 65536,
+   "data": 16384
+  },
+  {
+   "core_api": 3,
+   "code": 65536,
+   "data": 1048576
+  },
+  {
+   "core_api": 4,
+   "code": 61440,
+   "data": 1044480
+  }
+ ]
+}

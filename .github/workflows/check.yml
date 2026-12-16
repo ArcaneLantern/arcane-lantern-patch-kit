@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# Runs on every push and pull request: every check that needs no camera and no installer.
+# The installers for Windows, macOS and Linux are built by desktop-build.yml (by hand, or on a "desktop-v*" tag).
+
+name: Check
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (types, ids, extension tool, lint, tests, build)
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      # npm run check and build make the site map from the catalogue (catalogue.py sites).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  engine:
+    name: Engine (format, clippy, tests against the kit's vectors)
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: crates/engine
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: crates/engine -> target
+
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  bundle:
+    name: Card file (format, clippy, tests against the loader's own tool)
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: crates/bundle
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: crates/bundle -> target
+
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+      # The vectors are what the loader's tool gives today: made again, they must come out the same.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The vectors are the loader tool's
+        working-directory: .
+        run: |
+          python -B crates/bundle/tests/vectors/make_vectors.py /tmp/alb_1.json
+          cmp /tmp/alb_1.json crates/bundle/tests/vectors/alb_1.json
+
+  loader:
+    name: Start-up loader (every body's build gives its expected bytes)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The zig version is part of the build (requirements-build.txt pins it): another version may give other bytes.
+      - run: pip install -r loader/requirements-build.txt
+      - run: python -B loader/build_all.py --out /tmp/loader
+
+  core:
+    name: Core (format, clippy, tests on the simulated camera)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The core embeds the built interface and the catalogue file, so both have to exist before the core is checked.
+      # `npm run catalogue` also makes the card cases (catalogue.py card-vectors) the core's card writer is held to.
+      # The Setup edition's interface is built too, so it never falls behind the full app's.
+      - name: Build the interface and the catalogue file
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run catalogue
+          npm run build
+          npm run build:setup
+
+      # The list of every Rust crate and npm package in the program, with their licence texts, that the installers pack:
+      # made again from the lock files and the packages' own files, and refused when it differs from the committed one.
+      - name: Third-party licences are current
+        working-directory: apps/desktop
+        run: node scripts/third-party.mjs --check
+
+      - name: Format
+        working-directory: apps/desktop/src-tauri
+        run: cargo fmt --check
+
+      - name: Clippy
+        working-directory: apps/desktop/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      # The loader's jobs on the simulated camera, the catalogue file's signature check and its test vector, the card
+      # writer against catalogue.py's own cards, and the install rule.
+      - name: Tests
+        working-directory: apps/desktop/src-tauri
+        run: cargo test
+
+  catalogue:
+    name: Catalogue (check, tests)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Without the firmware files the check proves the catalogue agrees with itself; the full check needs them and is run by hand.
+      - run: python catalogue/tools/catalogue.py check
+      - run: python -m unittest discover -s catalogue/tests -v
+
+      # Every catalogue feature as an extension, and the two examples, through the extension checker. The features are exported
+      # under the name prefix "check": the arcanelantern prefix is kept for releases signed with the release key.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The features and examples pass alext check
+        run: |
+          python catalogue/tools/catalogue.py extensions --out catalogue/build/extensions --id-prefix check
+          for d in catalogue/build/extensions/* extensions/examples/*; do node tools/alext/alext.mjs check "$d" || exit 1; done

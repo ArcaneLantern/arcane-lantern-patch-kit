@@ -1,0 +1,94 @@
+{
+ "$comment": "Made by platform/recipe.py from `inputs` and the camera's own appFw.so, im.elf, libMWF.so, libsencore.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "platform": "loader",
+ "model": "ILME-FX3A",
+ "firmware": "2.02",
+ "version_txt": "39181_05.2025122504",
+ "recipe": {
+  "file": "platform/recipe.py",
+  "version": 1,
+  "build": "327e6437c871d13060424215e180e58c"
+ },
+ "inputs": {
+  "app": {
+   "pid": null,
+   "seen": "Not read on a camera of this body yet: the RAM-only try's starter hands the gate the camera application's process id, and the try's report gives it for an installed build."
+  },
+  "card_driver_markers": {
+   "paths": [],
+   "seen": "Not read on a camera of this body yet: the RAM-only route only, until a camera's probe shows which device nodes the card driver makes."
+  },
+  "coprocessor": null
+ },
+ "files": {
+  "appFw.so": "1c69fa20282097c11a5d6cb133f1b706cbbf046e5719b377b0d29f259dfd2725",
+  "im.elf": "5171f576d8b76cfbf15581389183b390c445bd6ff9dd97fd6668c5f64e77dc91",
+  "libMWF.so": "f7d79aa72281e516baa8012b71405ec390612d98ad1027775a16c5f3ce9482fd",
+  "libsencore.so": "a2907111c4a22314dcb12c25889e0e3142764c6a4a910a746e43908f76e7c410"
+ },
+ "facts": {
+  "inject": {
+   "im_elf_type": 2,
+   "exec_tail_from": "0x40894b",
+   "stub_at": "0x408950",
+   "stub_tail_to": "0x408c50",
+   "rw_tail_from": "0x419788",
+   "status_at": "0x4197a0",
+   "status_tail_to": "0x41a000",
+   "monexec_at": "0x405bc",
+   "monexec_bytes": "000100f0008847f9010040f9810100b4fd7bbea9fd030091f30b00f9130100f0736a46f9600240b920003fd6600200b9f30b40f9fd7bc2a8c0035fd6c0035fd6",
+   "got_fp": {
+    "symbol": "_ZN6MonLib10fpUserFuncE",
+    "word": "0x63f10",
+    "value": "0x6ae08"
+   },
+   "got_arg": {
+    "symbol": "_ZN6MonLib11argUserFuncE",
+    "word": "0x63cd0",
+    "value": "0x6ae10"
+   }
+  },
+  "coprocessor": {
+   "functions": {
+    "dmm_alloc": {
+     "symbol": "_Z9dmm_allocjPj",
+     "offset": "0xecd0",
+     "first32": "fd7bb8a9fd030091a2f30091f35301a9f55b02a9f303002af60301aa40058052"
+    },
+    "dmm_free": {
+     "symbol": "_Z8dmm_freej",
+     "offset": "0xeed4",
+     "first32": "fd7bbca9a1078052fd030091a2b30091f30b00f9f303002a4005805220eeff97"
+    },
+    "sen_dma_transfer": {
+     "symbol": "sen_dma_transfer",
+     "offset": "0x13c24",
+     "first32": "fd7bb6a91f000071fd030091f92300f9f90301aaa1a30191f55b02a9f35301a9"
+    }
+   }
+  },
+  "appfw": {
+   "code": [
+    "0x15918a0",
+    "0x2f88c10"
+   ],
+   "exec_tail": {
+    "from": "0x3d0f7cd",
+    "to": "0x3d10000",
+    "memsz_equals_filesz": true,
+    "file_bytes_after": 2099,
+    "all_zero": true
+   }
+  }
+ }
+}

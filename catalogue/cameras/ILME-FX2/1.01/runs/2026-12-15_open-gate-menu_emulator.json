@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_fx2_v1",
+ "date": "2026-12-15",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries this module, the PAL one, the De-Squeeze menu, HEVC at 25p and five test modules: the NTSC module applied as the loader's own interpreter applies it, after its WHEN record read the NTSC state, and the memory the gate left equals it byte for byte; on a model in the PAL state the PAL module taken instead, never both. Its block's cases (154 NTSC, 154 PAL) and Sony's own menu code of this body run on it (133 checks each) pass.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-15 (loader/bodies/ILME-FX2/1.01/RESULT_emu_1.8_ab734c95.txt)"
+}

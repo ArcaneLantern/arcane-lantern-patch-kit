@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the FX3A 2.02 (ILME-FX3A). Every address is checked against the camera's own files when the block is
+# built (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# This body's menu code is the FX3's branch, laid out as in the FX3 7.02 (most places at the same addresses) ("fx3": 0x98-byte rows with one byte per product column, records 0x20 shorter than the
+# A7C II's after the columns). Sony finds a leaf and an option by number in two plain arrays, full to their last number, so the item takes
+# over a leaf the body never shows: Viewfinder Magnifi. (leaf 792, rows 0x93b and 0x93c; hidden in every column of the FX3 family, on no
+# page the FX3A lists). The block points the two arrays' entries at its own copies, sets the leaf's page in Sony's number -> page table to
+# Movie Settings' children's page, and appends the leaf to Movie Settings. No custom-key tables of this branch are known: the item has no
+# key assignment.
+# Found with Arcane Lantern's research tools (the same places Sony's own menu code reads, run on this body's code).
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILME-FX3A"
+firmware = "2.02"
+magic = 0x4133474f                      # the block's first word ("OG3A")
+design = { ntsc = "ogmenu_fx3a_v1", pal = "ogmenu_pal_fx3a_v1" }   # the module of each family
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x1592cc0
+system_mode = 0x29301e0
+file_format = 0x8319b68
+vdf_layout = 0x2dd0150
+relayout = 0
+page = 0x438dd98                        # Movie Settings (sub-page 31): title, visibility +0x20, product flags, count +0x44, children +0x50
+page_menu_id = 31
+page_count0 = 36
+page_count_off = 0x44
+page_vis_old = 0x1e34b14
+row_template = 0x436b500                # the hidden leaf's first row
+off_text = 0x204e6d8
+column = 6                              # inferred: the FX3A's leaves carry the FX3's eight product columns byte for byte; only 6 and 7
+                                        # show the cinema line's items (Log Shooting, Cine EI), and 7 is the FX30's
+layout = "fx3"
+
+[appfw.takeover]
+leaf_array = 0x480be08                  # leaf by number (util_instance slot 2): 0x4b8 entries, every number up to 0x4b7 in use
+option_array = 0x4802eb8                # option by number (slot 189): every number up to 0x1045 in use
+leaf = 0x4364940                        # Viewfinder Magnifi. (leaf 792 = the item's number)
+rows = [0x436b500, 0x436b598]           # its rows: options 0x93b, 0x93c
+group_table = 0x3089c60                 # number -> page (slot 85): Viewfinder Magnifi. on Finder/Monitor (0x33), Movie Settings' children on 0
+group_old = 0x33
+
+[appfw.dialog]
+site = 0x1c9e07c
+target_old = 0x1c9df8c
+target_new = 0x1c9e0a8
+
+[appfw.item]
+data_index = 792
+menu_id = 792
+option0 = 2363
+group = 0
+screen = 0x289
+key_screen = 0xb1
+no_setting = 0x1520
+guide = 0x1e71
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xa0
+
+[appfw.rec_frame_rate]
+items = [[0x1de4a8c, 0x1e2fa3c], [0x1de4b6c, 0x1e2f8b4]]
+
+[appfw.ntsc_pal]
+place = 0x8209930
+ntsc = [91, 3458, 3458]
+pal = [91, 3459, 3459]
+
+[libobj]
+inst = 0x16ebb8
+mktext = 0x11ebf4
+impl = 0x2cf100
+
+[coprocessor]
+imager = 0x127ab68                      # the sensor control object (the FX3 kit, L5): +0x698 the drive-parameter object, +0x15c its records
+ctrl_drvparam = 0x698
+rec = 0x15c
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+screen = "lcd32dsq_fx3_v1"              # the FX3 kit's rear-screen step (S16): the screen and viewfinder at 3:2 with the focus frames
+                                        # no raw write buffer step: the FX3 kit's apply has none (L5, L16, L19, S16)
+
+# The state is the FX3 kit's apply, which covers the FX3A 2.02 (L5 ogsq_fx3_v2, L16 outsz2560_fx3_v1, L19 ogfile2560_hs_s_fx3_v3: the same
+# libraries; this firmware's libsencore.so is the FX3 7.02's byte for byte, and the build checks every site of the steps against this
+# firmware's files). It worked on two FX3s (2026-11-24); it has not run on an FX3A. L5 writes the stored records of both modes (0x8c0: 23.98p /
+# 24p, 0x820: 29.97p / 25p), each in the camera's timing variant (60 Hz, 50 Hz), so each family writes both (mode, mode2). XAVC HS 4K and
+# XAVC S 4K (6, 7) in NTSC; XAVC S 4K only in PAL, as on the other bodies' PAL families.
+[families.ntsc]
+mode = 0x8c0
+mode2 = 0x820
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx3_v2", l16 = "outsz2560_fx3_v1", l19 = "ogfile2560_hs_s_fx3_v3", formats = [6, 7] },
+]
+
+[families.pal]
+mode = 0x820
+mode2 = 0x8c0
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx3_v2", l16 = "outsz2560_fx3_v1", l19 = "ogfile2560_hs_s_fx3_v3", formats = [7] },
+]

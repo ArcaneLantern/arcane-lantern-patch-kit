@@ -1,0 +1,235 @@
+{
+ "$comment": "Made by platform/recipe.py from `inputs` and the camera's own appFw.so, im.elf, libMWF.so, libsencore.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "platform": "loader",
+ "model": "ILCE-7M4",
+ "firmware": "6.02",
+ "version_txt": "30181_18.2026041801",
+ "recipe": {
+  "file": "platform/recipe.py",
+  "version": 1,
+  "build": "327e6437c871d13060424215e180e58c"
+ },
+ "inputs": {
+  "app": {
+   "pid": 514,
+   "seen": "Read on an A7 IV 6.02 in every loader run since 2026-12-06: the application is restored from the start-up snapshot, so the id is the same at every start."
+  },
+  "card_driver_markers": {
+   "paths": [
+    "/dev/mmca-char",
+    "/dev/mmcb-char",
+    "/dev/mmcc-char"
+   ],
+   "seen": "Two read-only probe runs on an A7 IV 6.02 (2026-12-07), one with only a CFexpress card in slot 1 and one with only an SD card in slot 2: the SD driver's three character nodes are there in both, 41 s after power-on at the latest."
+  },
+  "coprocessor": {
+   "read": [
+    "0x108000",
+    "0x10000000"
+   ],
+   "pool": [
+    "0x430400000",
+    "0x500000000"
+   ],
+   "avcam": {
+    "phys": "0x401000000",
+    "read": [
+     "0x381000",
+     "0x384000"
+    ]
+   },
+   "windows": [
+    {
+     "lo": "0xd7b580",
+     "hi": "0xd7b6c0",
+     "for": "lcdfill_v2: the three frame rectangles"
+    },
+    {
+     "lo": "0x1a39180",
+     "hi": "0x1a391c0",
+     "for": "nrsoff_v1: the spatial NR word"
+    },
+    {
+     "lo": "0x1e4bc0",
+     "hi": "0x1e4c00",
+     "for": "lcdfill_v2: the fill word"
+    },
+    {
+     "lo": "0x1f78680",
+     "hi": "0x1f786c0",
+     "for": "dmmwb4688_v1: the two key words"
+    },
+    {
+     "lo": "0x1f78700",
+     "hi": "0x1f78740",
+     "for": "dmmwb4688_v1: the two size words"
+    }
+   ],
+   "saved_areas": [
+    [
+     "0x30072",
+     "0x143c9a8",
+     "0x100"
+    ],
+    [
+     "0x30074",
+     "0x14f6ec1",
+     "0x100"
+    ],
+    [
+     "0x300af",
+     "0x14f6fc1",
+     "0x100"
+    ],
+    [
+     "0x30137",
+     "0x143cd28",
+     "0x80"
+    ],
+    [
+     "0x3015a",
+     "0x143cda8",
+     "0x140"
+    ],
+    [
+     "0x30019",
+     "0x14f70c1",
+     "0x40"
+    ],
+    [
+     "0x30089",
+     "0x14f71c1",
+     "0x4"
+    ],
+    [
+     "0x3008a",
+     "0x14f71e5",
+     "0x4"
+    ],
+    [
+     "0x3008b",
+     "0x14f71e9",
+     "0x20"
+    ],
+    [
+     "0x3008c",
+     "0x14f71c5",
+     "0x20"
+    ],
+    [
+     "0x3008d",
+     "0x14f7209",
+     "0x4"
+    ],
+    [
+     "0x30146",
+     "0x14f720d",
+     "0x4"
+    ],
+    [
+     "0x30147",
+     "0x14f7211",
+     "0x4"
+    ],
+    [
+     "0x3008e",
+     "0x14b0388",
+     "0x4"
+    ],
+    [
+     "0x30114",
+     "0x14f7215",
+     "0x4"
+    ],
+    [
+     "application block (read from the settings backup at start-up; whether it is written back is not known)",
+     "0x10fe5d0",
+     "0xd14"
+    ],
+    [
+     "colour tables of settings item 0x02a4000d (reloaded at start-up)",
+     "0x1232fb8",
+     "0x138"
+    ]
+   ],
+   "dmm_object": {
+    "key": "0x24",
+    "size": "0x14",
+    "parent": "0x20",
+    "flag": "0x2"
+   },
+   "seen": "The readable range and the unit record's fields are the USB kit's own, which has run on this body. The pool and the av-cam image's address are the update's memory reservations (kemco.txt). The saved areas are the coprocessor program's backup table, read out of the update and confirmed by camera reads. Each window holds only the words of a design that has run on an A7 IV 6.02 and is gone after a cold boot."
+  }
+ },
+ "files": {
+  "appFw.so": "1e1b9202eaa69198f20df03dbfdab2f103b206cc4ebcd2e7bd817e6a710018a2",
+  "im.elf": "5171f576d8b76cfbf15581389183b390c445bd6ff9dd97fd6668c5f64e77dc91",
+  "libMWF.so": "c13cafb317376dba2b83bfc3095a01151aa39a3feed1b2a9f617be358d87f8ed",
+  "libsencore.so": "f58b97548062b8c5ab819f109e7cd64b57b1724e7885ca066358a0dc4849f742"
+ },
+ "facts": {
+  "inject": {
+   "im_elf_type": 2,
+   "exec_tail_from": "0x40894b",
+   "stub_at": "0x408950",
+   "stub_tail_to": "0x408c50",
+   "rw_tail_from": "0x419788",
+   "status_at": "0x4197a0",
+   "status_tail_to": "0x41a000",
+   "monexec_at": "0x405bc",
+   "monexec_bytes": "000100f0008847f9010040f9810100b4fd7bbea9fd030091f30b00f9130100f0736a46f9600240b920003fd6600200b9f30b40f9fd7bc2a8c0035fd6c0035fd6",
+   "got_fp": {
+    "symbol": "_ZN6MonLib10fpUserFuncE",
+    "word": "0x63f10",
+    "value": "0x6ae10"
+   },
+   "got_arg": {
+    "symbol": "_ZN6MonLib11argUserFuncE",
+    "word": "0x63cd0",
+    "value": "0x6ae18"
+   }
+  },
+  "coprocessor": {
+   "functions": {
+    "dmm_alloc": {
+     "symbol": "_Z9dmm_allocjPj",
+     "offset": "0xeda0",
+     "first32": "fd7bb8a9fd030091a2f30091f35301a9f55b02a9f303002af60301aa40058052"
+    },
+    "dmm_free": {
+     "symbol": "_Z8dmm_freej",
+     "offset": "0xefa4",
+     "first32": "fd7bbca9a1078052fd030091a2b30091f30b00f9f303002a4005805220eeff97"
+    },
+    "sen_dma_transfer": {
+     "symbol": "sen_dma_transfer",
+     "offset": "0x13d90",
+     "first32": "fd7bb6a91f000071fd030091f92300f9f90301aaa1a30191f55b02a9f35301a9"
+    }
+   }
+  },
+  "appfw": {
+   "code": [
+    "0x1714d48",
+    "0x37aef98"
+   ],
+   "exec_tail": {
+    "from": "0x50bba57",
+    "to": "0x50bc000",
+    "memsz_equals_filesz": true,
+    "file_bytes_after": 1449,
+    "all_zero": true
+   }
+  }
+ }
+}

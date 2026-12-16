@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alext-target.schema.json",
+  "title": "Arcane Lantern Patch Kit extension: one target file (format alext/1)",
+  "description": "Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>, GPL-3.0-only. One camera body and firmware. For editors: tools/alext/alext.mjs check is the authority; docs/extensions/FORMAT.md says what each record does.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["model", "firmware", "version_txt", "modules"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "model": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,15}$" },
+    "firmware": { "type": "string", "minLength": 1, "maxLength": 16 },
+    "version_txt": { "description": "The camera's /version.txt, exactly", "type": "string", "pattern": "^[A-Za-z0-9._-]{1,31}$" },
+    "core_api_min": { "description": "The oldest loader core interface this target needs (default 1). The builder raises it: 2 for when records, 3 for blocks past the older cores' slots or a RAM try-out.", "type": "integer", "minimum": 1 },
+    "values": {
+      "description": "Option id -> choice id (or on / off for a switch) -> the bytes, as hex",
+      "type": "object",
+      "additionalProperties": { "type": "object", "additionalProperties": { "$ref": "#/$defs/hex" } }
+    },
+    "allocs": {
+      "description": "Blocks in the loader's slots. The builder places them; offsets are never written by hand.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "slot", "bytes"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+          "slot": { "enum": ["data", "code"] },
+          "bytes": { "type": "integer", "minimum": 1 },
+          "align": { "type": "integer", "enum": [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096] }
+        }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "ops"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,23}$" },
+          "kind": { "enum": ["patchset", "data", "app-code", "vcd-code"] },
+          "if": { "$ref": "#/$defs/cond" },
+          "ops": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "oneOf": [
+                { "$ref": "#/$defs/op_guard" },
+                { "$ref": "#/$defs/op_when" },
+                { "$ref": "#/$defs/op_write" },
+                { "$ref": "#/$defs/op_ptr" },
+                { "$ref": "#/$defs/op_tree" },
+                { "$ref": "#/$defs/op_resolve" },
+                { "$ref": "#/$defs/op_load" },
+                { "$ref": "#/$defs/op_wait" },
+                { "$ref": "#/$defs/op_check" }
+              ]
+            }
+          },
+          "write_set": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["space", "base", "len"],
+              "properties": { "space": { "$ref": "#/$defs/space" }, "file": { "type": "string" }, "base": { "$ref": "#/$defs/addr" }, "len": { "$ref": "#/$defs/addr" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^([0-9a-f]{2})+$" },
+    "addr": { "type": "string", "pattern": "^0x[0-9a-f]{1,16}$" },
+    "num": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "$ref": "#/$defs/addr" }] },
+    "space": { "enum": ["app", "avcam", "vcd", "cp"] },
+    "file": { "description": "A file the camera application maps, e.g. appFw.so (slots go through an alloc)", "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,30}$" },
+    "cond": {
+      "type": "object",
+      "required": ["option"],
+      "properties": { "option": { "type": "string" }, "is": {}, "not": {}, "in": { "type": "array" } },
+      "minProperties": 2,
+      "maxProperties": 2
+    },
+    "bytes": {
+      "description": "Hex bytes, an option's bytes for this target, or a resource through a transform",
+      "oneOf": [
+        { "$ref": "#/$defs/hex" },
+        { "type": "object", "additionalProperties": false, "required": ["option"], "properties": { "option": { "type": "string" } } },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["resource"],
+          "properties": {
+            "resource": { "type": "string" },
+            "transform": { "enum": ["bytes", "cube"] },
+            "params": { "type": "object" },
+            "from": { "$ref": "#/$defs/num" },
+            "len": { "$ref": "#/$defs/num" }
+          }
+        }
+      ]
+    },
+    "pointer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["off"],
+      "properties": { "file": { "$ref": "#/$defs/file" }, "alloc": { "type": "string" }, "off": { "$ref": "#/$defs/num" } }
+    },
+    "op_guard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "addr", "bytes"],
+      "properties": {
+        "op": { "const": "guard" },
+        "if": { "$ref": "#/$defs/cond" },
+        "space": { "$ref": "#/$defs/space" },
+        "file": { "$ref": "#/$defs/file" },
+        "alloc": { "type": "string" },
+        "reg": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "addr": { "$ref": "#/$defs/addr" },
+        "bytes": { "$ref": "#/$defs/bytes" }
+      }
+    },
+    "op_when": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "file", "addr", "bytes"],
+      "properties": {
+        "op": { "const": "when" },
+        "space": { "const": "app" },
+        "file": { "$ref": "#/$defs/file" },
+        "addr": { "$ref": "#/$defs/addr" },
+        "bytes": { "$ref": "#/$defs/bytes" },
+        "choice": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" }
+      }
+    },
+    "op_write": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "addr", "new"],
+      "properties": {
+        "op": { "const": "write" },
+        "if": { "$ref": "#/$defs/cond" },
+        "space": { "$ref": "#/$defs/space" },
+        "file": { "$ref": "#/$defs/file" },
+        "alloc": { "type": "string" },
+        "reg": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "addr": { "$ref": "#/$defs/addr" },
+        "old": { "$ref": "#/$defs/bytes" },
+        "new": { "$ref": "#/$defs/bytes" }
+      }
+    },
+    "op_ptr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "addr", "old", "new"],
+      "properties": {
+        "op": { "const": "ptr" },
+        "if": { "$ref": "#/$defs/cond" },
+        "space": { "const": "app" },
+        "file": { "$ref": "#/$defs/file" },
+        "alloc": { "type": "string" },
+        "addr": { "$ref": "#/$defs/addr" },
+        "old": { "$ref": "#/$defs/pointer" },
+        "new": { "$ref": "#/$defs/pointer" },
+        "check": { "type": "boolean" }
+      }
+    },
+    "op_tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "file", "addr", "key", "old", "new"],
+      "properties": {
+        "op": { "const": "tree" },
+        "if": { "$ref": "#/$defs/cond" },
+        "space": { "const": "app" },
+        "file": { "$ref": "#/$defs/file" },
+        "addr": { "$ref": "#/$defs/addr" },
+        "key": { "$ref": "#/$defs/num" },
+        "old": { "$ref": "#/$defs/num" },
+        "new": { "$ref": "#/$defs/num" }
+      }
+    },
+    "op_resolve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "addr", "reg", "offsets"],
+      "properties": {
+        "op": { "const": "resolve" },
+        "if": { "$ref": "#/$defs/cond" },
+        "space": { "enum": ["avcam", "vcd", "cp"] },
+        "addr": { "$ref": "#/$defs/addr" },
+        "reg": { "type": "integer", "minimum": 0, "maximum": 7 },
+        "offsets": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/num" } }
+      }
+    },
+    "op_load": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "addr", "blob"],
+      "properties": {
+        "op": { "const": "load" },
+        "if": { "$ref": "#/$defs/cond" },
+        "space": { "enum": ["avcam", "vcd", "cp"] },
+        "addr": { "$ref": "#/$defs/addr" },
+        "blob": { "$ref": "#/$defs/bytes" }
+      }
+    },
+    "op_wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "ms"],
+      "properties": { "op": { "const": "wait" }, "if": { "$ref": "#/$defs/cond" }, "ms": { "type": "integer", "minimum": 1, "maximum": 1000 } }
+    },
+    "op_check": {
+      "description": "A check compiled into the loader (core API 4), given data only. If it does not hold, the module is not applied.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "space", "check", "bytes"],
+      "properties": {
+        "op": { "const": "check" },
+        "if": { "$ref": "#/$defs/cond" },
+        "space": { "const": "cp" },
+        "check": { "enum": ["dmm_units_free"] },
+        "bytes": { "$ref": "#/$defs/bytes" }
+      }
+    }
+  }
+}

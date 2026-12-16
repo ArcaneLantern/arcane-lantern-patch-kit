@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# A problem with the app or with a change on a camera. The app fills this form in; the field ids match
+# apps/desktop/src/lib/report.ts.
+name: Problem
+description: Something went wrong in the app or on the camera.
+title: "[Problem] "
+labels: ["problem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the camera behaves oddly after a change, a cold boot (battery out for 10 seconds) puts it back to stock first.
+        Before you submit, read the report box: never paste a password, a login key or your camera's serial number.
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong
+      description: What you did, what you expected, and what the camera or the app did instead.
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Camera
+      placeholder: Alpha 7 IV (ILCE-7M4)
+    validations:
+      required: false
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware
+      placeholder: "6.02"
+    validations:
+      required: false
+  - type: textarea
+    id: report
+    attributes:
+      label: The app's report
+      description: Made by the app, with serial numbers, MAC addresses and user folders taken out. Leave it as it is, or paste it here if the app copied it to your clipboard.
+    validations:
+      required: false

@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the FX6 6.02 (ILME-FX6). Every address is checked against the camera's own files when the block is
+# built (src/ogmenu.py): the code at a function, the record at a table, the symbol in each library.
+# This body's menu code is a framework of its own ("fx6": 0x88-byte rows and 0xe0-byte leaves, one byte per product column, functions as
+# pointers). Sony fills the same kind of containers as on the ZV-E10 II's branch (leaf, option, option -> leaf, leaf -> group; a menu id is
+# its data index), so the item is a NEW leaf (0x62f, options 0x164e and 0x164f: free in every table Sony's start-up fills), put in with
+# Sony's own inserters. Its page is Rec Format (sub-page 0x55, under Project), whose child list is full: the block lists the item last in a
+# copy of it. Sony caches each leaf's flags and value and each option's flags: the block fills the item's entries. The hook is Rec Format's
+# Back leaf: its predicate ("always") becomes the block's og_page_vis. The FX6 has no stills mode and no File Format word: a state needs
+# six setting words (format_words). No custom-key tables of this branch are known: the item has no key assignment.
+# Found with Arcane Lantern's research tools (the same places Sony's own menu code reads, run on this body's code).
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILME-FX6"
+firmware = "6.02"
+magic = 0x3658474f                      # the block's first word ("OGX6")
+design = { ntsc = "ogmenu_fx6_v1" }     # 60 Hz only: the kit's sensor step changes the 23.98p mode (0x8c0); its 25p was never run
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0xb19bd0
+relayout = 0
+page = 0x2935b00                        # Rec Format: {u32 id 0x55, u32 title, u32 count, u32 0, u64 children} (sub-page of Project)
+page_menu_id = 0x55
+page_count0 = 12
+page_count_off = 0x8
+kids0 = 0x2936c10                       # its 12 children {u64 leaf number, u64 leaf, u64 0}: Back 0x75f ... Bit Rate 0x76a
+last_kid = 0x76a
+row_template = 0x2d95da0                # Frequency's row 23.98 (every product column)
+off_text = 0x20056f0                    # "Off" (Proxy Rec's Setting row)
+column = 2                              # the FX6's product column: the model's product word 16 (column 2 of the switch at 0xc0b9a8);
+                                        # ND Filter's leaves are listed in column 2 only
+layout = "fx6"
+# the settings a state needs (the FX6 kit: FF, QFHD, 23.98p, XAVC-I or XAVC-L 4:2:0 8-bit, S&Q Motion off, Proxy Rec off); each a word
+# of Sony's model (its leaf's getter reads it): Codec 7 XAVC-I, 8 XAVC-L; Video Format 1 = 3840x2160P (on the FX6 XAVC-L QFHD is 4:2:0
+# 8-bit only); Frequency 7 = 23.98; Imager Scan Mode 0 = FF; S&Q Motion's Setting 1 = Off; Proxy Rec's Setting 1 = Off
+format_words = [
+  { name = "codec", at = 0x4ddfd48 },
+  { name = "video_format", at = 0x4ddfd98 },
+  { name = "frame_rate", at = 0x4ddfcb8 },
+  { name = "scan_mode", at = 0x4ddfce0 },
+  { name = "sq", at = 0x4ddf9a8 },
+  { name = "proxy", at = 0x4dd6150 },
+]
+
+[appfw.hook]                            # Rec Format's Back leaf (0x75f, every column, no property): its predicate +0x68 returns 1
+leaf = 0x2d82680
+at = 0x68
+old = 0xcdb134
+
+[appfw.cache]                           # Sony's caches (GOT pointer -> array of 0x18-byte entries), filled once at start-up (0xcd156c)
+leaf_got = 0x2ee7710
+leaf = 0x431a5e0
+leaves = 3296                           # leaf numbers 0..0xcdf
+row_got = 0x2eef7d0
+row = 0x42d62c8
+rows = 11496                            # option numbers 0..0x2ce7
+
+[appfw.containers]                      # filled by the static initializer 0xb1c424 (inserts 0, 1, 7, 8)
+leaf = 0x432dd38
+opt = 0x432dc48
+om = 0x432dd08
+dg = 0x432dcd8
+
+[appfw.inserters]
+leaf = 0xda096c
+opt = 0xda0bc0
+om = 0xda1a08
+dg = 0xda1c5c
+
+[appfw.item]
+data_index = 0x62f                      # free in every table (leaf numbers 0x630..0xcdf are all in use)
+menu_id = 0x62f
+option0 = 0x164e                        # 0x164e, 0x164f: the highest free pair
+group = 0x55                            # every Rec Format leaf's group is the sub-page's id
+template = 0x2d91dc8                    # Frequency (leaf 0x761): the descriptor's template (screens, kind, layout words)
+property = 0x3b17                       # "no property" (as Back): the leaf and its rows belong to no word of Sony's model
+guide = 0x4e25
+desc_off = 0x400
+rows_off = 0x500
+kids_off = 0x700
+desc_len = 0xe0
+
+[appfw.rec_frame_rate]                  # a choice waits while Sony greys Codec or Video Format (recording, ...): their availability
+items = [[0xcdb134, 0xd41f58], [0xcdb134, 0xd41a88]]   # functions (+0xc8; 0 = selectable), each with "always" as its predicate
+
+[appfw.ntsc_pal]
+place = 0x4ddfc50                       # System Frequency's model word: 0 = 50 Hz, 1 = 60 Hz
+ntsc = [1]
+pal = [0]
+
+[libobj]                                # no libObj.so on the FX6: the resource manager is libuxengine.so's, the text maker liblibra.so's
+lib = "libuxengine.so"
+inst = 0x751bc                          # ux::resmgr::ResourceManager::sys_getInstance
+impl = 0xc4bb8                          # its static libra::ResourceManager pointer (+0x20: the lookup table)
+mktext_lib = "liblibra.so"
+mktext = 0x33a10
+mktext_symbol = "_ZN5libra17SystemLookupTable12registerTextEPKcRNS_9RecordPtrE"
+
+[coprocessor]
+imager = 0x14a5aec                      # the sensor control object (the FX6 kit, L5): +0x664 the drive-parameter object, +0x15c its records
+ctrl_drvparam = 0x664
+rec = 0x15c
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); no rear-screen step: the FX6 kit's (S16, lcd32_fx6_v1)
+                                        # broke the preview on two FX6s and is not in its apply; no raw write buffer step
+
+# The state is the FX6 kit's apply (D16 dmm7slot_fx6_v1, L5 ogsq_fx6_v1, L19 ogfile2560_xavc_fx6_v2, L16 outsz2560_fx6_v1), which
+# RECORDS 3840x2560 at 23.98p in XAVC-I and XAVC-L on two FX6s (2026-11-26, the kit's issues 1 and 2). The memory step is a level-16
+# words step (its own coprocessor RAM words), so level 16 has two steps. order = the kit's order: the kit writes with the picture stopped
+# (one USB session), the block while it runs, so it keeps that order toward the gate and the reverse toward Off (menu.c RANKED).
+[families.ntsc]
+mode = 0x8c0
+order = ["dmm7slot_fx6_v1", "ogsq_fx6_v1", "ogfile2560_xavc_fx6_v2", "outsz2560_fx6_v1"]
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx6_v1", l16 = ["dmm7slot_fx6_v1", "outsz2560_fx6_v1"], l19 = "ogfile2560_xavc_fx6_v2", formats = { codec = [7, 8], video_format = [1], frame_rate = [7], scan_mode = [0], sq = [1], proxy = [1] } },
+]

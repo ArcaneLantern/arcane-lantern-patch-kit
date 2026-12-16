@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+
+// The endpoints, the reset and the vendor requests are picked as Sony-PMCA-RE picks them.
+// Sony-PMCA-RE: https://github.com/ma1co/Sony-PMCA-RE, MIT licence, Copyright (c) 2015 ma1co (the licence's text is in
+// apps/desktop/src-tauri/THIRD_PARTY_LICENSES.txt).
+
+//! The native way in, through nusb: WinUSB on Windows, IOKit on macOS, usbfs on Linux.
+
+use super::TIMEOUT;
+use crate::transport::vendor_request_allowed;
+use crate::{Error, Transport};
+use nusb::descriptors::TransferType;
+use nusb::transfer::{Buffer, Bulk, ControlOut, ControlType, Direction, In, Out, Recipient};
+use nusb::{Endpoint, Interface, MaybeFuture};
+
+pub struct NativeTransport {
+    iface: Interface,
+    ep_out: Endpoint<Bulk, Out>,
+    ep_in: Endpoint<Bulk, In>,
+    pid: u16,
+}
+
+fn usb(what: &str, e: impl std::fmt::Display) -> Error {
+    Error::Transport(format!("{what}: {e}"))
+}
+
+impl NativeTransport {
+    /// Interface 0, its first bulk-in and first bulk-out endpoints (as PMCA-RE picks them). On Linux the kernel's
+    /// driver is detached from the interface first, as PMCA-RE's reset does.
+    pub fn open(info: &nusb::DeviceInfo) -> Result<Self, Error> {
+        let device = info
+            .open()
+            .wait()
+            .map_err(|e| usb("opening the camera", e))?;
+        let iface = device
+            .detach_and_claim_interface(0)
+            .wait()
+            .map_err(|e| usb("claiming interface 0", e))?;
+        let desc = iface
+            .descriptor()
+            .ok_or_else(|| Error::Transport("interface 0 has no descriptor".into()))?;
+        let bulk = |dir: Direction| {
+            desc.endpoints()
+                .find(|e| e.transfer_type() == TransferType::Bulk && e.direction() == dir)
+                .map(|e| e.address())
+        };
+        let (out_addr, in_addr) = match (bulk(Direction::Out), bulk(Direction::In)) {
+            (Some(o), Some(i)) => (o, i),
+            _ => {
+                return Err(Error::Transport(
+                    "interface 0 has no bulk endpoint pair".into(),
+                ))
+            }
+        };
+        let ep_out = iface
+            .endpoint::<Bulk, Out>(out_addr)
+            .map_err(|e| usb("bulk out", e))?;
+        let ep_in = iface
+            .endpoint::<Bulk, In>(in_addr)
+            .map_err(|e| usb("bulk in", e))?;
+        Ok(NativeTransport {
+            iface,
+            ep_out,
+            ep_in,
+            pid: info.product_id(),
+        })
+    }
+}
+
+impl Transport for NativeTransport {
+    fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+        self.ep_out.submit(Buffer::from(data.to_vec()));
+        match self.ep_out.wait_next_complete(TIMEOUT) {
+            Some(c) => {
+                c.status.map_err(|e| usb("bulk write", e))?;
+                if c.actual_len != data.len() {
+                    return Err(Error::Transport(format!(
+                        "bulk write sent {} of {} bytes",
+                        c.actual_len,
+                        data.len()
+                    )));
+                }
+                Ok(())
+            }
+            None => {
+                self.ep_out.cancel_all();
+                let _ = self.ep_out.wait_next_complete(TIMEOUT);
+                Err(Error::Transport("bulk write timed out".into()))
+            }
+        }
+    }
+
+    /// Asks for whole USB packets (nusb's rule for IN transfers); a short packet ends the read, so the camera's
+    /// 12-byte header still arrives alone. More than `max_len` bytes is an overflow, as libusb would report it.
+    fn read(&mut self, max_len: usize) -> Result<Vec<u8>, Error> {
+        let mps = self.ep_in.max_packet_size().max(1);
+        let want = max_len.max(1).div_ceil(mps) * mps;
+        self.ep_in.submit(self.ep_in.allocate(want));
+        match self.ep_in.wait_next_complete(TIMEOUT) {
+            Some(c) => {
+                c.status.map_err(|e| usb("bulk read", e))?;
+                let mut data = c.buffer.into_vec();
+                data.truncate(c.actual_len);
+                if data.len() > max_len {
+                    return Err(Error::Transport(format!(
+                        "bulk read overflow: {} bytes for a {max_len}-byte read",
+                        data.len()
+                    )));
+                }
+                Ok(data)
+            }
+            None => {
+                self.ep_in.cancel_all();
+                let _ = self.ep_in.wait_next_complete(TIMEOUT);
+                Err(Error::Transport("bulk read timed out".into()))
+            }
+        }
+    }
+
+    fn vendor_out(&mut self, request: u8, value: u16, index: u16) -> Result<(), Error> {
+        if !vendor_request_allowed(request, value, index) {
+            return Err(Error::Refused(format!("vendor request {request} 0x{value:04x} 0x{index:04x} is not one of the two the kits send")));
+        }
+        // bmRequestType 0x43: host to device, vendor, recipient "other", as PMCA-RE sends it.
+        self.iface
+            .control_out(
+                ControlOut {
+                    control_type: ControlType::Vendor,
+                    recipient: Recipient::Other,
+                    request,
+                    value,
+                    index,
+                    data: &[],
+                },
+                TIMEOUT,
+            )
+            .wait()
+            .map_err(|e| usb("vendor request", e))
+    }
+
+    fn product_id(&self) -> u16 {
+        self.pid
+    }
+}

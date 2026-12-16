@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+
+[package]
+name = "arcane-lantern-patch-kit"
+version = "0.2.0"
+description = "Arcane Lantern Patch Kit"
+authors = ["Arcane Lantern <https://github.com/ArcaneLantern>"]
+license = "GPL-3.0-only"
+repository = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "patch_kit_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The engine, for the camera commands (src/usb.rs, src/loader.rs). Its real USB: nusb, and Zadig's libusb0.dll on Windows.
+alpk-engine = { path = "../../../crates/engine" }
+# The card key: the key field of the loader's libraries, and Ed25519 for the catalogue's signature (src/catalogue.rs).
+alpk-bundle = { path = "../../../crates/bundle" }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-window-state = "2"
+
+# Small release binaries.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

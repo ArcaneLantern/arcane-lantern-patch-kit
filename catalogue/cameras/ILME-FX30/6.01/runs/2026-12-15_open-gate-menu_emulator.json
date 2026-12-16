@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_fx30_v1",
+ "date": "2026-12-15",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.8's whole emulation on this firmware's own files (RAM-only route), with a card that carries this module and its PAL counterpart and five test modules: the module applied as the loader's own interpreter applies it, after its WHEN record read the NTSC state, the PAL module skipped, and the memory the gate left equals it byte for byte. Its state is the FX30 kit's v2 apply (sensor variant A), which testers reported recording the whole 3840x2560 picture in XAVC S 4K at 23.98p and 25p; XAVC HS 4K 4:2:2 restarted their cameras, so the row applies in XAVC S 4K only. The block writes the stored records of the five 4K drive modes in the camera's timing variant, as that kit's step does. Its block's cases (106 per family) and Sony's own menu code of this body run on it (107 checks per family) pass. This body's menu code is the FX3's branch: the item takes over a leaf this body never shows (Viewfinder Magnifi.) and lists it under Movie Settings; no key assignment. Nothing of the menu has run on an FX30.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-15 (loader/bodies/ILME-FX30/6.01/RESULT_emu_1.8_ab734c95.txt)"
+}
