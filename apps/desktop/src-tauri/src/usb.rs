@@ -194,6 +194,7 @@ pub async fn identify_camera() -> Result<CameraIdentity, String> {
 }
 
 /// The flag the app gives the copy of itself that Windows runs with administrator rights for a driver change.
+#[cfg(windows)]
 pub const DRIVER_FLAG: &str = "--alpk-driver";
 
 /// When this process is that elevated copy: make the change, leave the report, and give the exit code. None for a
