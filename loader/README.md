@@ -45,7 +45,7 @@ without them `build.py` makes the RAM-only route only, and the report of one RAM
 The A7 III and the A7C (BIONZ X) have no loader: every program there is 32-bit ARM, and the core is built for 64-bit ARM only
 ([DESIGN.md](DESIGN.md) 27.6).
 The app offers a body the loader only with an expected list here: the A7 IV the RAM-only try and install, the fifteen others
-the RAM-only try (developer mode, for now).
+the RAM-only try (on the Set up the loader screen and in the Setup edition).
 
 **Read [RULES.md](RULES.md) before you change anything here.** They are the rules every start-up loader in this project keeps:
 what it may do, what must be out of its reach, how it removes itself, and what must pass before one is installed on a camera.

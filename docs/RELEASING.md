@@ -63,7 +63,9 @@ node tools/alext/alext.mjs keygen <a folder outside the repository>/release.key
    after signing means signing again.
 5. **Tag** the commit `desktop-vX.Y.Z` and push the tag. The build drafts the release.
 6. **Read the draft**: both editions for each system, and the three `SHA256SUMS-*.txt` (the build stops if an edition lacks an
-   installer the other has). Put the notes on it with `gh release edit <tag> --notes-file docs/releases/<tag>.md`, then publish it.
+   installer the other has). Delete the two `*_universal.app.tar.gz` files tauri-action adds for macOS (they repeat the `.dmg` and no list covers them:
+   `gh release delete-asset <tag> <name> --yes`). Put the notes on it with `gh release edit <tag> --notes-file docs/releases/<tag>.md`,
+   then publish it.
 
 ## The installers are not code-signed
 
@@ -90,5 +92,6 @@ run records say. For each release:
 - what has run on which camera, from the catalogue's run records (`works` only where a camera run says so), and what is
   emulated or untested;
 - the start-up loader: uninstall it before a firmware update, a settings reset or a service command;
+- a line for people who want to support the project: https://ko-fi.com/arcanelantern;
 - credit: the contributors whose work is in the release (by handle, as `NOTICE` names them), and Sony-PMCA-RE by ma1co, whose
   service protocol and login the app uses.

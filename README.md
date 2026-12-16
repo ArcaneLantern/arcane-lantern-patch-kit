@@ -118,6 +118,11 @@ The owner reads each report, and `python catalogue/tools/catalogue.py import-rep
 
 Later, as its own app (Flutter or Tauri 2, to be decided). On Android the catalogue is bundled with the app.
 
+## Support the project
+
+The Patch Kit is free and stays free. If it helps you, you can support Arcane Lantern's work on
+[Ko-fi](https://ko-fi.com/arcanelantern).
+
 ## Licence and credit
 
 Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern

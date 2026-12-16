@@ -32,6 +32,10 @@ Windows SmartScreen says the publisher is unknown. macOS asks you to allow the a
 - macOS: `shasum -a 256 <file>`
 - Linux: `sha256sum <file>`
 
+## Support the project
+
+The Patch Kit is free and stays free. If it helps you, you can support Arcane Lantern's work on [Ko-fi](https://ko-fi.com/arcanelantern).
+
 ## Credit
 
 - **Sony-PMCA-RE** by ma1co (MIT): the camera's USB service protocol and login.

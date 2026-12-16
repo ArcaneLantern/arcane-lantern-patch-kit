@@ -15,4 +15,6 @@ export const BUILD_ID = "cb3abfe8681282fb996fa197a29ebd6d";
 
 export const HOME_URL = "https://github.com/ArcaneLantern";
 export const REPO_URL = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit";
+/** Where people can support the project if they wish: only ever opened when the person clicks it. */
+export const SUPPORT_URL = "https://ko-fi.com/arcanelantern";
 export const COPYRIGHT = "Copyright (C) 2026 Arcane Lantern";

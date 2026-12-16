@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
 
 import { useEffect, useState } from "react";
-import { Compass, ExternalLink, FolderOpen, Settings } from "lucide-react";
+import { Coffee, Compass, ExternalLink, FolderOpen, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,7 @@ import { openExternal } from "@/lib/api";
 import { navigate, setHome, useRoute } from "@/lib/router";
 import { useApp, type OpenOn, type Theme } from "@/store/app";
 import type { DemoOutcome } from "@/stubs/runs";
-import { BUILD_ID, COPYRIGHT, HOME_URL, PRODUCT, REPO_URL, VERSION } from "@/build";
+import { BUILD_ID, COPYRIGHT, HOME_URL, PRODUCT, REPO_URL, SUPPORT_URL, VERSION } from "@/build";
 
 const THIRD_PARTY = [
   ["Sony-PMCA-RE by ma1co (the camera's USB service protocol and login; its login constants are packed with the app)", "MIT"],
@@ -179,6 +179,7 @@ export function SettingsPage() {
                   modified version as your own original work, and the licence grants no rights to the Arcane Lantern name or logo.
                 </p>
                 <p>This program comes with ABSOLUTELY NO WARRANTY.</p>
+                <p>It is free and stays free. If it helps you, you can support Arcane Lantern's work on Ko-fi.</p>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button size="sm" variant="secondary" onClick={() => openExternal(REPO_URL)}>
@@ -189,6 +190,9 @@ export function SettingsPage() {
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => openExternal(HOME_URL)}>
                   <ExternalLink /> Arcane Lantern
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => openExternal(SUPPORT_URL)}>
+                  <Coffee /> Support on Ko-fi
                 </Button>
               </div>
             </CardContent>

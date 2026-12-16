@@ -5,9 +5,10 @@
 // yet. Run by .github/workflows/desktop-build.yml. Node.js 22 or newer; no packages.
 //
 //   node scripts/checksums.mjs gather <folder> '<JSON list of paths>' ['<JSON list>' ...]
-//       Copies each installer file in the lists (tauri-action's artifactPaths) into the folder. Run it right after each
-//       edition's build: the next build empties Tauri's dmg and AppImage folders. Folders in the lists (a macOS .app)
-//       are left out, their archives are listed. A listed file that is not there stops it.
+//       Copies each installer file in the lists (tauri-action's artifactPaths) into the folder, under the name GitHub
+//       gives it on a release (spaces become dots), so the list's names are the names people download. Run it right
+//       after each edition's build: the next build empties Tauri's dmg and AppImage folders. Folders in the lists (a
+//       macOS .app) are left out, their archives are listed. A listed file that is not there stops it.
 //
 //   node scripts/checksums.mjs sums <folder> <list name> [--editions "<name>|<name>"]
 //       Writes <folder>/<list name>: "<sha256>  <file name>" for every installer in the folder, sorted by name, as
@@ -37,8 +38,9 @@ if (command === "gather") {
       const st = statSync(path, { throwIfNoEntry: false });
       if (!st) fail(`${path} is listed but not there`);
       if (!st.isFile()) continue;
-      copyFileSync(path, join(folder, basename(path)));
-      console.log(`gathered ${basename(path)}`);
+      const name = basename(path).replaceAll(" ", ".");
+      copyFileSync(path, join(folder, name));
+      console.log(`gathered ${name}`);
       copied++;
     }
   }

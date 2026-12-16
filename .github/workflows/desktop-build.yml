@@ -127,7 +127,7 @@ jobs:
       # Both editions must have the same kinds of installer, or the build stops.
       - name: Checksums of the installers
         shell: bash
-        run: node scripts/checksums.mjs sums installers "SHA256SUMS-${{ runner.os }}.txt" --editions "Arcane Lantern Patch Kit|Arcane Lantern Setup"
+        run: node scripts/checksums.mjs sums installers "SHA256SUMS-${{ runner.os }}.txt" --editions "Arcane.Lantern.Patch.Kit|Arcane.Lantern.Setup"
 
       # A build run by hand keeps its installers and their checksums as the run's artifact: the testers' builds before a tag.
       - name: The installers, for testers
