@@ -42,8 +42,10 @@ node tools/alext/alext.mjs keygen <a folder outside the repository>/release.key
    (format, clippy, tests), every body's loader build, the catalogue and its tests, `alext check` over every catalogue feature and
    the examples, and the third-party list. With the firmware files, also run `python catalogue/tools/catalogue.py check
    --firmware-root <folder>` by hand ([FIRMWARE.md](FIRMWARE.md)).
-2. **The version** in `apps/desktop/package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (the version and the
-   window title), `src-tauri/tauri.setup.conf.json` (the window title) and `src/build.ts`. The window title always shows it.
+2. **The version** in `apps/desktop/package.json`, `index.html` (the page title), `src-tauri/Cargo.toml`,
+   `src-tauri/tauri.conf.json` (the version and the window title), `src-tauri/tauri.setup.conf.json` (the window title) and
+   `src/build.ts`, and the app's own entry in `package-lock.json` and `src-tauri/Cargo.lock`; a new build id in `src/build.ts`
+   and `src-tauri/src/build_id.rs`. The window title always shows the version; `npm run check` fails when any of them differ.
 3. **Testers.** Run [desktop-build.yml](../.github/workflows/desktop-build.yml) by hand (Actions, "Run workflow"): it keeps each
    system's installers and checksums as the run's artifact for 30 days. Testers on several bodies use the Setup edition: the
    camera, a RAM-only try with a card it wrote, the report. A try's report goes in as the loader's result for that body, never as a feature's run record
