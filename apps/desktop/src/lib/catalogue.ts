@@ -43,7 +43,8 @@ interface FeatureTarget {
 }
 
 export interface CatalogueLoader {
-  /** The facts an installed loader needs are known; otherwise this body has the RAM-only try only. */
+  /** The body's installed route passed its whole emulation (loader 1.9 takes the camera's facts on the camera, at the
+   *  install); otherwise this body has the RAM-only try only. */
   installable: boolean;
   recipe: string;
   /** The loader builds whose whole emulation passed on this body's own files (loader/bodies); never empty here. */

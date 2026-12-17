@@ -33,8 +33,11 @@ import fat12  # noqa: E402
 
 PINS = json.loads((KIT / "pins.json").read_text())
 BODY = json.loads((NBIN / "body.json").read_text())
-MARKERS = PINS.get("card_driver_markers") or []
-BINFMT = "/proc/sys/fs/binfmt_misc/al_emu_aarch64"
+# The card driver's character nodes: every body's devno.ko names these three (an A7 IV shows them with or without a card); the
+# installed gate takes them from the camera's facts, which the install library reads from /dev.
+MARKERS = ["/dev/mmca-char", "/dev/mmcb-char", "/dev/mmcc-char"]
+TAG = re.sub(r"[^a-z0-9_]", "_", W.name.lower())                         # this run's own names (trace instance, probes, binfmt): bodies may run at once
+BINFMT = "/proc/sys/fs/binfmt_misc/al_emu_%s" % TAG
 CARDS = {}
 results = []
 
@@ -83,7 +86,9 @@ def set_dev(card=None, marker=True):
     must(["mount", "-t", "tmpfs", "-o", "mode=0755", "none", str(SYS / "dev")])
     must(["mknod", "-m", "666", str(SYS / "dev/null"), "c", "1", "3"])
     if card == "unreadable":
-        must(["mknod", "-m", "600", str(SYS / "dev/mmca"), "b", "7", "250"])   # a loop number with nothing behind it
+        # A node with nothing readable behind it: block major 240 (set aside for local use) has no driver, so its open fails. Not a
+        # loop number: once one is opened the kernel makes that loop device, and a run on another body (losetup -f) may attach a card to it.
+        must(["mknod", "-m", "600", str(SYS / "dev/mmca"), "b", "240", "0"])
     elif card:
         loop = CARDS[card]
         st = os.stat(loop)
@@ -145,13 +150,15 @@ def main(run_all):
 
 
 TR = Path("/sys/kernel/tracing")
-INST = TR / "instances" / "alemu"
-PROBES = ["p:alemu/aopen do_sys_openat2 dfd=%di:s32 path=+0(%si):ustring flags=+0(%dx):x64",
+GROUP = "alemu_" + TAG
+INST = TR / "instances" / GROUP
+PROBES = [p.replace("alemu/", GROUP + "/") for p in (
+          "p:alemu/aopen do_sys_openat2 dfd=%di:s32 path=+0(%si):ustring flags=+0(%dx):x64",
           "p:alemu/aunlink do_unlinkat dfd=%di:s32 path=+0(+0(%si)):string",
           "p:alemu/armdir do_rmdir dfd=%di:s32 path=+0(+0(%si)):string",
           "p:alemu/amkdir do_mkdirat dfd=%di:s32 path=+0(+0(%si)):string",
           "p:alemu/arename do_renameat2 from=+0(+0(%si)):string to=+0(+0(%cx)):string",
-          "p:alemu/amount path_mount dev=+0(%di):string type=+0(%dx):string"]
+          "p:alemu/amount path_mount dev=+0(%di):string type=+0(%dx):string")]
 
 
 GUEST = ("/bin/", "/sbin/", "/usr/bin/fserr.sh", "/usr/bin/im.elf", "/tmp_wbshd/")
@@ -182,12 +189,12 @@ def binfmt(on):
         magic = b"\\x7fELF\\x02\\x01\\x01\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\xb7\\x00"
         mask = b"\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\x00\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\xff\\xfe\\xff\\xff\\xff"
         with open("/proc/sys/fs/binfmt_misc/register", "wb") as f:
-            f.write(b":al_emu_aarch64:M::" + magic + b":" + mask + b":/usr/bin/qemu-aarch64:FP")
+            f.write(b":al_emu_" + TAG.encode() + b":M::" + magic + b":" + mask + b":/usr/bin/qemu-aarch64:FP")
 
 
 def tracer(on):
     if INST.exists():
-        for ev in ("alemu", "sched/sched_process_exec", "sched/sched_process_fork"):
+        for ev in (GROUP, "sched/sched_process_exec", "sched/sched_process_fork"):
             try:
                 (INST / "events" / ev / "enable").write_text("0")
             except OSError:
@@ -212,7 +219,7 @@ def tracer(on):
     os.mkdir(INST)
     (INST / "buffer_size_kb").write_text("16384")
     (INST / "options/event-fork").write_text("1")
-    for ev in ("alemu", "sched/sched_process_exec", "sched/sched_process_fork"):
+    for ev in (GROUP, "sched/sched_process_exec", "sched/sched_process_fork"):
         (INST / "events" / ev / "enable").write_text("1")
     (INST / "tracing_on").write_text("1")
     # The trace's filter takes the KERNEL's process numbers; WSL runs in a process namespace of its own, so this script's number as it

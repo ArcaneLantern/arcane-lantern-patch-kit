@@ -32,7 +32,8 @@ python -B loader/emu/emu.py ILCE-7CM2/2.01 --firmware <the extracted update of t
 | `reference.py` | The loader's own interpreter (`core/alb.c`, `appmem.c`, `interp.c`), built for this PC with the body's header. It runs on the model and says what each card must do, page by page. |
 | `stand_in.c` | The stand-in for the camera application. It is a static program of this PC, named `im.elf`, and runs as process 514. It maps the body's files as the model says, and its monitor thread calls the loader's stub as the camera's does. Everything about the body comes from `body.txt`. |
 | `sandbox.py` | The sandbox (WSL side, as root in `unshare`). It holds the body's initrd, Sony's `fserr.sh`, `/etc` as the camera's FAT12 volume, the RAM disk, cards as loop devices, and a trace taken by the kernel. |
-| `inner.py` | The cases, listed below. |
+| `inner.py` | The cases of the RAM-only route, listed below. |
+| `installed.py` | The cases of the installed route (loader 1.9 on), listed below. `inner.py` runs them after its own. |
 | `fat12.py` | The camera's `/etc` volume as an image, and a checker of it. |
 
 ## The cases (the RAM-only route)
@@ -65,6 +66,32 @@ python -B loader/emu/emu.py ILCE-7CM2/2.01 --firmware <the extracted update of t
    - the application gone.
 6. **The trace**: the RAM-only gate writes, deletes and renames only what it may. It never runs a program, mounts or makes a folder, never writes `/etc`, and never opens `/dev/mem`.
 
+## The cases (the installed route, loader 1.9 on)
+
+The installed gate holds no camera's fact: the install library writes them from the camera into `/etc/alboot/facts` (the camera
+application's process id from its process-id field, the card driver's nodes it finds in `/dev`). `emu.py` writes the emulation key
+into the key fields and the id into the process-id field of copies in `emulation_only/`, and checks that each write changes only
+its field.
+
+7. **The install**, by the real put parts and install library:
+   - refused, with nothing written and no claim: the library as built (no key), no process id, an id that is not the camera
+     application, no camera application, no card-driver node;
+   - done: the gate, the hook, the key, the facts and the load line on `/etc` byte for byte; the FAT12 volume sound; no gate started
+     in the install session; a second install refused; `fserr.sh` passes; the status library reads it all and writes nothing.
+8. **Power-on starts**: the main card (the gate's report names the facts it read), a try card, a card without the file; a card with
+   a module marked WAKE and the power switch (the module put back); the application gone inside the minute after a switch-on (the
+   try note stays) and the next start counting it; a RAM-only try while the loader is installed.
+9. **The facts**: an install with another id (the stand-in started at 731), applied at the next start; the same facts while the
+   application is 514 (nothing done, nothing counted, the loader stays); then damaged facts, each removed by Rule C before the card
+   is read: absent, empty, the id only, a leading zero, a marker that is not the card driver's, cut short, something after, 512
+   bytes, process 1, a folder.
+10. **The rules**: Rule A (two starts with no card; a card between; no marker within 90 s; a marker late; an unreadable card),
+    Rule B (two try notes), Rule C (each damaged counter), the switch inside the minute, `/etc` read-only then repaired, the claim and
+    the lock, the storm (programs started at once: exactly one gate), the broken claim (removal), removal while a program maps the
+    hook, and `fserr.sh` with and without the loader.
+11. **Power cuts**: the install, the counters and the removal cut after each of their writes. In no torn state does a load line lead
+    to a hook that is not whole, and no state leaves a lost cluster.
+12. **The trace** of the hook and the installed gate, as for the RAM-only gate, with the writes the installed route may make.
+
 Only bodies whose coprocessor facts are not read (`"coprocessor": null` in `platform.json`) are covered for now. The cases of the
-loader's coprocessor writer, and those of the installed route (rules A to D, the hook, install and removal), ran on the A7 IV
-in the earlier harness and are not ported here yet. `emu.py` stops for a body with coprocessor windows.
+loader's coprocessor writer run on the A7 IV in the maintainers' working tree; `emu.py` stops for a body with coprocessor windows.

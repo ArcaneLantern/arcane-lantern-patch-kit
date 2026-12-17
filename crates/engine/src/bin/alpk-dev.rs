@@ -305,7 +305,10 @@ fn open_camera(
     }
     let service = if found.mode == Mode::MassStorage {
         println!("Switching the camera to service mode");
-        let who = usb::open(&found).and_then(|mut t| usb::switch_to_service(t.as_mut()))?;
+        let who = usb::open(&found).and_then(|mut t| {
+            usb::msc::identify_or_reset(t.as_mut(), &mut |line| println!("  {line}"))?;
+            usb::switch_to_service(t.as_mut())
+        })?;
         println!("  {} {} in Mass Storage mode", who.vendor, who.product);
         usb::wait_for_service(Duration::from_secs(10))?
     } else {

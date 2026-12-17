@@ -5,11 +5,13 @@
 passes this). NOTHING HERE TOUCHES A CAMERA.
 
     python -B loader/emu/emu.py <MODEL>/<FW> --firmware <the body's extracted update> [--initrd <its main initrd's root, in WSL>] [--record]
-                                [--only starter,ram,switch]   (some parts alone, to look into them; such a run is never recorded)
+                                [--only starter,ram,switch,installed,rules,torn]   (parts alone, to look into them; never recorded)
 
 What it does, in order:
   1. builds the body's loader (build.py, from the catalogue's facts; the body's files checked by SHA-256) and checks the kit: its files
-     are its pins', no key in it (the starter's key field empty; set_key writes those 32 bytes and nothing else);
+     are its pins', the whole route (the RAM-only try and the installed loader: loader 1.9 takes the camera's facts at the install), no
+     key and no camera's fact in it (the key fields of the starter, the install and the status library empty, the install library's
+     process-id field empty; set_key and set_pid write those bytes and nothing else);
   2. makes the model of the camera application's memory from the body's own im.elf, appFw.so, libMWF.so and libsencore.so (model.py)
      and the cards (cards.py: the catalogue's modules for the body and five test modules, signed with the emulation's own key);
   3. runs the loader's own interpreter on the model (reference.py): what each card must do, page by page;
@@ -19,13 +21,15 @@ What it does, in order:
 With --record and every check passed: the result and the build's expected list (sizes and SHA-256 of its files) go into
 loader/bodies/<MODEL>/<FW>/, which is what lets the app offer this build (catalogue.py: a loader is offered only with an expected list).
 
-Now for the RAM-only route of a body whose coprocessor facts are not read (platform.json "coprocessor": null). The cases of a body
-with coprocessor windows (the writer) are not ported here yet: it stops for such a body.
+For a body whose coprocessor facts are not read (platform.json "coprocessor": null): the RAM-only route's cases (inner.py), then the
+installed route's (installed.py). The cases of a body with coprocessor windows (the writer) are not ported here yet: it stops for such
+a body.
 Needs: Python 3.11 or later, capstone and ziglang (requirements-build.txt); WSL with gcc, qemu-aarch64 under binfmt_misc, unshare,
 and the body's main initrd unpacked (default: ~/a7iv/initrd_main_<extracted_as>/root of WSL's first user).
 """
 import hashlib
 import json
+import re
 import shutil
 import struct
 import subprocess
@@ -46,6 +50,8 @@ import reference as R  # noqa: E402
 CODE_LEN, DATA_LEN = 0x10000, 0x100000
 P0 = (0x6000000000, 0xF000, 0x6000200000, DATA_LEN - 0x1000)              # slots for the reference: any place outside the model
 RAM_ROUTE = {"cpw.bin", "inject_stub.bin", "algate_ram", "libJit_alput1_ram.so", "libJit_alput2_ram.so", "libJit_alstart.so", "libJit_alprobe.so"}
+INSTALLED_ROUTE = {"algate", "alhook.so", "alhook_broken.so", "libJit_alinst.so", "libJit_aluninst.so", "libJit_alstat.so", "libJit_alput1.so", "libJit_alput2.so"}
+KEYED = {"libJit_alstart.so", "libJit_alinst.so", "libJit_alstat.so"}     # the libraries with a key field
 lines = []
 
 
@@ -92,20 +98,40 @@ def main(argv):
     lines.append("NOTE  build %s %s %s; %s" % (pins["build"], pins["version"], pins["build_id"], pins["facts_checked"]))
     bad = [n for n, f in pins["files"].items() if hashlib.sha256((kit / n).read_bytes()).hexdigest() != f["sha256"]]
     ok(not bad, "the kit's files are the ones its pins name (SHA-256)%s" % ("" if not bad else ": NOT %s" % bad))
-    gate = (kit / "algate_ram").read_bytes()
-    ok(set(pins["files"]) == RAM_ROUTE and pins["installable"] is False and pins["coprocessor_known"] is False and b"/proc/514" not in gate,
-       "the RAM-only route only (%d files: no installed gate, no hook, no install library); the gate names no process id" % len(pins["files"]))
+    gates = (kit / "algate_ram").read_bytes() + (kit / "algate").read_bytes()
+    ok(set(pins["files"]) == RAM_ROUTE | INSTALLED_ROUTE and pins["installable"] is True and pins["coprocessor_known"] is False
+       and not re.search(rb"/proc/\d", gates) and b"mmca-char" not in gates,
+       "the whole route (%d files: the RAM-only try and the installed loader, its hook and its libraries); neither gate names a process id or a "
+       "card-driver node (the installed gate takes them from the camera's facts)" % len(pins["files"]))
     pub = K.public_key()
-    starter = (kit / "libJit_alstart.so").read_bytes()
+    other = alb.public_key(hashlib.sha256(b"loader emulation: another person's card key").digest())
     marks = {n: (kit / n).read_bytes().count(alb.KEY_FIELD_MARK) for n in pins["files"] if n.endswith(".so")}
-    keyed = alb.set_key(starter, pub)
-    at = alb.key_field(starter)
-    diff = [i for i in range(len(starter)) if starter[i] != keyed[i]]
-    ok(marks["libJit_alstart.so"] == 1 and all(v == 0 for n, v in marks.items() if n != "libJit_alstart.so") and alb.get_key(starter) is None
-       and alb.get_key(keyed) == pub and diff and min(diff) >= at and max(diff) < at + 32 and not (kit / "owner.pub").exists()
+    pmarks = {n: (kit / n).read_bytes().count(alb.PID_FIELD_MARK) for n in pins["files"]}
+    fields_ok = True
+    for n in sorted(KEYED):
+        lib = (kit / n).read_bytes()
+        keyed, at = alb.set_key(lib, pub), alb.key_field(lib)
+        diff = [i for i in range(len(lib)) if lib[i] != keyed[i]]
+        fields_ok &= alb.get_key(lib) is None and alb.get_key(keyed) == pub and bool(diff) and min(diff) >= at and max(diff) < at + 32
+    inst = (kit / "libJit_alinst.so").read_bytes()
+    with_pid, pat = alb.set_pid(inst, 514), alb.pid_field(inst)
+    pdiff = [i for i in range(len(inst)) if inst[i] != with_pid[i]]
+    ok(all(marks[n] == (1 if n in KEYED else 0) for n in marks) and fields_ok and not (kit / "owner.pub").exists()
        and pub not in b"".join((kit / n).read_bytes() for n in pins["files"]),
-       "the kit holds no key: the starter carries one EMPTY key field (no other file has one); set_key writes its 32 bytes (at %#x) and nothing else" % at)
-    (nbin / "libJit_alstart_emukey.so").write_bytes(keyed)
+       "the kit holds no key: the starter, the install and the status library each carry one EMPTY key field (no other file has one); set_key "
+       "writes its 32 bytes and nothing else")
+    ok(all(v == (1 if n == "libJit_alinst.so" else 0) for n, v in pmarks.items()) and alb.get_pid(inst) is None and alb.get_pid(with_pid) == 514
+       and pdiff and min(pdiff) >= pat and max(pdiff) < pat + 4,
+       "the kit holds no camera's fact: the install library carries one EMPTY process-id field (at %#x; no other file has one); set_pid writes "
+       "the id's 4 bytes and nothing else" % pat)
+    (nbin / "libJit_alstart_emukey.so").write_bytes(alb.set_key((kit / "libJit_alstart.so").read_bytes(), pub))
+    keyed_inst = alb.set_key(inst, pub)
+    (nbin / "libJit_alinst_nopid.so").write_bytes(keyed_inst)
+    (nbin / "libJit_alinst_emukey.so").write_bytes(alb.set_pid(keyed_inst, 514))
+    (nbin / "libJit_alinst_pid731.so").write_bytes(alb.set_pid(keyed_inst, 731))
+    stat = (kit / "libJit_alstat.so").read_bytes()
+    (nbin / "libJit_alstat_emukey.so").write_bytes(alb.set_key(stat, pub))
+    (nbin / "libJit_alstat_otherkey.so").write_bytes(alb.set_key(stat, other))
     (nbin / "owner.pub").write_bytes(pub)
 
     # ---- 2. the model and the cards
@@ -197,7 +223,7 @@ def main(argv):
     extra = sorted({stub_pg, status_pg, (M.MWF + h(inj["got_fp"]["value"])) & ~0xFFF} - set(watch))
     (nbin / "dump_addrs.bin").write_bytes(struct.pack("<%dQ" % len(watch + extra), *(watch + extra)))
     cases = {"answers": answers, "modules": {"main": info["catalogue_modules"] + info["test_modules"]}, "state_choice": info["state_choice"],
-             "check": {n: c for n, c in checks.items()}, "check_name": {n: inv[c] for n, c in checks.items()},
+             "check": {n: c for n, c in checks.items()}, "check_name": {n: inv[c] for n, c in checks.items()}, "try_installed": alb.E["TRY"],
              "wake_site": [M.BASE + info["wake_site"][0], info["wake_site"][1], info["wake_site"][2]],
              "app_sites": [[M.BASE + int(o["addr"], 16), o["old"], o["new"]]                 # the places of the modules the reference applies
                            for m, w in zip(srcs["main"]["targets"][0]["modules"], want) if w == "APPLIED" for o in m["ops"]
@@ -227,7 +253,7 @@ def main(argv):
     print("== the memory the gates left (byte for byte)", flush=True)
     run = out / "run"
     stock = {a: bytes(mem.copy().page(a)) for a in watch + extra}
-    for name, card in (("t4_main", "main"), ("t4_try", "try"), ("s_wake_0", "wake")):
+    for name, card in (("t4_main", "main"), ("t4_try", "try"), ("s_wake_0", "wake"), ("inst_main", "main"), ("inst_731", "main"), ("i_wake_0", "wake")):
         f = run / name / "dump.bin"
         if not f.is_file() and "--only" in argv:
             lines.append("NOTE  %s: not in the parts run" % name)

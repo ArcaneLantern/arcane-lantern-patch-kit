@@ -12,7 +12,8 @@ the route, the result, the items the catalogue has, and anything the owner shoul
 missing, damaged or from a demo run it says so, so the tester can fix it while they still have the camera at hand.
 
 It writes nothing to the catalogue and decides nothing: a report still counts only after the owner has read it and committed
-its run record. The labels only sort the issues.
+its run record. The labels only sort the issues. A report of the start-up loader's RAM-only try counts for the loader on that
+body only (the owner's rule): the comment says so and lists what the camera did with each item, with no result for any feature.
 
 The issue's text is DATA. It is never run, never put on a command line, and what is quoted back from it is short, on one
 line and has no mention, link or markup left in it. With --apply the labels and the comment go through the `gh` program
@@ -57,6 +58,8 @@ def lint(body, url):
         return {"ok": False, "labels": ["report: demo run"],
                 "lines": ["This report is from a demo run: nothing was sent to a camera, so it can't count as a test.",
                           "If something in the app itself went wrong, the *Problem* form is the place for it."]}
+    if K.loader_try(block):
+        return lint_loader_try(body, url)
     try:
         drafts, notes = K.draft_runs(body, ref=url)
     except Refused as e:
@@ -71,11 +74,40 @@ def lint(body, url):
     for _, r in drafts:
         did = {True: "put in place", False: "not put in place"}.get(r.get("applied"), "not said")
         lines.append("| %s | %s | %s | %s |" % (quote(r["feature"], 40), quote(r["design"], 64), did, RESULT_WORD[r["result"]]))
-    said = [k for k in ("video", "start", "app", "loader") if k in first]
-    if said:
-        words = {"video": lambda v: v.upper(), "start": lambda v: "dial on %s at the start" % v.upper(),
-                 "app": lambda v: "app %s" % v, "loader": lambda v: "loader %s" % v}
-        lines += ["", "Conditions: %s." % ", ".join(quote(words[k](first[k]), 60) for k in said)]
+    lines += conditions(first)
+    if notes:
+        lines += ["", "For the maintainer:"] + ["- %s" % quote(n, 400) for n in notes]
+    return {"ok": True, "labels": labels, "lines": lines}
+
+
+def conditions(run):
+    """The conditions a run names, as one line, or none."""
+    said = [k for k in ("video", "start", "app", "loader") if run.get(k)]
+    if not said:
+        return []
+    words = {"video": lambda v: v.upper(), "start": lambda v: "dial on %s at the start" % v.upper(),
+             "app": lambda v: "app %s" % v, "loader": lambda v: "loader %s" % v}
+    return ["", "Conditions: %s." % ", ".join(quote(words[k](run[k]), 60) for k in said)]
+
+
+def lint_loader_try(body, url):
+    """A report of the loader's RAM-only try, as import-report reads it: the loader's result for the body, no feature's."""
+    try:
+        _, _, run, notes = K.draft_loader_run(body, ref=url)
+    except Refused as e:
+        return {"ok": False, "labels": ["report: needs a look"],
+                "lines": ["The report was read, but no run record can be made from it yet: %s." % quote(e, 300)]}
+    labels = ["camera: %s" % run["model"], "firmware: %s" % run["firmware"], "route: ram", "loader: %s" % run["loader"],
+              "result: %s" % run["result"]]
+    lines = ["The report reads as: **%s**, firmware **%s**, the start-up loader's RAM-only try (loader %s), which %s." % (
+                 quote(run["model"], 40), quote(run["firmware"], 20), quote(run["loader"], 32), K.RESULT_SEEN[run["result"]]),
+             "", "It counts for the loader on this camera. The items on its card get no result from it: a RAM-only try shows "
+             "that the loader put them in place and the camera stayed up, not what each one does.",
+             "", "| Item | Module | Design | The camera |", "|---|---|---|---|"]
+    for feature, design, outcome, module in run["items"]:
+        lines.append("| %s | %s | %s | %s |" % (quote(feature, 40), quote(module or "not said", 64), quote(design or "not said", 64),
+                                                K.OUTCOME_SEEN[outcome]))
+    lines += conditions(run)
     if notes:
         lines += ["", "For the maintainer:"] + ["- %s" % quote(n, 400) for n in notes]
     return {"ok": True, "labels": labels, "lines": lines}

@@ -235,7 +235,7 @@ export function SetupPage() {
   const installable = cameraKnown && offer === "install";
   const offerText = {
     install: "The app has the start-up loader for this camera: try it in RAM, then install it.",
-    "ram-only": "The app has the start-up loader's RAM-only try for this camera. Install opens once a first try's report brings the facts its installed build needs.",
+    "ram-only": "The app has the start-up loader's RAM-only try for this camera. Its installed loader is not in this version of the app.",
     none: "The app has no start-up loader for this camera and firmware yet.",
   }[offer];
 
@@ -444,12 +444,6 @@ export function SetupPage() {
                   </Done>
                 ))}
               </ul>
-              {offer === "ram-only" && (
-                <Note tone="info" title="Install for this camera comes with a catalogue update">
-                  The installed loader needs two facts that only a camera gives (the camera application's process id and the card's nodes). Your try's report carries them; once they are in, the
-                  installed build is made, passes its whole emulation and comes in the app's next catalogue, and Install opens here.
-                </Note>
-              )}
               {installable && (
                 <div className="flex flex-wrap items-center gap-3 border-t pt-4">
                   <Button variant={rec?.everyday ? "secondary" : "outline"} disabled={!gate.open || writing} onClick={() => write(false, cardDir ?? undefined)}>

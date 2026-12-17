@@ -46,8 +46,8 @@ node tools/alext/alext.mjs keygen <a folder outside the repository>/release.key
    window title), `src-tauri/tauri.setup.conf.json` (the window title) and `src/build.ts`. The window title always shows it.
 3. **Testers.** Run [desktop-build.yml](../.github/workflows/desktop-build.yml) by hand (Actions, "Run workflow"): it keeps each
    system's installers and checksums as the run's artifact for 30 days. Testers on several bodies use the Setup edition: the
-   camera, a RAM-only try with a card it wrote, the report. Their reports go in as run records ([catalogue/README.md](../catalogue/README.md#status));
-   a body's status changes only through them.
+   camera, a RAM-only try with a card it wrote, the report. A try's report goes in as the loader's result for that body, never as a feature's run record
+   ([catalogue/README.md](../catalogue/README.md#commands)); a feature's status changes only through its own run records.
 4. **Sign the catalogue file**, on the maintainer's computer, from the commit to be tagged:
 
    ```sh

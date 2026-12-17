@@ -370,6 +370,55 @@ fn a_librarys_key_field_takes_a_key_and_nothing_else_changes() {
 }
 
 #[test]
+fn the_install_librarys_process_id_field_takes_an_id_and_nothing_else_changes() {
+    let mut lib = vec![0x5au8; 300];
+    lib[100..116].copy_from_slice(&key::PID_FIELD_MARK);
+    lib[116..132].fill(0);
+    assert_eq!(key::pid_field(&lib), Ok(116));
+    assert_eq!(key::get_pid(&lib), Ok(None));
+    let set = key::set_pid(&lib, 514).unwrap();
+    assert_eq!(key::get_pid(&set), Ok(Some(514)));
+    assert_eq!(
+        &set[116..132],
+        &[2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    );
+    assert_eq!(
+        (&set[..116], &set[120..]),
+        (&lib[..116], &lib[120..]),
+        "only the id's 4 bytes change"
+    );
+    for bad in [0u32, 1, 32768, 70000] {
+        assert!(
+            matches!(key::set_pid(&lib, bad), Err(Error::Key(_))),
+            "{bad}"
+        );
+    }
+    let mut two = lib.clone();
+    two[200..216].copy_from_slice(&key::PID_FIELD_MARK);
+    let short = lib[..120].to_vec();
+    for (what, b) in [
+        ("no mark", vec![0u8; 64]),
+        ("two marks", two),
+        ("cut short", short),
+    ] {
+        assert!(
+            key::pid_field(&b).is_err()
+                && key::set_pid(&b, 514).is_err()
+                && key::get_pid(&b).is_err(),
+            "{what}"
+        );
+    }
+    let mut dirty = set.clone();
+    dirty[125] = 1;
+    assert_eq!(
+        key::get_pid(&dirty),
+        Ok(None),
+        "anything but zeros after the id is no id"
+    );
+    assert_ne!(key::PID_FIELD_MARK, key::KEY_FIELD_MARK);
+}
+
+#[test]
 fn a_new_seed_is_32_random_bytes_and_makes_a_working_key() {
     let (a, b) = (key::new_seed().unwrap(), key::new_seed().unwrap());
     assert_ne!(a, b);

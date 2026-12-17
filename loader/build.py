@@ -20,8 +20,10 @@ NO KEY IS BUILT IN. The starter, the install library and the status library each
 tools/alb.py setkey) writes the user's own public card key into it before the library is sent. So a build is the same bytes for
 everyone.
 
-A body whose facts do not yet hold the camera application's process id (nobody has run the RAM-only try on it) gets the RAM-only
-route only: algate_ram, its two put libraries, the starter and the probe. The try's report gives the facts the rest needs.
+NO CAMERA'S FACTS ARE BUILT INTO THE INSTALLED ROUTE (version 1.9). The install library carries an EMPTY process-id field, which
+the app (or tools/alb.py setpid) fills with the camera application's process id from that camera's own RAM-only try; the library
+reads the card driver's nodes from the camera's /dev, and writes both as /etc/alboot/facts, which the installed gate reads. So every
+body gets the whole route, the installed gate and the hook included, whether or not a camera of it has been read.
 
 Every check stops the build:
   - each file's system calls are read back from its built code, and must be exactly the list here;
@@ -97,7 +99,7 @@ GATE_PATHS = {"/tmp_wbshd/al.lock", "/tmp_wbshd/al.pass", "/proc/uptime", "/proc
               "/sys/kernel/debug/suspend_stats", "/dev/kmsg"}        # the last two: the signs of a sleep (version 1.7), read only
 APP_FILES = ("comm", "maps", "mem", "cmdline")         # what a gate opens of the camera application, under /proc/<its id>/
 FLASH_PATHS = {"/tmp_wbshd/al_report.txt", "/tmp_wbshd/al_report.tmp", "/etc/alboot", "/etc/alboot/ctr", "/etc/alboot/algate", "/etc/alboot/owner.pub",
-               "/etc/alboot/alhook.so", "/etc/ld.so.preload"}
+               "/etc/alboot/alhook.so", "/etc/ld.so.preload", "/etc/alboot/facts"}
 RAM_PATHS = {"/tmp_wbshd/readcheck_result.txt", "/tmp_wbshd/al_result.tmp", "/tmp_wbshd/alboot", "/tmp_wbshd/alboot/ctr", "/tmp_wbshd/alboot/algate",
              "/tmp_wbshd/alboot/owner.pub", "/tmp_wbshd/alboot/alhook.so", "/etc/ld.so.preload", "/tmp_wbshd/al_ram.lock", "/etc/alboot/algate",
              "/tmp_wbshd/alboot/app.pid", "/etc/alboot", "/tmp_wbshd", "/tmp_wbshd/al_report.txt", "/tmp_wbshd/al_ram_report.txt",
@@ -107,8 +109,10 @@ HOOK = {"calls": {"openat", "close", "read", "write", "unlinkat", "dup3", "setsi
 PROBE = {"calls": {"openat", "close", "read", "write", "getdents64", "newfstatat", "readlinkat", "lseek", "statfs", "geteuid"},
          "paths": {"/tmp_wbshd/readcheck_result.txt", "/proc/uptime", "/dev", "/sys/class/block", "/sys/class/mmc_host", "/sys/class/nvme",
                    "/sys/bus/platform/drivers", "/proc/partitions", "/proc/devices", "/proc/mounts", "/etc", "/tmp_wbshd"}}
-INSTALL = {"calls": {"openat", "close", "read", "write", "mkdirat", "unlinkat", "renameat", "fsync", "faccessat", "statfs", "geteuid"},
+INSTALL = {"calls": {"openat", "close", "read", "write", "mkdirat", "unlinkat", "renameat", "fsync", "faccessat", "statfs", "geteuid", "getdents64",
+                     "newfstatat"},
            "paths": {"/tmp_wbshd/readcheck_result.txt", "/tmp_wbshd/al.claim", "/tmp_wbshd/al.lock", "/etc/alboot", "/etc/alboot/ctr",
+                     "/etc/alboot/facts", "/etc/alboot/facts.new", "/proc/", "/comm", "/stat", "/dev", "/dev/",
                      "/etc/alboot/algate", "/etc/alboot/algate.new", "/etc/alboot/owner.pub", "/etc/alboot/owner.pub.new", "/etc/alboot/alhook.so",
                      "/etc/alboot/alhook.so.new", "/etc/ld.so.preload", "/etc/ld.so.preload.new", "/version.txt", "/etc",
                      "/tmp_wbshd/alstage", "/tmp_wbshd/alstage/algate", "/tmp_wbshd/al_ram.lock"}}
@@ -116,11 +120,11 @@ UNINSTALL = {"calls": {"openat", "close", "write", "unlinkat", "faccessat", "get
              "paths": {"/tmp_wbshd/readcheck_result.txt", "/etc/alboot", "/etc/alboot/ctr", "/etc/alboot/ctr/try.1", "/etc/alboot/ctr/try.2",
                        "/etc/alboot/ctr/nocard", "/etc/alboot/algate", "/etc/alboot/algate.new", "/etc/alboot/owner.pub",
                        "/etc/alboot/owner.pub.new", "/etc/alboot/alhook.so", "/etc/alboot/alhook.so.new", "/etc/ld.so.preload",
-                       "/etc/ld.so.preload.new"}}
+                       "/etc/ld.so.preload.new", "/etc/alboot/facts", "/etc/alboot/facts.new"}}
 STATUS = {"calls": {"openat", "close", "read", "write", "getdents64", "faccessat", "statfs", "geteuid"},
           "paths": {"/tmp_wbshd/readcheck_result.txt", "/tmp_wbshd/al.claim", "/tmp_wbshd/al.lock", "/tmp_wbshd/al_report.txt", "/tmp_wbshd/al.log",
                     "/etc/alboot", "/etc/alboot/ctr", "/etc/alboot/algate", "/etc/alboot/owner.pub", "/etc/alboot/alhook.so", "/etc/ld.so.preload",
-                    "/etc", "/proc", "/proc/", "/maps", "/comm", "/tmp_wbshd/al_ram.lock", "/tmp_wbshd/al_ram_report.txt"}}
+                    "/etc", "/proc", "/proc/", "/maps", "/comm", "/tmp_wbshd/al_ram.lock", "/tmp_wbshd/al_ram_report.txt", "/etc/alboot/facts"}}
 PUT = {"calls": {"openat", "close", "read", "write", "mkdirat", "renameat", "unlinkat", "geteuid"},
        "paths": {"/tmp_wbshd/readcheck_result.txt", "/tmp_wbshd/alstage", "/tmp_wbshd/alstage/algate", "/tmp_wbshd/alstage/algate.p1"}}
 STARTER = {"calls": {"openat", "close", "read", "write", "mkdirat", "unlinkat", "lseek", "geteuid", "getpid", "clone", "execve", "exit"},
@@ -522,6 +526,12 @@ def check_core_slots():
             stop("%s says a core of API %d lends code %d, data %d; core/%s says %d, %d" % ((path.name, api, row["code"], row["data"], POLICY) + lends(api)))
 
 
+def pid_field_of(name, b):
+    """The install library: its process-id field is there once, and empty. Returns the field's place in the file."""
+    assert b.count(alb.PID_FIELD_MARK) == 1 and alb.get_pid(b) is None, "%s: its process-id field is not there once, empty" % name
+    return alb.pid_field(b)
+
+
 def key_field_of(name, b):
     """A library that takes the user's card key: its key field is there once, and empty. Returns the field's place in the file."""
     assert b.count(alb.KEY_FIELD_MARK) == 1 and alb.get_key(b) is None, "%s: its key field is not there once, empty" % name
@@ -538,7 +548,7 @@ def build(body, out, firmware):
     write(gen / "body.h", body_header(body))
     markers, pid = body["card_driver_markers"], body["app"]["pid"]
     assert all(re.fullmatch(r"/dev/[a-z0-9-]+", m) for m in markers), "the card-driver markers"
-    installable = pid is not None and bool(markers)    # the installed gate needs both facts; the RAM-only gate is handed the id
+    installable = True                                 # 1.9: the installed gate takes the camera's facts from /etc/alboot/facts (the install writes it)
     write(gen / "markers.h",
           "/* GENERATED by build.py from the body's platform.json: paths whose presence shows a card driver is up. Do not edit. */\n"
           + "#define AL_N_MARKERS %du\n#define AL_MARKERS %s\n" % (len(markers), ", ".join('"%s"' % m for m in markers)))
@@ -550,8 +560,10 @@ def build(body, out, firmware):
             want = {"calls": GATE_CALLS - {"fstat"} | {"statfs"}, "paths": GATE_PATHS | RAM_PATHS | set(markers)}
             assert not re.search(rb"/proc/\d", b), "%s names a process id in a path" % name
             assert pid is None or b.count(b"process %d:" % pid) == 2, "%s: the body's id is not in its two lines of words only" % name
-        else:
-            want = {"calls": GATE_CALLS, "paths": GATE_PATHS | FLASH_PATHS | set(markers) | {"/proc/%d/%s" % (pid, n) for n in APP_FILES}}
+        else:                                          # the camera's facts from the file: no id, no marker in the gate
+            want = {"calls": GATE_CALLS, "paths": GATE_PATHS | FLASH_PATHS | {"/" + n for n in APP_FILES}}
+            assert not re.search(rb"/proc/\d", b), "%s names a process id in a path" % name
+            assert not any(m.encode() + b"\0" in b for m in markers), "%s holds a card-driver marker of the body" % name
         r = check(name, b, "gate", want)
         assert b"execve" not in b, "%s holds execve" % name
         assert b"ALANTERN.BIN\0" in b and b"ALTRY.BIN" not in b, "%s: one card name only (ALANTERN.BIN)" % name
@@ -608,6 +620,10 @@ def build(body, out, firmware):
             files[name]["key_field_offset"] = key_field_of(name, b)
         else:
             assert alb.KEY_FIELD_MARK not in b, "%s holds a key field" % name
+        if mode == 1:                                  # the camera's process id goes into the install library alone
+            files[name]["pid_field_offset"] = pid_field_of(name, b)
+        else:
+            assert alb.PID_FIELD_MARK not in b, "%s holds a process-id field" % name
 
     # the starter: the RAM-only gate's size and SHA-256 only, and an EMPTY key field
     sb = gen / "start_blob.h"
@@ -617,6 +633,7 @@ def build(body, out, firmware):
     files["libJit_alstart.so"] = check("libJit_alstart.so", st, "lib", STARTER)
     assert gr not in st and b"/dev/mem" not in st, "the starter must not carry the gate"
     files["libJit_alstart.so"]["key_field_offset"] = key_field_of("libJit_alstart.so", st)
+    assert alb.PID_FIELD_MARK not in st and alb.PID_FIELD_MARK not in gr and alb.PID_FIELD_MARK not in g, "a process-id field outside the install library"
     files["libJit_alprobe.so"] = check("libJit_alprobe.so", cc(LIB_FLAGS + ["al_probe.c"], out / "libJit_alprobe.so"), "lib", PROBE)
 
     halves = [x for gimg in (g, gr) if gimg is not None for x in (gimg[:(len(gimg) + 1) // 2], gimg[(len(gimg) + 1) // 2:])]
@@ -663,8 +680,6 @@ def main(argv):
     for name in sorted(k for k in pins["files"] if k.startswith("libJit_alput") or k in ("libJit_alinst.so", "libJit_alstart.so")):
         print("%-26s %d bytes left under the kit's %d" % (name, LIB_MAX - pins["files"][name]["size"], LIB_MAX))
     print("checked: " + pins["facts_checked"])
-    if not pins["installable"]:
-        print("NOTE: this body's facts hold no process id of the camera application or no card-driver marker yet: the RAM-only route only.")
     print("%s %s, build %s, for %s %s: built and checked, in %s" % (BUILD, VERSION, BUILD_ID, model, fw, out))
     if "--expect" in argv:
         ref_file = bdir / ("expected_%s_%s.json" % (VERSION, BUILD_ID[:8]))

@@ -130,7 +130,7 @@ pub fn parse_answer(data: &[u8]) -> Result<ModelInfo, Error> {
 fn phase(
     t: &mut dyn Transport,
     read: bool,
-    log: &mut Vec<String>,
+    say: &mut dyn FnMut(String),
     until: Instant,
 ) -> Result<Option<Vec<u8>>, Error> {
     let block = command_block();
@@ -147,10 +147,10 @@ fn phase(
             None => return Ok(Some(data)),
             Some(SENSE_BUSY) => {
                 if Instant::now() >= until {
-                    log.push("The camera is still busy; not asked again".into());
+                    say("The camera is still busy; not asked again".into());
                     return Ok(None);
                 }
-                log.push("The camera is busy; asking again".into());
+                say("The camera is busy; asking again".into());
                 std::thread::sleep(Duration::from_millis(100));
             }
             Some((k, a, q)) => {
@@ -169,32 +169,42 @@ pub enum ModelAnswer {
     Busy,
 }
 
-/// The whole query on a camera in Mass Storage: TEST UNIT READY and INQUIRY (it must say Sony DSC or Camcorder),
-/// then GetModelInfo's two phases, asked again while the camera answers busy, for at most `busy_for`. Returns what it
-/// came to and a log.
+/// The whole query on a camera in Mass Storage: TEST UNIT READY and INQUIRY (it must say Sony DSC or Camcorder; after a
+/// USB link reset if they get no answer, [`msc::identify_or_reset`]), then GetModelInfo's two phases, asked again while
+/// the camera answers busy, for at most `busy_for`. Returns what it came to and a log.
 pub fn ask_model(
     t: &mut dyn Transport,
     busy_for: Duration,
 ) -> Result<(ModelAnswer, Vec<String>), Error> {
-    let until = Instant::now() + busy_for;
     let mut log = Vec::new();
-    let who = msc::identify(t)?;
-    log.push(format!("INQUIRY: {} {}", who.vendor, who.product));
+    let answer = ask_model_logged(t, busy_for, &mut |line| log.push(line))?;
+    Ok((answer, log))
+}
+
+/// [`ask_model`], each log line handed to `say` as it happens (the app shows them while the query runs).
+pub fn ask_model_logged(
+    t: &mut dyn Transport,
+    busy_for: Duration,
+    say: &mut dyn FnMut(String),
+) -> Result<ModelAnswer, Error> {
+    let who = msc::identify_or_reset(t, say)?;
+    say(format!("INQUIRY: {} {}", who.vendor, who.product));
     if !who.is_sony_camera() {
         return Err(Error::Refused(format!(
             "the mass-storage device says it is \"{} {}\", not a Sony camera. Nothing else was sent.",
             who.vendor, who.product
         )));
     }
-    if phase(t, false, &mut log, until)?.is_none() {
-        return Ok((ModelAnswer::Busy, log));
+    let until = Instant::now() + busy_for;
+    if phase(t, false, say, until)?.is_none() {
+        return Ok(ModelAnswer::Busy);
     }
-    log.push("Model query sent (Sony command 0x7A, GetModelInfo)".into());
-    let Some(answer) = phase(t, true, &mut log, until)? else {
-        return Ok((ModelAnswer::Busy, log));
+    say("Model query sent (Sony command 0x7A, GetModelInfo)".into());
+    let Some(answer) = phase(t, true, say, until)? else {
+        return Ok(ModelAnswer::Busy);
     };
     let info = parse_answer(&answer)?;
-    log.push(format!(
+    say(format!(
         "Model: {} (code {}); property list keys: {}",
         info.model,
         info.model_code,
@@ -204,7 +214,7 @@ pub fn ask_model(
             info.plist_keys.join(", ")
         }
     ));
-    Ok((ModelAnswer::Model(info), log))
+    Ok(ModelAnswer::Model(info))
 }
 
 /// The query, where only a model will do: a camera still busy after `BUSY_FOR` stops it.

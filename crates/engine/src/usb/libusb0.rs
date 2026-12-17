@@ -8,14 +8,18 @@
 //!
 //! libusb-win32 packs every structure to one byte, with 512-byte path fields.
 
+use super::msc::MASS_STORAGE_RESET;
 use super::TIMEOUT;
-use crate::transport::vendor_request_allowed;
+use crate::transport::{vendor_request_allowed, LinkReset};
 use crate::{Error, Transport};
 use libloading::Library;
-use std::ffi::{c_char, c_int, c_void, CStr};
+use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 const PATH: usize = 512;
+/// How long the camera is looked for again after a port reset.
+const REAPPEAR: Duration = Duration::from_secs(10);
 
 #[repr(C, packed)]
 struct EndpointDescriptor {
@@ -135,6 +139,9 @@ struct Api {
         c_int,
     ) -> c_int,
     strerror: unsafe extern "C" fn() -> *const c_char,
+    /// Only for a link reset: optional, so a DLL without them still does everything else.
+    clear_halt: Option<unsafe extern "C" fn(Handle, c_uint) -> c_int>,
+    reset: Option<unsafe extern "C" fn(Handle) -> c_int>,
 }
 
 // SAFETY: libusb-win32's calls are made from one thread at a time here (the engine runs one session).
@@ -164,6 +171,14 @@ fn load() -> Result<Api, String> {
             bulk_read: sym!("usb_bulk_read"),
             control_msg: sym!("usb_control_msg"),
             strerror: sym!("usb_strerror"),
+            clear_halt: lib
+                .get::<unsafe extern "C" fn(Handle, c_uint) -> c_int>(b"usb_clear_halt\0")
+                .ok()
+                .map(|s| *s),
+            reset: lib
+                .get::<unsafe extern "C" fn(Handle) -> c_int>(b"usb_reset\0")
+                .ok()
+                .map(|s| *s),
             _lib: lib,
         };
         (api.init)();
@@ -190,16 +205,18 @@ fn last_error(api: &Api) -> String {
         if p.is_null() {
             String::new()
         } else {
-            CStr::from_ptr(p).to_string_lossy().into_owned()
+            CStr::from_ptr(p).to_string_lossy().trim_end().to_string()
         }
     }
 }
 
 pub struct Libusb0Transport {
     api: &'static Api,
+    /// Null only after a port reset from which the camera did not come back.
     handle: Handle,
     ep_out: u8,
     ep_in: u8,
+    vid: u16,
     pid: u16,
 }
 
@@ -254,8 +271,20 @@ impl Libusb0Transport {
                 handle,
                 ep_out,
                 ep_in,
+                vid,
                 pid,
             })
+        }
+    }
+
+    /// The open handle, or why there is none.
+    fn live(&self) -> Result<Handle, Error> {
+        if self.handle.is_null() {
+            Err(Error::Transport(
+                "the camera did not come back on USB after the port reset".into(),
+            ))
+        } else {
+            Ok(self.handle)
         }
     }
 }
@@ -298,10 +327,11 @@ unsafe fn endpoints(dev: *mut UsbDevice) -> Option<(u8, u8)> {
 
 impl Transport for Libusb0Transport {
     fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+        let handle = self.live()?;
         // SAFETY: the handle is open and claimed; the buffer outlives the call.
         let n = unsafe {
             (self.api.bulk_write)(
-                self.handle,
+                handle,
                 self.ep_out as c_int,
                 data.as_ptr().cast(),
                 data.len() as c_int,
@@ -324,11 +354,12 @@ impl Transport for Libusb0Transport {
     }
 
     fn read(&mut self, max_len: usize) -> Result<Vec<u8>, Error> {
+        let handle = self.live()?;
         let mut buf = vec![0u8; max_len.max(1)];
         // SAFETY: as above; libusb0 writes at most `max_len` bytes into the buffer.
         let n = unsafe {
             (self.api.bulk_read)(
-                self.handle,
+                handle,
                 self.ep_in as c_int,
                 buf.as_mut_ptr().cast(),
                 max_len as c_int,
@@ -349,10 +380,11 @@ impl Transport for Libusb0Transport {
         if !vendor_request_allowed(request, value, index) {
             return Err(Error::Refused(format!("vendor request {request} 0x{value:04x} 0x{index:04x} is not one of the two the kits send")));
         }
+        let handle = self.live()?;
         // SAFETY: no data stage; the handle is open.
         let n = unsafe {
             (self.api.control_msg)(
-                self.handle,
+                handle,
                 0x43,
                 request as c_int,
                 value as c_int,
@@ -374,10 +406,86 @@ impl Transport for Libusb0Transport {
     fn product_id(&self) -> u16 {
         self.pid
     }
+
+    /// The mass-storage reset: the class request (fixed bytes), then `usb_clear_halt` on both bulk endpoints. The port
+    /// reset: `usb_reset` (libusb-win32 resets the port the camera is on, and the camera enumerates again as at a
+    /// replug), the old handle closed, then the camera found and opened again within [`REAPPEAR`].
+    fn reset_link(&mut self, how: LinkReset) -> Result<(), Error> {
+        let handle = self.live()?;
+        let failed = |what: &str| Error::Transport(format!("{what}: {}", last_error(self.api)));
+        match how {
+            LinkReset::MassStorage => {
+                let (request_type, request, value, index) = MASS_STORAGE_RESET;
+                // SAFETY: no data stage; the handle is open.
+                let n = unsafe {
+                    (self.api.control_msg)(
+                        handle,
+                        request_type as c_int,
+                        request as c_int,
+                        value as c_int,
+                        index as c_int,
+                        std::ptr::null_mut(),
+                        0,
+                        TIMEOUT.as_millis() as c_int,
+                    )
+                };
+                if n < 0 {
+                    return Err(failed("mass-storage reset"));
+                }
+                let clear = self
+                    .api
+                    .clear_halt
+                    .ok_or_else(|| Error::Transport("libusb0.dll has no usb_clear_halt".into()))?;
+                for ep in [self.ep_in, self.ep_out] {
+                    // SAFETY: the handle is open; `ep` is one of its own endpoint addresses.
+                    if unsafe { clear(handle, ep as c_uint) } < 0 {
+                        return Err(failed(&format!("clearing endpoint 0x{ep:02x}")));
+                    }
+                }
+                Ok(())
+            }
+            LinkReset::Port => {
+                let reset = self
+                    .api
+                    .reset
+                    .ok_or_else(|| Error::Transport("libusb0.dll has no usb_reset".into()))?;
+                // SAFETY: the handle is open. After a reset it no longer works: it is closed once, here, and Drop skips
+                // a null handle.
+                unsafe {
+                    if reset(handle) < 0 {
+                        return Err(failed("port reset"));
+                    }
+                    (self.api.close)(handle);
+                }
+                self.handle = std::ptr::null_mut();
+                let until = Instant::now() + REAPPEAR;
+                std::thread::sleep(Duration::from_millis(1500));
+                loop {
+                    match Self::open(self.vid, self.pid) {
+                        Ok(fresh) => {
+                            *self = fresh;
+                            return Ok(());
+                        }
+                        Err(e) if Instant::now() >= until => {
+                            return Err(Error::Transport(format!(
+                                "the camera did not come back on USB within {} s of the port reset ({})",
+                                REAPPEAR.as_secs(),
+                                e.text()
+                            )))
+                        }
+                        Err(_) => std::thread::sleep(Duration::from_millis(500)),
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl Drop for Libusb0Transport {
     fn drop(&mut self) {
+        if self.handle.is_null() {
+            return;
+        }
         // SAFETY: the handle was opened and claimed by `open` and is released once.
         unsafe {
             (self.api.release_interface)(self.handle, 0);

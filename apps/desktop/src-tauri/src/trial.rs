@@ -7,8 +7,10 @@
 //! number), the person marked it working and gave the link of the report they sent, and they typed the confirmation.
 //!
 //! The interface shows the rule; the core keeps it too. A try that worked with this computer's card key is kept here
-//! (`card-key/tries.json`: body, firmware, key name, when, the report's SHA-256), and an install with that key is refused
-//! without such a try and a report link. A card key typed in by hand is the maintainers' route (developer mode, their own
+//! (`card-key/tries.json`: body, firmware, key name, when, the report's SHA-256, and the camera application's process id
+//! the try's report names), and an install with that key is refused without such a try and a report link. Loader 1.9's
+//! install library takes that process id (its process-id field) and checks on the camera that it is the camera application
+//! again: the installed gate finds the application by it. A card key typed in by hand is the maintainers' route (developer mode, their own
 //! cameras, one go-ahead per install: section 5, item 7) and is not held to it.
 
 use serde::{Deserialize, Serialize};
@@ -50,6 +52,8 @@ pub struct TryVerdict {
     pub skipped: u32,
     pub no_slot: u32,
     pub of: u32,
+    /// The camera application's process id, as the gate found it ("camera application: process N, im.elf, parent 1").
+    pub app_pid: Option<u32>,
     pub modules: Vec<ModuleOutcome>,
     /// The gate's END line, without "END: ", or the line a gate that stays closes its first report with (RAM_STAYS).
     pub end: Option<String>,
@@ -71,6 +75,17 @@ fn numbers(text: &str) -> Vec<u32> {
         .filter(|t| !t.is_empty())
         .filter_map(|t| t.parse().ok())
         .collect()
+}
+
+/// The process id of "camera application: process N, im.elf, parent 1, start time T": the gate's line once it found the
+/// application named im.elf, child of process 1, at the id its starter handed it.
+fn app_line(line: &str) -> Option<u32> {
+    let rest = line.strip_prefix("camera application: process ")?;
+    let (n, rest) = rest.split_once(", ")?;
+    if !rest.starts_with("im.elf, parent 1, start time ") || n.starts_with('0') || n.len() > 5 {
+        return None;
+    }
+    n.parse::<u32>().ok().filter(|v| (2..=32767).contains(v))
 }
 
 fn module_line(line: &str) -> Option<ModuleOutcome> {
@@ -117,6 +132,8 @@ pub fn judge(report: &str, key_id: &str) -> TryVerdict {
             if let [a, b, c, d, e] = numbers(line)[..] {
                 (v.applied, v.already, v.skipped, v.no_slot, v.of) = (a, b, c, d, e);
             }
+        } else if let Some(pid) = app_line(line) {
+            v.app_pid.get_or_insert(pid);
         } else if let Some(m) = module_line(line) {
             v.modules.push(m);
         } else if line.starts_with("!!") || line.trim_start().starts_with("!!") {
@@ -162,6 +179,9 @@ pub fn judge(report: &str, key_id: &str) -> TryVerdict {
         Some(_) if !stayed => {
             "the report does not say the camera application stayed up a minute".into()
         }
+        Some(_) if v.app_pid.is_none() => {
+            "the report does not name the camera application's process (its line \"camera application: process N, im.elf, parent 1\")".into()
+        }
         Some(_) => {
             v.worked = true;
             format!(
@@ -203,6 +223,10 @@ pub struct TryRecord {
     pub report_sha256: String,
     pub applied: u32,
     pub of: u32,
+    /// The camera application's process id at the try (loader 1.9's install library takes it). A try kept by an earlier
+    /// version of the app has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_pid: Option<u32>,
 }
 
 /// The tries kept in the card key's folder.
@@ -250,26 +274,32 @@ impl Tries {
 }
 
 /// The install rule as the core keeps it, for an install with this computer's own card key: the body's installed build is
-/// in the catalogue (checked where the job is prepared), and here the try that worked and the report's link.
+/// in the catalogue (checked where the job is prepared), and here the try that worked and the report's link. The answer is
+/// the camera application's process id the kept try names, which the install library is given.
 pub fn install_allowed(
     tries: &Tries,
     model: &str,
     firmware: &str,
     key_id: &str,
     report_link: Option<&str>,
-) -> Result<(), String> {
-    if tries.find(model, firmware, key_id).is_none() {
+) -> Result<u32, String> {
+    let Some(kept) = tries.find(model, firmware, key_id) else {
         return Err(format!(
             "Install opens after this camera's own RAM-only try worked with this computer's card key: no such try of {model} {firmware} is \
              kept here. Try it in RAM, read its report back, mark it working and send the report. Nothing was sent."
         ));
-    }
+    };
     if !report_link.is_some_and(is_report_link) {
         return Err(format!(
             "Install opens once you gave the link of the report you sent ({ISSUES}…). Nothing was sent."
         ));
     }
-    Ok(())
+    kept.app_pid.ok_or_else(|| {
+        format!(
+            "The kept try of {model} {firmware} was read back by an earlier version of this app and does not hold the camera application's \
+             process id, which the installed loader needs. Try it in RAM once more, read its report back and mark it working. Nothing was sent."
+        )
+    })
 }
 
 #[cfg(test)]
@@ -280,7 +310,9 @@ mod tests {
 
     fn report(modules: &str, counts: &str, end: &str) -> String {
         format!(
-            "algate 1.8\n[99164.41] bundle check: 0 = sound, and for this camera\nsigned by key {KEY}\nbundle sequence 2, modules for this camera: 3, a TRY-OUT bundle\n\
+            "algate 1.9\n[99160.02] camera application: process 514, handed over by the starter (it runs inside the application)\n\
+             [99160.02] camera application: process 514, im.elf, parent 1, start time 4121\n\
+             [99164.41] bundle check: 0 = sound, and for this camera\nsigned by key {KEY}\nbundle sequence 2, modules for this camera: 3, a TRY-OUT bundle\n\
              [99164.72] landed: every module's writes, in the modules' order\n{modules}[99164.72] {counts}\n\
              [99224.79] the camera application stayed up 60 seconds: try notes cleared\n[99224.79] END: {end}\n== done, bytes written before this line: 4352\n"
         )
@@ -296,6 +328,7 @@ mod tests {
         let v = judge(&report(GOOD, COUNTS, RAM_APPLIED), KEY);
         assert!(v.worked, "{}", v.why);
         assert!(v.ours);
+        assert_eq!(v.app_pid, Some(514));
         assert_eq!(
             (v.applied, v.already, v.skipped, v.no_slot, v.of),
             (1, 1, 1, 0, 3)
@@ -390,6 +423,22 @@ mod tests {
             KEY
         )
         .contains("stayed up a minute"));
+        // No line naming the camera application found at its id (im.elf, parent 1), or one that names no usable id.
+        for bad in [", im.elf, parent 1", "process 514, im.elf"] {
+            let r = report(GOOD, COUNTS, RAM_APPLIED).replace(bad, ", other");
+            assert!(
+                not(r, KEY).contains("does not name the camera application's process"),
+                "{bad}"
+            );
+        }
+        for pid in ["0514", "1", "32768", "123456", "51x"] {
+            let r = report(GOOD, COUNTS, RAM_APPLIED)
+                .replace("process 514, im.elf", &format!("process {pid}, im.elf"));
+            assert!(
+                not(r, KEY).contains("does not name the camera application's process"),
+                "{pid}"
+            );
+        }
     }
 
     #[test]
@@ -443,6 +492,7 @@ mod tests {
             report_sha256: "00".into(),
             applied: 9,
             of: 10,
+            app_pid: Some(514),
         };
         t.keep(rec.clone()).unwrap();
         t.keep(TryRecord {
@@ -463,7 +513,21 @@ mod tests {
             Some("https://example.com/issues/3")
         )
         .is_err());
-        assert!(install_allowed(&t, "ILCE-7M4", "6.02", KEY, Some(link)).is_ok());
+        assert_eq!(
+            install_allowed(&t, "ILCE-7M4", "6.02", KEY, Some(link)),
+            Ok(514)
+        );
+        // A try kept by an earlier version of the app (no process id in tries.json): a new try first.
+        std::fs::write(
+            d.join("tries.json"),
+            r#"[{"model":"ILCE-7M4","firmware":"6.02","keyId":"d2714b4f491a8f0c","whenUtc":3,"reportSha256":"00","applied":9,"of":10}]"#,
+        )
+        .unwrap();
+        assert_eq!(t.find("ILCE-7M4", "6.02", KEY).unwrap().app_pid, None);
+        assert!(install_allowed(&t, "ILCE-7M4", "6.02", KEY, Some(link))
+            .unwrap_err()
+            .contains("Try it in RAM once more"));
+        t.keep(rec.clone()).unwrap();
         // Another key or another firmware: no.
         assert!(install_allowed(&t, "ILCE-7M4", "6.02", "1111111111111111", Some(link)).is_err());
         assert!(install_allowed(&t, "ILCE-7M4", "6.01", KEY, Some(link)).is_err());

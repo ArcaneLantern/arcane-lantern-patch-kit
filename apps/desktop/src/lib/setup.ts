@@ -75,6 +75,9 @@ export interface TryVerdict {
   skipped: number;
   noSlot: number;
   of: number;
+  /** The camera application's process id the gate found ("camera application: process N, im.elf, parent 1"). The core
+   *  keeps it with a try that worked; the install library takes it (loader 1.9). */
+  appPid: number | null;
   modules: ModuleOutcome[];
   end: string | null;
   why: string;
@@ -117,6 +120,12 @@ export interface GateItem {
   text: string;
 }
 
+/** A try the install can be held to: it worked and its report named the camera application's process (loader 1.9). A try
+ *  read back by app 0.2.0 has no id, so it counts for nothing here, as in the core (trial.rs install_allowed). */
+export function tryCounts(v: TryVerdict | null | undefined): boolean {
+  return !!v?.worked && typeof v.appPid === "number" && Number.isInteger(v.appPid) && v.appPid >= 2 && v.appPid <= 32767;
+}
+
 /** The install rule for one camera: each condition, done or not, in plain words. Install opens when all are done. */
 export function installGate(offer: LoaderOffer, rec: SetupRecord | undefined): { open: boolean; items: GateItem[] } {
   const r = rec ?? EMPTY_RECORD;
@@ -128,10 +137,17 @@ export function installGate(offer: LoaderOffer, rec: SetupRecord | undefined): {
         offer === "install"
           ? "This camera's installed loader is published, after its whole emulation"
           : offer === "ram-only"
-            ? "This camera's installed loader is not published yet: the first report of a RAM-only try on this body brings the facts it needs"
+            ? "This camera's installed loader is not in this version of the app: it has the RAM-only try only"
             : "This camera has no start-up loader in the catalogue yet",
     },
-    { id: "tried", done: !!r.verdict?.worked, text: "Your own RAM-only try worked, read back from the camera" },
+    {
+      id: "tried",
+      done: tryCounts(r.verdict),
+      text:
+        r.verdict?.worked && !tryCounts(r.verdict)
+          ? "Your own RAM-only try worked, but it was read back by an earlier app and does not name the camera application's process, which the install needs: try it in RAM once more"
+          : "Your own RAM-only try worked, read back from the camera",
+    },
     { id: "marked", done: r.marked, text: "You marked the try working" },
     { id: "report", done: isReportLink(r.reportLink), text: "You gave the link of the report you sent" },
   ];
@@ -142,7 +158,7 @@ export function installGate(offer: LoaderOffer, rec: SetupRecord | undefined): {
 export function currentStep(cameraReady: boolean, rec: SetupRecord | undefined, installed: boolean): 1 | 2 | 3 | 4 {
   if (!cameraReady) return 1;
   const r = rec ?? EMPTY_RECORD;
-  if (!(r.verdict?.worked && r.marked && isReportLink(r.reportLink))) return 2;
+  if (!(tryCounts(r.verdict) && r.marked && isReportLink(r.reportLink))) return 2;
   return installed ? 4 : 3;
 }
 
@@ -200,6 +216,7 @@ export function demoVerdict(card: WrittenCard): TryVerdict {
     skipped: 0,
     noSlot: 0,
     of: card.modules.length,
+    appPid: 514,
     modules: card.modules.map((m) => ({ name: m.name, outcome: "applied", text: "applied (demo)" })),
     end: "applied: see the modules above; RAM only: a battery pull puts the camera back to stock",
     why: `applied ${card.modules.length} of ${card.modules.length} module(s); the camera stayed up a minute (demo: nothing was sent)`,

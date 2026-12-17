@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DemoBanner, Note, PageHeader, SectionTitle } from "@/components/shell/bits";
 import { inTauri, startLoaderJob } from "@/lib/api";
 import { loaderOffer, useCatalogue } from "@/lib/catalogue";
-import { isCardKey, type LoaderJob, type LoaderOutcome, outcomeReport, statusFacts } from "@/lib/loader";
+import { isAppPid, isCardKey, type LoaderJob, type LoaderOutcome, outcomeReport, statusFacts } from "@/lib/loader";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/store/app";
 import { bodyById } from "@/lib/bodies";
@@ -48,12 +48,14 @@ export function LoaderPage() {
   const [demoState, setDemoState] = useState<LoaderState>("absent");
   const [read, setRead] = useState<LoaderState | null>(null);
   const [cardKey, setCardKey] = useState("");
+  const [appPid, setAppPid] = useState("");
   const [confirm, setConfirm] = useState<Asked | null>(null);
   const [typed, setTyped] = useState("");
   const [last, setLast] = useState<{ job: LoaderJob; outcome: LoaderOutcome } | null>(null);
   const [tried, setTried] = useState(false);
   const state = read ?? demoState;
   const keyOk = isCardKey(cardKey);
+  const pidOk = isAppPid(appPid);
   // On a camera: the body needs a loader in the catalogue; the jobs that write run only in developer mode, with a key where
   // the job takes one. In a browser preview every button acts out its run.
   const onCamera = app && offer !== "none";
@@ -64,12 +66,12 @@ export function LoaderPage() {
   const canRead = !ramOnly && (!app || onCamera);
   const canProbe = !app || onCamera;
   const canTry = dev && (!app || (onCamera && keyOk));
-  const canInstall = dev && !unread && !ramOnly && (!app || (offer === "install" && keyOk));
+  const canInstall = dev && !unread && !ramOnly && (!app || (offer === "install" && keyOk && pidOk));
   const canRemove = dev && !unread && (!app || onCamera);
 
   const run = (job: LoaderJob, title: string) =>
     startLoaderJob(
-      { job, model: body.model, firmware, cardKey: keyOk ? cardKey : undefined },
+      { job, model: body.model, firmware, cardKey: keyOk ? cardKey : undefined, appPid: pidOk ? Number(appPid.trim()) : undefined },
       {
         title,
         onOutcome: (outcome) => {
@@ -106,7 +108,7 @@ export function LoaderPage() {
   const offerText = {
     install: "The catalogue has the start-up loader for this camera and firmware: the RAM-only try and install.",
     "ram-only":
-      "The catalogue has the start-up loader's RAM-only try for this camera and firmware, its build emulated on this body's own files. A RAM try installs nothing, so there is no status to read. Install opens once a first camera's report brings the facts it needs.",
+      "The catalogue has the start-up loader's RAM-only try for this camera and firmware, its build emulated on this body's own files. A RAM try installs nothing, so there is no status to read. This version of the app has no installed build for it.",
     none: "The catalogue has no start-up loader for this camera and firmware yet. It is being brought to every body, one at a time.",
   }[offer];
 
@@ -234,8 +236,8 @@ export function LoaderPage() {
               </div>
             </div>
             <Note tone="warn" title="Install opens after your own try">
-              Install opens for a camera once its RAM-only try worked, you marked it working and you sent the report. Until that is built here, the try, install and remove run only
-              in developer mode.
+              Install opens for a camera once its RAM-only try worked, you marked it working and you sent the report: that is on the Set up the loader screen. Here, the try, install and
+              remove run only in developer mode, with a typed card key and, to install, the camera application's process id the try's report names.
             </Note>
             {dev && (
               <div className="space-y-1.5 rounded-lg border border-unknown/40 px-3.5 py-3">
@@ -252,6 +254,21 @@ export function LoaderPage() {
                 <p className="text-[12px] text-muted-foreground">
                   Developer mode. The starter and the install library carry it; the loader applies only card files signed with its secret half. Your own card key is made and
                   kept on the Set up the loader screen.
+                </p>
+                <Label htmlFor="apppid" className="pt-2">The camera application's process id, to install</Label>
+                <Input
+                  id="apppid"
+                  value={appPid}
+                  onChange={(e) => setAppPid(e.target.value)}
+                  className="w-32 font-mono text-[12px]"
+                  autoComplete="off"
+                  spellCheck={false}
+                  inputMode="numeric"
+                  placeholder="514"
+                />
+                <p className="text-[12px] text-muted-foreground">
+                  The number in the try's report line &ldquo;camera application: process N, im.elf, parent 1&rdquo;. The install library checks on the camera that this process is the camera
+                  application again and writes it, with the card driver's nodes, as the camera's facts the installed loader reads.
                 </p>
               </div>
             )}

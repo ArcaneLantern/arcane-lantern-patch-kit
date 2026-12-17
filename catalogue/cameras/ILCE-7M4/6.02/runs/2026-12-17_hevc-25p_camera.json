@@ -1,0 +1,26 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "hevc-25p",
+ "design": "hevc25_v1",
+ "date": "2026-12-17",
+ "on": "camera",
+ "who": "Arcane Lantern (owner's camera)",
+ "route": "card",
+ "result": "works",
+ "seen": "The owner's word: seen working on the camera since loader 1.9 was installed, put in place from the card (sequence 5, built by the app) at each start.",
+ "ref": "owner's report, 2026-12-17 (loader/DESIGN.md 32.3)",
+ "video": "ntsc",
+ "start": "stills",
+ "applied": true,
+ "app": "0.2.0",
+ "loader": "1.9"
+}

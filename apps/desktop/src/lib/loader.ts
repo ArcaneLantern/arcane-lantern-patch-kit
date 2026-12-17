@@ -84,7 +84,13 @@ export interface LoaderRequest {
   cardKey?: string;
   /** Install: the link of the report the person sent of this camera's RAM-only try. */
   reportLink?: string;
+  /** Install with a typed card key (developer mode): the camera application's process id the try's report names. With
+   *  this computer's own key the core takes it from the kept try. */
+  appPid?: number;
 }
+
+/** A process id as the loader takes it: 2 to 32767, no leading zero. */
+export const isAppPid = (text: string) => /^[1-9][0-9]{0,4}$/.test(text.trim()) && Number(text.trim()) >= 2 && Number(text.trim()) <= 32767;
 
 /** A card key's public half: 64 hex digits, not all zero. */
 export const isCardKey = (hex: string) => /^[0-9a-fA-F]{64}$/.test(hex.trim()) && !/^0+$/.test(hex.trim());
@@ -152,7 +158,7 @@ export function loaderRunner(req: LoaderRequest, onOutcome?: (o: LoaderOutcome) 
     try {
       const request = { model: req.model, firmware: req.firmware, cardKey: req.cardKey?.trim() || null };
       // Only an install carries the report's link: the core holds an install with the app's own key to it.
-      const link = req.job === "install" ? { reportLink: req.reportLink?.trim() || null } : {};
+      const link = req.job === "install" ? { reportLink: req.reportLink?.trim() || null, appPid: req.appPid ?? null } : {};
       const o =
         req.job === "fetch"
           ? await invoke<LoaderOutcome>("loader_fetch", { request, onEvent: ch })

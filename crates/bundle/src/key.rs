@@ -127,3 +127,57 @@ pub fn get_key(lib: &[u8]) -> Result<Option<[u8; 32]>, Error> {
         None
     })
 }
+
+// ---------------------------------------------------------------- the process-id field (loader 1.9)
+//
+// The loader's install library also carries a process-id field: these 16 bytes, then the camera application's process id
+// (4 bytes, little-endian) and 12 zero bytes, all zero as built. The app writes the id of that camera's own RAM-only try
+// that worked (its report names it); the library checks on the camera that the process of that id is the camera
+// application then too, and writes it with the card driver's nodes as the camera's facts the installed gate reads.
+
+/// The 16 bytes that come before the install library's process-id field.
+pub const PID_FIELD_MARK: [u8; 16] = [
+    0xbf, 0x4d, 0x30, 0x3b, 0xc8, 0xb2, 0x50, 0x3d, 0xe4, 0x47, 0x0c, 0x89, 0x76, 0xb5, 0x22, 0x3c,
+];
+
+/// Where an install library's process id goes (the offset of its 16 bytes in the file). The mark must be there exactly once.
+pub fn pid_field(lib: &[u8]) -> Result<usize, Error> {
+    let at: Vec<usize> = lib
+        .windows(PID_FIELD_MARK.len())
+        .enumerate()
+        .filter(|(_, w)| *w == PID_FIELD_MARK)
+        .map(|(i, _)| i)
+        .collect();
+    match at.as_slice() {
+        [k] if k + 32 <= lib.len() => Ok(k + 16),
+        _ => Err(Error::Key(format!(
+            "not an install library with one process-id field (its mark is there {} times)",
+            at.len()
+        ))),
+    }
+}
+
+/// The install library's bytes with the process id (2 to 32767) in its process-id field; nothing else changes.
+pub fn set_pid(lib: &[u8], pid: u32) -> Result<Vec<u8>, Error> {
+    if !(2..=32767).contains(&pid) {
+        return Err(Error::Key(format!(
+            "a process id from 2 to 32767, not {pid}"
+        )));
+    }
+    let at = pid_field(lib)?;
+    let mut out = lib.to_vec();
+    out[at..at + 4].copy_from_slice(&pid.to_le_bytes());
+    out[at + 4..at + 16].fill(0);
+    Ok(out)
+}
+
+/// The process id in an install library's field, or None when it holds none (all zero, as a build leaves it).
+pub fn get_pid(lib: &[u8]) -> Result<Option<u32>, Error> {
+    let at = pid_field(lib)?;
+    let v = u32::from_le_bytes([lib[at], lib[at + 1], lib[at + 2], lib[at + 3]]);
+    Ok(if v != 0 && lib[at + 4..at + 16].iter().all(|b| *b == 0) {
+        Some(v)
+    } else {
+        None
+    })
+}

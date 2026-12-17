@@ -7,10 +7,16 @@ A small loader that stays on the camera's own storage and, at each power-on, rea
 loader itself stays until it is removed, and removes itself when its safety rules say so. The same core can run from RAM only,
 sent over USB, so a camera can try it with nothing written to its storage.
 
-**Status: version 1.8 is the current version and the baseline. On the A7 IV (ILCE-7M4, firmware 6.02) it runs installed since
-2026-12-13**, after its RAM-only try on that camera worked (section 26 of [DESIGN.md](DESIGN.md)). Since 2026-12-16 it is
+**Status: version 1.9 is the current version (2026-12-17): built for all sixteen bodies, each build through the whole emulation on
+its body's own files (the installed route included). On the A7 IV it runs installed since 2026-12-17 (section 32.3); it has not
+run on any other body.** 1.9 takes the two facts only a camera gives out of
+the build: the install library writes them from the camera (section 32 of [DESIGN.md](DESIGN.md)), so every body has the install,
+and the app opens it after that camera's own RAM-only try, as [RULES.md](RULES.md) section 5 says.
+
+**Version 1.8 ran installed on the A7 IV (ILCE-7M4, firmware 6.02) from 2026-12-13 to 2026-12-17**, after its RAM-only try on that camera worked (section 26 of [DESIGN.md](DESIGN.md)). From 2026-12-16 it was
 installed there by the app's Set up the loader screen, through the install rule, after a RAM-only try with a card the app wrote
-(section 31.1). Before
+(section 31.1). On 2026-12-17 the same screen moved that camera to 1.9: Remove, a RAM-only try, the report, the install, and a
+power-on start that applied the card with the facts the install wrote (section 32.3). Before
 it: 1.4 ran installed there from 2026-12-11 to 2026-12-13; 1.6 and 1.7 ran from RAM only on 2026-12-13 (1.6's fix for the
 power switch did not work; 1.7's works, with one fault that 1.8 mends). Since 1.4, in [DESIGN.md](DESIGN.md):
 
@@ -29,23 +35,31 @@ power switch did not work; 1.7's works, with one fault that 1.8 mends). Since 1.
   it put the modules back after a switch-on.
 - **1.8 (section 26):** 1.7 answered that one sleep twice, because the kernel counts a sleep a moment after it lets programs
   go, and the count's sign came after the log's. A sleep is now answered once.
+- **1.9 (section 32):** the installed gate held two facts of its body, which only a camera gives: the camera application's
+  process id and the card driver's nodes (Rule A waits for them). They were read on the A7 IV alone, so the other bodies had the
+  RAM-only try only. Now the install library writes them as `/etc/alboot/facts`: the process id that this camera's own try
+  named (the app writes it into the library's process-id field, as it writes the card key), checked on the camera, and the
+  card driver's nodes it finds there. The installed gate reads them, and removes the loader if they are not sound (Rule C).
 
-It passes every test below and the whole-loader emulation, and it runs on a camera. One limit remains (section 26.2): after a
+1.8 and 1.9 pass every test below and the whole-loader emulation, and both have run installed on the A7 IV.
+Two things 1.9 depends on are seen on the A7 IV alone (section 32.1): that the camera application has the same process id at a
+power-on start as at the USB start of the try, and that the card driver's nodes are there without a card. One limit remains (section 26.2): after a
 start or a switch-on with the dial on MOVIE, a bundle's module that the camera refuses in movie mode is not applied, and what
 depends on it comes back only after a visit to stills. A bundle's order and the menu that needs the module can make that visit
 enough; neither needs a change to the loader.
-`python loader/build.py ILCE-7M4/6.02 --expect` says whether a build gives the expected files. **Fifteen more bodies have the
-RAM-only route of 1.8, emulated, never run on a camera** (2026-12-15, [DESIGN.md](DESIGN.md) 27.3 and 27.5): A7C II 2.01, FX2 1.01,
-ZV-E1 2.02, A7S III 5.01, A6700 2.00, FX30 6.01, FX3 7.02, FX3A 2.02, A7R V 4.00, A7CR 2.01, A1 4.00, A1 II 4.00, A9 III 4.00,
-ZV-E10 II 1.02 and FX6 6.02. Each build passed the whole emulation on that body's own files
-([emu/](emu/README.md)), which wrote its expected list in `bodies/`.
-A new body is a new `platform.json`, not new source. The platform recipe reads the facts it can out of a body's own files. The
-facts only a camera can give (the application's process id, the card-driver nodes) have been read on the A7 IV alone; for a body
-without them `build.py` makes the RAM-only route only, and the report of one RAM-only try gives them.
+`python loader/build.py ILCE-7M4/6.02 --expect` says whether a build gives the expected files. **Fifteen more bodies have 1.9's
+whole route, emulated, never run on a camera** (2026-12-17, [DESIGN.md](DESIGN.md) 32.2): A7C II 2.01, FX2 1.01, ZV-E1 2.02, A7S III
+5.01, A6700 2.00, FX30 6.01, FX3 7.02, FX3A 2.02, A7R V 4.00, A7CR 2.01, A1 4.00, A1 II 4.00, A9 III 4.00, ZV-E10 II 1.02 and FX6
+6.02. Each build passed the whole emulation on that body's own files ([emu/](emu/README.md)), which wrote its expected list in
+`bodies/`. Their 1.8 builds had the RAM-only route only (2026-12-15, 27.3 and 27.5); lists of builds no longer offered are in
+each body's `earlier/`.
+A new body is a new `platform.json`, not new source. The platform recipe reads the facts it can out of a body's own files; from
+1.9 the facts only a camera can give (the application's process id, the card-driver nodes) are taken on the camera at the install,
+so `build.py` makes the whole route for every body.
 The A7 III and the A7C (BIONZ X) have no loader: every program there is 32-bit ARM, and the core is built for 64-bit ARM only
 ([DESIGN.md](DESIGN.md) 27.6).
-The app offers a body the loader only with an expected list here: the A7 IV the RAM-only try and install, the fifteen others
-the RAM-only try (on the Set up the loader screen and in the Setup edition).
+The app offers a body the loader only with an expected list here: from 1.9 every body gets the RAM-only try and, after it, the
+install (on the Set up the loader screen and in the Setup edition).
 
 **Read [RULES.md](RULES.md) before you change anything here.** They are the rules every start-up loader in this project keeps:
 what it may do, what must be out of its reach, how it removes itself, and what must pass before one is installed on a camera.
@@ -55,7 +69,7 @@ what it may do, what must be out of its reach, how it removes itself, and what m
 | Path | What it is |
 |---|---|
 | `core/` | The camera-side source (C and assembly): the hook, the gate, the bundle check, the interpreter, the card reader, the INJECT stub, the coprocessor writer, and the kit libraries that install, remove, report and start it. It names no camera: every body number comes from `body.h`, which `build.py` writes from the body's facts. |
-| `bodies/<MODEL>/<FW>/` | What that body's build must give, one list per build (`expected_<version>_<first 8 of the build id>.json`). The body's facts are not here: they are `catalogue/cameras/<MODEL>/<FW>/platform.json`, which [catalogue/platform/recipe.py](../catalogue/platform/recipe.py) reads out of the camera's own files. |
+| `bodies/<MODEL>/<FW>/` | What that body's build must give, one list per build (`expected_<version>_<first 8 of the build id>.json`), the whole emulation's result for that build (`RESULT_emu_<version>_<first 8>.txt`, written by `emu/emu.py`; the A7 IV's runs in the maintainers' working tree), and each run of that build on a camera (`RESULT_camera_<version>_<first 8>_<date>.txt`: from a RAM-only try's report by `catalogue/tools/catalogue.py import-report`, or by hand from the camera's reports; never edited afterwards). A try's report counts for the loader only, never for a feature on its card. The body's facts are not here: they are `catalogue/cameras/<MODEL>/<FW>/platform.json`, which [catalogue/platform/recipe.py](../catalogue/platform/recipe.py) reads out of the camera's own files. |
 | `core_build.json` | The loader's version, its build id and its core API. |
 | `build.py` | The one build. It compiles with `zig cc`, reads every built file back and stops unless its system calls and paths are exactly the listed ones. It also stops unless what the catalogue says each core interface lends a card's modules (`catalogue/platform/core_api.json`, which the extension tool and the app read) is what `core/policy.h` lends. |
 | `tools/alb.py` | Makes, signs, reads and checks a bundle (format ALB1); makes a key; puts a key into the key field of a library (the RAM-only starter, the install library, the status library). The app's own copy of this is [crates/bundle](../crates/bundle/README.md) (Rust), which is tested against this file on every case of `tests/test_alb.py` and more. |
@@ -104,10 +118,11 @@ working tree instead, an older and independent reference; they need it.
 
 **The whole-loader emulation, per body: [emu/](emu/README.md).** `python -B loader/emu/emu.py MODEL/FW --firmware <its update>`
 runs the RAM-only route on that body's own files (the starter, the gate with each test card, the process id, a killed gate, the power
-switch, the trace) and compares memory byte for byte with the loader's own interpreter; `--record` then writes the body's expected
-list, which is what lets the app offer that build. **Not here yet:** the cases of the coprocessor writer and of the installed route
-(the hook, the claim, the storm test, the power-cut and rule sequences). They run in the maintainers' working tree, on the exact
-files this folder builds (the result for version 1.8 on the A7 IV is in [DESIGN.md](DESIGN.md) section 26), and are the next to move.
+switch, the trace) and the installed route (the install and its refusals, the camera's facts, power-on starts, rules A to D, the
+storm and broken-claim tests, power cuts, the trace), and compares memory byte for byte with the loader's own interpreter; `--record`
+then writes the body's expected list, which is what lets the app offer that build. **Not here yet:** the cases of the coprocessor
+writer (the A7 IV, the one body whose coprocessor facts are read). They run in the maintainers' working tree, on the exact files
+this folder builds (the result for 1.9 on the A7 IV is in [DESIGN.md](DESIGN.md) 32.2).
 
 ## Credit
 

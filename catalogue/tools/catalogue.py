@@ -849,17 +849,26 @@ def emulated_builds(model, firmware):
     return out
 
 
+def installs_on_any_camera(version):
+    """Loader 1.9 on: the installed route holds no camera's fact (the install library writes them from the camera), so a
+    build of it that passed the whole emulation on a body can be installed there, as RULES.md section 5 says."""
+    return tuple(int(x) for x in version.split(".")) >= (1, 9)
+
+
 def platform_view(vd, model, firmware):
-    """What the app needs of a body's platform.json: whether its loader can be installed (the camera application's process id
-    and the card driver's markers are known) or has the RAM-only route only, the recipe build that made it, the loader
+    """What the app needs of a body's platform.json: whether its loader can be installed (a build of 1.9 or later passed the
+    emulation on the body, its installed route included; before 1.9, the camera application's process id and the card
+    driver's markers had to be known) or has the RAM-only route only, the recipe build that made it, the loader
     builds that passed the emulation on this body (only a body with one has the loader in the catalogue file), and its
     coprocessor windows (null when its coprocessor facts are not read: that loader touches no coprocessor memory), which
     the app's card builder holds a card to as `card` does."""
     doc = C.load_json(vd / C.PLATFORM)
     inp = doc["inputs"]
     cp = inp["coprocessor"]
-    return {"installable": inp["app"].get("pid") is not None and bool(inp["card_driver_markers"].get("paths")),
-            "recipe": doc["recipe"]["build"], "builds": emulated_builds(model, firmware),
+    builds = emulated_builds(model, firmware)
+    installable = any(installs_on_any_camera(b["version"]) for b in builds) \
+        or (inp["app"].get("pid") is not None and bool(inp["card_driver_markers"].get("paths")))
+    return {"installable": installable, "recipe": doc["recipe"]["build"], "builds": builds,
             "coprocessor": None if cp is None else {"windows": [{"lo": w["lo"], "hi": w["hi"]} for w in cp.get("windows", [])]}}
 
 
@@ -1128,6 +1137,11 @@ ISSUE_SECTION = re.compile(r"^###[ \t]+(.+?)[ \t]*$", re.M)
 RESULT_WORDS = {"works": "works", "partly works": "partly", "doesn't work": "fails", "does not work": "fails"}
 ISSUE_NO = re.compile(r"/issues/(\d+)(?:[/#?]|$)")
 SAVED_SEEN = re.compile(r"^What I saw:[ \t]*\r?\n(.*?)(?:\r?\n[ \t]*\r?\n|\Z)", re.M | re.S)   # a report saved or copied from the app
+LOADER_BUILD = re.compile(r"^[0-9a-f]{32}$")
+REPORT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")      # a module's or a design's name, as the app writes it
+REPORT_ENDED = {"finished", "failed", "stopped", "lost", "unfinished"}
+OUTCOME_SEEN = {"applied": "put in place", "skipped": "skipped (for another state of the camera)", "refused": "refused",
+                "failed": "failed", "not-run": "not reached"}
 CLEAN = [
     (re.compile(r"<([A-Za-z_:-]*serial[A-Za-z_:-]*)>(?!\[serial removed\]<)[^<]*</\1>", re.I),
      lambda m: "<%s>[serial removed]</%s>" % (m[1], m[1])),
@@ -1198,13 +1212,16 @@ def issue_sections(text):
     return out
 
 
-def draft_runs(text, ref=None, who=None, date=None, route=None, result=None, seen=None):
-    """Draft run records from a report's text: ([(path, record)], [notes]). Writes nothing; Refused when it can't be one."""
-    block = report_block(text)
-    if block.get("demo") is not False:
-        raise Refused("this report is from a demo run: nothing was sent to a camera, so it is not a run")
-    if block.get("kind") != "test":
-        raise Refused("this report is a %s, not a test result" % block.get("kind"))
+def loader_try(block, route=None):
+    """Whether a report is the start-up loader's RAM-only try. The owner's rule (2026-12-17): such a report counts for the
+    loader on that body only, never as a run of the features on its card. What it shows is that the loader put the card's
+    modules in place and the camera stayed up; not what each feature does on the camera."""
+    loader = block.get("loader") if isinstance(block.get("loader"), dict) else {}
+    return (route or block.get("route")) == "ram" or loader.get("state") == "ram"
+
+
+def report_words(text, block, ref, who, date, result, seen):
+    """What a test report says of its run as a whole, with the maintainer's options first: (result, seen, ref, who, date)."""
     asked = issue_sections(text)
     if result is None:
         said = asked.get("result", "").strip().lower()
@@ -1213,9 +1230,6 @@ def draft_runs(text, ref=None, who=None, date=None, route=None, result=None, see
             raise Refused("the issue's Result is %r; give --result works, partly or fails" % said)
     if result not in RESULTS["camera"]:
         raise Refused("result must be one of %s (give --result)" % sorted(RESULTS["camera"]))
-    route = route or block.get("route")
-    if route not in ROUTES["camera"]:
-        raise Refused("route must be one of %s (give --route)" % sorted(ROUTES["camera"]))
     if seen is None:
         saved = SAVED_SEEN.search(text)
         seen = asked.get("what you saw") or (saved.group(1) if saved and saved.group(1).strip() != "(nothing written)" else "")
@@ -1230,12 +1244,30 @@ def draft_runs(text, ref=None, who=None, date=None, route=None, result=None, see
         if not m:
             raise Refused("give --who (the ref is not an issue link, so the tester can't be named from it)")
         who = "tester (issue %s)" % m.group(1)
-    v2 = block["format"] != "alreport/1"
-    told = block.get("date") if v2 else None
+    told = block.get("date") if block["format"] != "alreport/1" else None
     date = date or (told if isinstance(told, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", told) else None) \
         or datetime.date.today().isoformat()
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         raise Refused("--date must be YYYY-MM-DD")
+    return result, seen, ref, who, date
+
+
+def draft_runs(text, ref=None, who=None, date=None, route=None, result=None, seen=None):
+    """Draft run records from a report's text: ([(path, record)], [notes]). Writes nothing; Refused when it can't be one.
+    A report of the loader's RAM-only try makes none (loader_try): draft_loader_run reads it."""
+    block = report_block(text)
+    if block.get("demo") is not False:
+        raise Refused("this report is from a demo run: nothing was sent to a camera, so it is not a run")
+    if block.get("kind") != "test":
+        raise Refused("this report is a %s, not a test result" % block.get("kind"))
+    if loader_try(block, route):
+        raise Refused("this report is the start-up loader's RAM-only try: it counts for the loader on that body only, never as "
+                      "a run of the features on its card (import-report writes the loader's result instead)")
+    result, seen, ref, who, date = report_words(text, block, ref, who, date, result, seen)
+    route = route or block.get("route")
+    if route not in ROUTES["camera"]:
+        raise Refused("route must be one of %s (give --route)" % sorted(ROUTES["camera"] - {"ram"}))
+    v2 = block["format"] != "alreport/1"
     model, firmware = block.get("model"), block.get("firmware")
     rep, rows = walk()
     if rep.problems:
@@ -1316,8 +1348,108 @@ def draft_runs(text, ref=None, who=None, date=None, route=None, result=None, see
     return out, notes
 
 
+def draft_loader_run(text, ref=None, who=None, date=None, result=None, seen=None):
+    """The loader's result for one body from a report of its RAM-only try: (path, text, run, [notes]). The text goes beside
+    that body's emulation results (loader/bodies/MODEL/FW/RESULT_camera_<version>_<first 8 of the build>_<date>.txt) and
+    is never edited afterwards; no feature's run record comes from it (loader_try). Writes nothing; Refused when it can't be
+    one. Everything in it from the report is cleaned and on one line."""
+    block = report_block(text)
+    if block.get("demo") is not False:
+        raise Refused("this report is from a demo run: nothing was sent to a camera, so it is not a run")
+    if block.get("kind") != "test":
+        raise Refused("this report is a %s, not a test result" % block.get("kind"))
+    if not loader_try(block):
+        raise Refused("this report is not the start-up loader's RAM-only try")
+    if block["format"] == "alreport/1":
+        raise Refused("an alreport/1 report names no loader build, so it can't be held to the body's emulated builds")
+    result, seen, ref, who, date = report_words(text, block, ref, who, date, result, seen)
+    model, firmware = block.get("model"), block.get("firmware")
+    rep, rows = walk()
+    if rep.problems:
+        raise Refused("catalogue check has problems; run catalogue.py check first")
+    found = [(m_, f_, docs) for m_, f_, docs, _ in rows if (m_, f_) == (model, firmware)]
+    if not found:
+        raise Refused("the catalogue has no %s %s" % (model, firmware))
+    docs = found[0][2]
+    loader = block.get("loader") if isinstance(block.get("loader"), dict) else {}
+    version, build = loader.get("version"), loader.get("build")
+    if not (isinstance(version, str) and RUN_VERSION.match(version) and isinstance(build, str) and LOADER_BUILD.match(build)):
+        raise Refused("the report names no loader version and build, so it can't be held to the body's emulated builds")
+    if loader.get("state") not in ("ram", None):
+        raise Refused("the report's route is RAM but its loader was %s" % short(loader.get("state"), 20))
+    if {"version": version, "build_id": build} not in emulated_builds(model, firmware):
+        raise Refused("loader %s (build %s) is not a build whose emulation passed on %s %s (loader/bodies/%s/%s): it is not one "
+                      "the app offers there" % (version, build[:8], model, firmware, model, firmware))
+    items = report_items(block)
+    if not items:
+        raise Refused("the report names no item: the try put nothing in place")
+    notes, ran, count = [], [], {}
+    for i in items:
+        outcome = i["outcome"]
+        count[outcome] = count.get(outcome, 0) + 1
+        names = ", ".join(n for n in (i.get("module"), i.get("design")) if isinstance(n, str) and REPORT_NAME.match(n))
+        why = short(i["reason"], 160).rstrip(".") if isinstance(i.get("reason"), str) and i["reason"].strip() else ""
+        ran.append("RAN   %s%s: %s%s" % (short(i["feature"], 40), " (%s)" % names if names else "", OUTCOME_SEEN[outcome],
+                                         " (%s)" % why if why and outcome in ("refused", "failed") else ""))
+        if i["feature"] not in docs:
+            notes.append("%s is not in the catalogue for %s %s" % (short(i["feature"], 40), model, firmware))
+        if outcome in ("refused", "failed"):
+            notes.append("%s was %s by the camera: look at that feature's file for this body (a RAM-only try makes no record "
+                         "for it)" % (short(i["feature"], 40), outcome))
+    if result != "works":
+        notes.append("the tester says the try %s: read the issue's log before deciding anything about the loader on this body"
+                     % RESULT_SEEN[result])
+    identity = block.get("identity")
+    if isinstance(identity, str) and identity != "read":
+        notes.append("the model and firmware were %s in the app, not read from the camera: check them against the report"
+                     % short(identity, 20))
+    if isinstance(block.get("probe"), dict) and block["probe"]:
+        notes.append("the report holds facts about this body for platform.json (written nowhere by this tool): " + "; ".join(
+            "%s = %s" % (short(k, 40), short(json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v, 160))
+            for k, v in sorted(block["probe"].items())))
+    cell = C.load_toml(C.ROOT / "cameras" / model / "camera.toml").get("plans", {}).get("loader")
+    if result == "works" and cell != "works":
+        notes.append("the Plans tab says %s for the loader on %s: a maintainer moves that cell by hand" % (cell or "nothing", model))
+    video = block.get("video") if block.get("video") in RUN_VIDEO else None
+    start = block.get("start") if block.get("start") in RUN_START else None
+    app = block.get("app") if isinstance(block.get("app"), str) and RUN_VERSION.match(block["app"]) else None
+    ended = block.get("ended") if block.get("ended") in REPORT_ENDED else None
+    tally = ", ".join("%d %s" % (count[k], k) for k in sorted(ITEM_OUTCOMES) if k in count)
+    lines = ["camera run, %s, %s %s, %s: the start-up loader's RAM-only try, from the app's report (%s)" % (
+                 date, model, firmware, short(who, 80), short(ref, 200)),
+             "NOTE  build alboot %s %s; app %s; the model and firmware %s" % (
+                 version, build, app or "not said",
+                 "read from the camera" if identity == "read" else "picked in the app" if identity == "picked" else "not said"),
+             "NOTE  video %s; the dial on %s at the start; the run %s" % (
+                 video.upper() if video else "not said", start or "a mode not said", ended or "ended as not said")]
+    lines += ran
+    lines += ["SEEN  " + seen,
+              "RESULT %s on the tester's word (%s, of %d); a RAM-only try counts for the loader only, not for the features "
+              "on its card" % (result, tally, len(items))]
+    folder = C.REPO / "loader" / "bodies" / model / firmware
+    name, n = "RESULT_camera_%s_%s_%s.txt" % (version, build[:8], date), 2
+    while (folder / name).exists():
+        name = "RESULT_camera_%s_%s_%s_%d.txt" % (version, build[:8], date, n)
+        n += 1
+    run = {"model": model, "firmware": firmware, "loader": version, "result": result, "video": video, "start": start, "app": app,
+           "items": [(i["feature"], i.get("design"), i["outcome"], i.get("module") if isinstance(i.get("module"), str)
+                      and REPORT_NAME.match(i["module"]) else None) for i in items]}
+    return folder / name, "\n".join(lines) + "\n", run, notes
+
+
 def cmd_import_report(a):
     text = sys.stdin.read() if a.report == "-" else Path(a.report).read_text(encoding="utf-8")
+    if loader_try(report_block(text), a.route):
+        path, body, _, notes = draft_loader_run(text, ref=a.ref, who=a.who, date=a.date, result=a.result, seen=a.seen)
+        for n in notes:
+            print("note: " + n)
+        where = path.relative_to(C.REPO).as_posix()
+        if a.dry_run:
+            print("would write %s (the loader's result for this body; no feature's run record):\n%s" % (where, body), end="")
+            return 0
+        C.write_text(path, body)
+        print("wrote %s (the loader's result for this body, a draft: read it, change it if needed, then commit it)" % where)
+        return 0
     drafts, notes = draft_runs(text, ref=a.ref, who=a.who, date=a.date, route=a.route, result=a.result, seen=a.seen)
     for n in notes:
         print("note: " + n)
@@ -1479,7 +1611,8 @@ def main(argv=None):
     r.add_argument("--ref", help="where the report came from, e.g. the issue's link")
     r.add_argument("--who", help="who ran it (default: tester (issue N), from --ref)")
     r.add_argument("--date", help="when it ran, YYYY-MM-DD (default: today)")
-    r.add_argument("--route", choices=sorted(ROUTES["camera"]))
+    r.add_argument("--route", choices=sorted(ROUTES["camera"]),
+                   help="the route, for a report that names none (ram: the loader's RAM-only try, which counts for the loader only)")
     r.add_argument("--result", choices=sorted(RESULTS["camera"]))
     r.add_argument("--seen", help="what was seen, instead of the report's own words")
     r.add_argument("--dry-run", action="store_true", help="print the drafts, write nothing")

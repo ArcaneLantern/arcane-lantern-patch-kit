@@ -22,7 +22,8 @@ every place the block uses in that body's camera application, each checked again
 the body's kit (its default apply's steps, as a state with its own status). `src/menu.c` is one source for every body; a body's
 layout says how its menu code keeps leaves and rows. Each body's modules pass its block cases (`src/emu_block.py`), Sony's own
 menu code of that body run in an emulator with the block (Arcane Lantern's research tools), and the start-up loader's emulation
-with the menu on its card (`loader/emu/`). None has run on a camera but the A7 IV; every other body is `test`.
+with the menu on its card (`loader/emu/`). None has run on a camera but the A7 IV, where it works from the card (NTSC; the owner's report, 17 December 2026, loader 1.9);
+every other body is `test`.
 
 | Body | Where the item is | States | Families |
 |---|---|---|---|

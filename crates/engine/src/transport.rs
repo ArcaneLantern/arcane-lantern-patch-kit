@@ -16,6 +16,36 @@ pub trait Transport {
     fn vendor_out(&mut self, request: u8, value: u16, index: u16) -> Result<(), Error>;
     /// The USB product id (the login differs between 0x0336 and 0x02A9).
     fn product_id(&self) -> u16;
+    /// One of the two USB link resets ([`LinkReset`]), made only when the first exchange of a session got no answer.
+    /// A connection that cannot make it says so.
+    fn reset_link(&mut self, how: LinkReset) -> Result<(), Error> {
+        Err(Error::Transport(format!(
+            "this connection cannot make {}",
+            how.what()
+        )))
+    }
+}
+
+/// The two USB link resets, in the order they are tried when a camera in Mass Storage does not answer the first exchange
+/// of a session (the ready check: TEST UNIT READY and INQUIRY). Neither is a command to the camera's software: they are
+/// the resets Windows' own mass-storage driver makes in the same case, and a replug makes the second one too. Nothing on
+/// the camera changes, and nothing is ever tried again after the first exchange.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkReset {
+    /// Bulk-only mass storage's reset recovery: its class reset request (`usb::msc::MASS_STORAGE_RESET`), then a
+    /// cleared halt on the bulk-in and the bulk-out endpoint.
+    MassStorage,
+    /// A USB port reset: the camera leaves the bus and comes back as at a replug, and the connection opens it again.
+    Port,
+}
+
+impl LinkReset {
+    pub fn what(self) -> &'static str {
+        match self {
+            LinkReset::MassStorage => "the mass-storage reset",
+            LinkReset::Port => "the USB port reset",
+        }
+    }
 }
 
 /// The only two vendor requests the kits send: start and stop of the service login.

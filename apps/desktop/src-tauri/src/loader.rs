@@ -208,11 +208,15 @@ pub struct Prepared {
     pub known: Known,
 }
 
+/// The library that writes the loader to flash: it alone carries the process-id field (loader 1.9).
+const INSTALL_LIB: &str = "libJit_alinst.so";
+
 fn library(
     def: &StepDef,
     body: &IndexBody,
     src: &dyn LibSource,
     card_key: Option<&[u8; 32]>,
+    app_pid: Option<u32>,
 ) -> Result<Library, String> {
     let pin = body.files.get(def.file).ok_or_else(|| {
         format!(
@@ -238,6 +242,19 @@ fn library(
         (_, Some(k)) => {
             alpk_bundle::key::set_key(&bytes, k).map_err(|e| format!("{}: {e}", def.file))?
         }
+    };
+    // The install library takes the camera application's process id of this camera's own try (its report named it); on
+    // the camera it checks that this process is the camera application again, and writes it in the camera's facts.
+    let bytes = if def.file == INSTALL_LIB {
+        let pid = app_pid.ok_or_else(|| {
+            format!(
+                "{} needs the camera application's process id from this camera's own RAM-only try that worked. Nothing was sent.",
+                def.name
+            )
+        })?;
+        alpk_bundle::key::set_pid(&bytes, pid).map_err(|e| format!("{}: {e}", def.file))?
+    } else {
+        bytes
     };
     let sha = sha256_hex(&bytes);
     Library::pinned(def.file, bytes, &sha).map_err(|e| e.text().to_string())
@@ -265,12 +282,15 @@ fn body<'a>(
     Ok((body, known, loader.installable && body.installable))
 }
 
-/// The libraries of one job for one body and firmware, checked, with the card key written into those that take it.
+/// The libraries of one job for one body and firmware, checked, with the card key written into those that take it and, for
+/// an install, the camera application's process id into the install library.
+#[allow(clippy::too_many_arguments)]
 pub fn prepare(
     job: Job,
     model: &str,
     firmware: &str,
     card_key: Option<[u8; 32]>,
+    app_pid: Option<u32>,
     cat: &Catalogue,
     index: &Index,
     src: &dyn LibSource,
@@ -295,7 +315,9 @@ pub fn prepare(
     }
     let plan = defs
         .iter()
-        .map(|d| library(d, body, src, card_key.as_ref()).map(|l| PlanItem::new(d.name, l)))
+        .map(|d| {
+            library(d, body, src, card_key.as_ref(), app_pid).map(|l| PlanItem::new(d.name, l))
+        })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Prepared {
         job,
@@ -325,7 +347,7 @@ pub fn prepare_fetch(
         },
         ..STARTER
     };
-    Ok((library(&def, body, src, card_key.as_ref())?, known))
+    Ok((library(&def, body, src, card_key.as_ref(), None)?, known))
 }
 
 // ---------------------------------------------------------------- judging a step's report
@@ -720,12 +742,12 @@ pub fn open_service(
         line: format!("Camera: {}", found.describe()),
     });
     let service = if found.mode == Mode::MassStorage {
-        use usb::modelinfo::{ask_model, ModelAnswer, BUSY_FOR};
+        use usb::modelinfo::{ask_model_logged, ModelAnswer, BUSY_FOR};
         let mut t = usb::open(&found).map_err(stopped)?;
-        let (answer, log) = ask_model(t.as_mut(), BUSY_FOR).map_err(stopped)?;
-        for line in log {
-            emit(LoaderEvent::Log { line });
-        }
+        let answer = ask_model_logged(t.as_mut(), BUSY_FOR, &mut |line| {
+            emit(LoaderEvent::Log { line })
+        })
+        .map_err(stopped)?;
         let queried = match &answer {
             ModelAnswer::Model(m) => Some(m.model.as_str()),
             ModelAnswer::Busy => None,
@@ -763,6 +785,10 @@ pub struct LoaderRequest {
     /// Install: the link of the report the person sent of this camera's RAM-only try (src/trial.rs).
     #[serde(default)]
     pub report_link: Option<String>,
+    /// Install with a typed card key (developer mode): the camera application's process id the try's report names. With
+    /// this computer's own key the core takes it from the kept try instead.
+    #[serde(default)]
+    pub app_pid: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -823,26 +849,33 @@ fn job_on_camera(
     emit: &dyn Fn(LoaderEvent),
 ) -> Result<LoaderOutcome, Refusal> {
     let r = ready(app, request.card_key.as_deref())?;
-    // The owner's rule for installing with the app, with this computer's own key (src/trial.rs).
+    // The owner's rule for installing with the app, with this computer's own key (src/trial.rs): its answer is the camera
+    // application's process id the kept try names. A typed key (developer mode) brings its own.
+    let mut app_pid = None;
     if request.job == Job::Install && !r.typed {
         let key = r
             .key
             .ok_or_else(|| refusal("STEP_REFUSED", "Install needs this computer's card key: make one in the Card step first. Nothing was sent."))?;
         let id = crate::card::info_of(&key).key_id;
-        crate::trial::install_allowed(
-            &crate::trial::Tries::new(r.store.dir()),
-            &request.model,
-            &request.firmware,
-            &id,
-            request.report_link.as_deref(),
-        )
-        .map_err(|m| refusal("STEP_REFUSED", m))?;
+        app_pid = Some(
+            crate::trial::install_allowed(
+                &crate::trial::Tries::new(r.store.dir()),
+                &request.model,
+                &request.firmware,
+                &id,
+                request.report_link.as_deref(),
+            )
+            .map_err(|m| refusal("STEP_REFUSED", m))?,
+        );
+    } else if request.job == Job::Install {
+        app_pid = request.app_pid;
     }
     let p = prepare(
         request.job,
         &request.model,
         &request.firmware,
         r.key,
+        app_pid,
         r.cat,
         &r.index,
         &Resources(r.root.clone()),
@@ -902,6 +935,7 @@ fn fetch_on_camera(
                 report_sha256: sha256_hex(report.as_bytes()),
                 applied: v.applied + v.already,
                 of: v.of,
+                app_pid: v.app_pid,
             };
             if let Err(e) = crate::trial::Tries::new(r.store.dir()).keep(rec) {
                 o.message = format!(
@@ -1006,6 +1040,10 @@ mod tests {
         if ["libJit_alstart.so", "libJit_alstat.so", "libJit_alinst.so"].contains(&file) {
             b.extend_from_slice(&KEY_FIELD_MARK);
             b.extend_from_slice(&[0; 32]);
+        }
+        if file == INSTALL_LIB {
+            b.extend_from_slice(&alpk_bundle::key::PID_FIELD_MARK);
+            b.extend_from_slice(&[0; 16]);
         }
         b
     }
@@ -1112,6 +1150,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            None,
             &installable(),
             &index(false),
             &Made,
@@ -1168,6 +1207,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            None,
             &installable(),
             &index(false),
             &Made,
@@ -1197,6 +1237,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            Some(514),
             &installable(),
             &index(true),
             &Made,
@@ -1226,6 +1267,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            Some(514),
             &installable(),
             &index(true),
             &Made,
@@ -1235,6 +1277,27 @@ mod tests {
             alpk_bundle::key::get_key(p.plan[2].library.bytes()).unwrap(),
             Some(KEY)
         );
+        // The install library carries the camera application's process id of the camera's own try; no other library does.
+        assert_eq!(
+            alpk_bundle::key::get_pid(p.plan[2].library.bytes()).unwrap(),
+            Some(514)
+        );
+        assert!(p.plan[..2]
+            .iter()
+            .all(|i| alpk_bundle::key::pid_field(i.library.bytes()).is_err()));
+        let none = prepare(
+            Job::Install,
+            MODEL,
+            FW,
+            Some(KEY),
+            None,
+            &installable(),
+            &index(true),
+            &Made,
+        );
+        assert!(none
+            .err()
+            .is_some_and(|m| m.contains("process id") && m.contains("Nothing was sent")));
         let mut c = camera(
             &p,
             &[
@@ -1259,6 +1322,7 @@ mod tests {
                 MODEL,
                 FW,
                 None,
+                None,
                 &installable(),
                 &index(true),
                 &Made,
@@ -1276,6 +1340,7 @@ mod tests {
             Job::Status,
             MODEL,
             FW,
+            None,
             None,
             &installable(),
             &index(false),
@@ -1297,6 +1362,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            None,
             &installable(),
             &index(false),
             &Made,
@@ -1310,6 +1376,7 @@ mod tests {
             Job::Probe,
             MODEL,
             FW,
+            None,
             None,
             &installable(),
             &index(false),
@@ -1326,6 +1393,7 @@ mod tests {
             Job::Status,
             MODEL,
             FW,
+            None,
             None,
             &installable(),
             &index(false),
@@ -1352,6 +1420,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            None,
             &installable(),
             &index(false),
             &Made,
@@ -1380,6 +1449,7 @@ mod tests {
             MODEL,
             FW,
             None,
+            None,
             &no_loader,
             &index(true),
             &Made
@@ -1389,6 +1459,7 @@ mod tests {
             Job::Status,
             MODEL,
             "9.99",
+            None,
             None,
             &installable(),
             &index(true),
@@ -1400,6 +1471,7 @@ mod tests {
             MODEL,
             FW,
             None,
+            None,
             &installable(),
             &index(true),
             &Made
@@ -1410,6 +1482,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            Some(514),
             &installable(),
             &index(false),
             &Made
@@ -1421,6 +1494,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            Some(514),
             &ram_only,
             &index(true),
             &Made
@@ -1441,17 +1515,40 @@ mod tests {
             (Job::Status, "no status to read"),
             (Job::Remove, "nothing to remove"),
         ] {
-            let m = e(prepare(job, MODEL, FW, None, &ram_only, &ram_build, &Made));
+            let m = e(prepare(
+                job, MODEL, FW, None, None, &ram_only, &ram_build, &Made,
+            ));
             assert!(m.contains("RAM-only try only") && m.contains(why), "{m}");
         }
-        assert!(prepare(Job::Try, MODEL, FW, Some(KEY), &ram_only, &ram_build, &Made).is_ok());
-        assert!(prepare(Job::Probe, MODEL, FW, None, &ram_only, &ram_build, &Made).is_ok());
+        assert!(prepare(
+            Job::Try,
+            MODEL,
+            FW,
+            Some(KEY),
+            None,
+            &ram_only,
+            &ram_build,
+            &Made
+        )
+        .is_ok());
+        assert!(prepare(
+            Job::Probe,
+            MODEL,
+            FW,
+            None,
+            None,
+            &ram_only,
+            &ram_build,
+            &Made
+        )
+        .is_ok());
         let mut other = index(true);
         other.bodies[0].model = "ILCE-7CM2".into();
         assert!(e(prepare(
             Job::Status,
             MODEL,
             FW,
+            None,
             None,
             &installable(),
             &other,
@@ -1470,6 +1567,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            None,
             &installable(),
             &changed,
             &Made
@@ -1495,6 +1593,7 @@ mod tests {
             MODEL,
             FW,
             Some(KEY),
+            None,
             &installable(),
             &short,
             &NoField
@@ -1604,6 +1703,19 @@ mod tests {
                     .read(&b.model, &b.firmware, file)
                     .unwrap();
                 assert_eq!(alpk_bundle::key::get_key(&data).unwrap(), None, "{file}");
+            }
+            // Loader 1.9: the install library carries one EMPTY process-id field; no other packed file has one.
+            for file in b.files.keys() {
+                let data = Resources(root.to_path_buf())
+                    .read(&b.model, &b.firmware, file)
+                    .unwrap();
+                match alpk_bundle::key::pid_field(&data) {
+                    Ok(_) => {
+                        assert_eq!(file.as_str(), INSTALL_LIB, "{} {}", b.model, b.firmware);
+                        assert_eq!(alpk_bundle::key::get_pid(&data).unwrap(), None, "{file}");
+                    }
+                    Err(_) => assert_ne!(file.as_str(), INSTALL_LIB, "{} {}", b.model, b.firmware),
+                }
             }
         }
     }

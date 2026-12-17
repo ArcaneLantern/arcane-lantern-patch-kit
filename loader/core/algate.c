@@ -12,14 +12,17 @@
  *   1.  the RAM lock: one gate per battery session (Rule D). The RAM-only gate has its own lock (al_ram.lock) and never touches
  *       the installed loader's;
  *   2.  the camera application: the process must be named im.elf and be a child of process 1, and stay the same process to the
- *       end. The installed gate knows its process id as a fact of the body (body.h, read on a camera of that body). The RAM-only
- *       gate is handed the id by its starter, which runs inside the application (/tmp_wbshd/alboot/app.pid); on a body with the
- *       fact the two must agree. RAM-only: the facts a port of the loader needs go into the report here (PROBE FACTS below);
+ *       end. The RAM-only gate is handed the id by its starter, which runs inside the application (/tmp_wbshd/alboot/app.pid); on
+ *       a body with the fact the two must agree. RAM-only: the facts a port of the loader needs go into the report here (PROBE
+ *       FACTS below). The installed gate does this after step 3 (3b), from THE CAMERA'S FACTS below;
  *   2b. RAM-only: the installed loader's gate first. Its own start of this battery session must be over (or never come), so the
  *       two never write the camera application at once and a try never lands in the installed loader's 60 s;
  *   3.  Sony's check of the settings partition must be over and /etc mounted read-write, 5 s steady;
+ *   3b. the installed gate: the camera's facts (/etc/alboot/facts) read and checked: a file that is not there or not sound is a
+ *       doubt, and ends in removal (Rule C); then step 2 with the process id they name;
  *   4.  Rules B and C: the counters. A charging start ends here, nothing counted;
- *   5.  Rule A, once a card driver is up: a card whose first sector reads shows that at once; else the body's markers, 5 s steady;
+ *   5.  Rule A, once a card driver is up: a card whose first sector reads shows that at once; else the card-driver markers, 5 s
+ *       steady (the installed gate: the camera's facts; the RAM-only gate: the body's, when its build has them);
  *   6.  the firmware: /version.txt must be this build's body's;
  *   7.  the bundle: ALANTERN.BIN in the root folder of a card (FAT32 or exFAT, read only, through the block node), checked whole
  *       (the format, the signature by the key beside the gate, this camera's target, the core API, the policy). A try-out bundle
@@ -75,6 +78,15 @@
  * THE RAM-ONLY GATE: the counters on the RAM disk, the report as the kit's result file (not before 10 s), no removal (it says
  * where the installed loader would remove itself). The installed gate applies nothing while a RAM-only gate runs.
  *
+ * THE CAMERA'S FACTS (installed gate; version 1.9). Two things about a camera can only be read on that camera: the camera
+ * application's process id and the card driver's nodes that are there with or without a card (the markers Rule A waits for). Until
+ * 1.8 the installed gate had both compiled in, read on one camera of the body, so no installed gate could be built for a body that
+ * no camera had shown them. In 1.9 the install library writes them once, as /etc/alboot/facts, from THIS camera: the process id
+ * of this camera's own RAM-only try that worked (the app writes it into the install library's process-id field), which must be
+ * the camera application at the install too (two starts, the same id), and the character nodes of /dev named mmc...-char,
+ * read at the install. The file is "pid <id>" and 1 to 8 lines "marker <name>"; the gate reads it whole, and anything else is a
+ * doubt. The gate itself holds no process id and no marker.
+ *
  * PROBE FACTS (RAM-only gate). A try's report carries what a port of the loader to this body needs, read only: the camera
  * application's process id, the text of /version.txt, how /etc and the RAM disk are mounted, the free space of /etc, whether a
  * load line or a loader folder is there already, the block nodes and the card-driver nodes of /dev with their kind and numbers
@@ -100,9 +112,6 @@
 #ifndef AL_VERSION
 #define AL_VERSION "unset"
 #endif
-#if !defined(AL_RAM_TEST) && (!defined(AL_APP_PID_S) || AL_N_MARKERS == 0)
-#error "the installed gate needs the body's facts: the camera application's process id and the card-driver markers"
-#endif
 #define RUN "/tmp_wbshd"
 #ifdef AL_RAM_TEST
 #define REPORT RUN "/readcheck_result.txt"
@@ -122,6 +131,7 @@
 #else
 #define LOCK RUN "/al.lock"
 #define AL_HARD_END_S 300
+#define FACTS FLASH "/facts"             /* the camera's facts, written once by the install library (version 1.9) */
 #endif
 #define GATE_PROG "al.gate"              /* the installed loader's gate, as its hook runs it (/tmp_wbshd/al.gate) */
 #define RAM_GATE_PROG "al_ram.gate"      /* the RAM-only gate, as its starter runs it (/tmp_wbshd/al_ram.gate) */
@@ -359,21 +369,66 @@ static u32 count_prog(const char *prog)
 
 static i64 app_start;                                                      /* im.elf's start time (field 22) */
 
-/* The camera application's process id. The installed gate: the body's fact, compiled in, so every path it opens under /proc is a
- * fixed text. The RAM-only gate: the id its starter handed it (the starter runs inside the application, so it is that process's
- * own id); on a body with the fact the two must agree. Either way app_is_ours() must hold before anything is done. */
-#ifdef AL_RAM_TEST
+/* The camera application's process id. The RAM-only gate: the id its starter handed it (the starter runs inside the application,
+ * so it is that process's own id); on a body with the fact the two must agree. The installed gate: the camera's facts (version
+ * 1.9). Either way the paths under /proc are put together here, and app_is_ours() must hold before anything is done. */
 static char app_pid[8], app_comm[24], app_maps[24], app_mem[24], app_cmdline[28];
+
+static int app_paths(void)
+{
+    return join(app_comm, sizeof app_comm, "/proc/", app_pid) && join(app_comm, sizeof app_comm, app_comm, "/comm")
+        && join(app_maps, sizeof app_maps, "/proc/", app_pid) && join(app_maps, sizeof app_maps, app_maps, "/maps")
+        && join(app_mem, sizeof app_mem, "/proc/", app_pid) && join(app_mem, sizeof app_mem, app_mem, "/mem")
+        && join(app_cmdline, sizeof app_cmdline, "/proc/", app_pid) && join(app_cmdline, sizeof app_cmdline, app_cmdline, "/cmdline");
+}
+
+/* A process id as text: 1 to 5 digits, no leading zero, 2 to 32767, then a line end at b[k]. Copied into app_pid; its length, or 0. */
+static u64 pid_text(const u8 *b, i64 n)
+{
+    u64 k = 0, v = 0;
+    while (k < 5 && (i64)k < n && b[k] >= '0' && b[k] <= '9') { v = v * 10 + (u64)(b[k] - '0'); app_pid[k] = (char)b[k]; k++; }
+    app_pid[k] = 0;
+    if (!k || (i64)k >= n || b[k] != '\n' || b[0] == '0' || v < 2 || v > 32767) { app_pid[0] = 0; return 0; }
+    return k;
+}
+
+/* ---------------------------------------------------------------- the card-driver markers */
+#define MK_MAX 8u
+#define MK_NAME 32u
+static char mk[MK_MAX][5 + MK_NAME + 1];                                   /* "/dev/<name>" */
+static u32 n_mk;
+
+/* One marker by its name in /dev: mmc...-char (the card driver's character nodes: every body's devno.ko names mmca-char, mmcb-char,
+ * mmcc-char), a-z, 0-9 and '-', at most 32 of them, at most 8 markers. 1 = taken. */
+__attribute__((unused)) static int mk_add(const u8 *nm, u64 len)
+{
+    if (len < 9 || len > MK_NAME || n_mk >= MK_MAX || !same(nm, (const u8 *)"mmc", 3) || !same(nm + len - 5, (const u8 *)"-char", 5)) return 0;
+    for (u64 i = 0; i < len; i++)
+        if (!((nm[i] >= 'a' && nm[i] <= 'z') || (nm[i] >= '0' && nm[i] <= '9') || nm[i] == '-')) return 0;
+    join(mk[n_mk], sizeof mk[0], "/dev/", "");
+    for (u64 i = 0; i < len; i++) mk[n_mk][5 + i] = (char)nm[i];
+    mk[n_mk][5 + len] = 0;
+    n_mk++;
+    return 1;
+}
+
+static int markers_up(void)
+{
+    static u8 st[128];
+    for (u32 i = 0; i < n_mk; i++)
+        if (sc(NR_newfstatat, AT_FDCWD, (i64)mk[i], (i64)st, 0, 0, 0) == 0) return 1;
+    return 0;
+}
+
+#ifdef AL_RAM_TEST
 
 /* 1 = an id to use; 0 = none (the reason in the report). */
 static int take_app_pid(void)
 {
     static u8 b[16];
     i64 n = slurp(APP_PIDF, b, sizeof b);
-    u64 k = 0, v = 0;
-    while (k < 5 && (i64)k < n && b[k] >= '0' && b[k] <= '9') { v = v * 10 + (u64)(b[k] - '0'); app_pid[k] = (char)b[k]; k++; }
-    app_pid[k] = 0;
-    if (n != (i64)k + 1 || b[k] != '\n' || b[0] == '0' || v < 2 || v > 32767) {
+    u64 k = pid_text(b, n);
+    if (!k || n != (i64)k + 1) {
         app_pid[0] = 0;
         stamp(); line("the camera application's process id was not handed over (" APP_PIDF ": a number and a line end, written by the starter)");
         return 0;
@@ -385,17 +440,36 @@ static int take_app_pid(void)
 #else
     line("; this build holds no fact of this body's to compare it with");
 #endif
-    return join(app_comm, sizeof app_comm, "/proc/", app_pid) && join(app_comm, sizeof app_comm, app_comm, "/comm")
-        && join(app_maps, sizeof app_maps, "/proc/", app_pid) && join(app_maps, sizeof app_maps, app_maps, "/maps")
-        && join(app_mem, sizeof app_mem, "/proc/", app_pid) && join(app_mem, sizeof app_mem, app_mem, "/mem")
-        && join(app_cmdline, sizeof app_cmdline, "/proc/", app_pid) && join(app_cmdline, sizeof app_cmdline, app_cmdline, "/cmdline");
+    return app_paths();
+}
+
+/* The body's card-driver markers, when its build has them (read on a camera of the body); a body without them has none. */
+static void body_markers(void)
+{
+#if AL_N_MARKERS > 0
+    static const char *const m[] = { AL_MARKERS };
+    for (u32 i = 0; i < AL_N_MARKERS; i++) mk_add((const u8 *)m[i] + 5, slen(m[i]) - 5);
+#endif
 }
 #else
-#define app_pid AL_APP_PID_S
-#define app_comm "/proc/" AL_APP_PID_S "/comm"
-#define app_maps "/proc/" AL_APP_PID_S "/maps"
-#define app_mem "/proc/" AL_APP_PID_S "/mem"
-#define app_cmdline "/proc/" AL_APP_PID_S "/cmdline"
+/* The camera's facts (version 1.9): the whole file, or nothing. 1 = sound, and the process id and the markers are taken. */
+static int take_facts(void)
+{
+    static u8 b[512];
+    i64 n = slurp(FACTS, b, sizeof b), i;
+    u64 k;
+    n_mk = 0;
+    if (n < 8 || n >= (i64)sizeof b || !same(b, (const u8 *)"pid ", 4) || !(k = pid_text(b + 4, n - 4))) return 0;
+    for (i = 4 + (i64)k + 1; i < n;) {
+        i64 s;
+        if (n - i < 9 || !same(b + i, (const u8 *)"marker ", 7)) return 0;
+        s = i += 7;
+        while (i < n && b[i] != '\n') i++;
+        if (i >= n || !mk_add(b + s, (u64)(i - s))) return 0;
+        i++;
+    }
+    return n_mk > 0 && app_paths();
+}
 #endif
 
 static int app_is_ours(void)
@@ -570,6 +644,11 @@ static void removal(const char *why)
     put("  2. " CTR ": "); putd(r); line("");
     r = sys_unlink(FLASH "/algate"); put("  2. " FLASH "/algate: "); putd(r); line("");
     r = sys_unlink(FLASH "/owner.pub"); put("  2. " FLASH "/owner.pub: "); putd(r); line("");
+#ifndef AL_RAM_TEST
+    r = sys_unlink(FACTS);
+    if (r == -EISDIR || r == -EPERM) r = sys_rmdir(FACTS);                  /* the facts made a folder (a damage, Rule C) */
+    put("  2. " FACTS ": "); putd(r); line("");
+#endif
     flush(0);
     for (int i = 0; i < 120; i++) {                                         /* the hook last, once no program has it mapped */
         u32 mapped = 0;
@@ -582,7 +661,7 @@ static void removal(const char *why)
         if (i == 0) { stamp(); put("  the hook is still mapped by "); putn(mapped); line(" program(s): waiting (up to 120 s)"); flush(0); }
         nap(1000);
     }
-    end("REMOVED (the load line, the gate, the key, the counters); the hook file is left because a program still maps it: it is inert now, the USB uninstall removes it");
+    end("REMOVED (the load line, the gate, the key, the facts, the counters); the hook file is left because a program still maps it: it is inert now, the USB uninstall removes it");
 }
 
 /* ---------------------------------------------------------------- the card */
@@ -1367,18 +1446,6 @@ static int av_rd(void *ctx, u64 at, u8 *buf, u32 n)
 }
 static void av_end(void) { if (avmap) sc(NR_munmap, avmap, (i64)(AL_AVCAM_READ_HI - AL_AVCAM_READ_LO), 0, 0, 0, 0); avmap = 0; }
 
-/* ---------------------------------------------------------------- the markers of a card driver */
-#if AL_N_MARKERS > 0
-static int markers_up(void)
-{
-    static u8 st[128];
-    static const char *const m[] = { AL_MARKERS };
-    for (u32 i = 0; i < AL_N_MARKERS; i++)
-        if (sc(NR_newfstatat, AT_FDCWD, (i64)m[i], (i64)st, 0, 0, 0) == 0) return 1;
-    return 0;
-}
-#endif
-
 #ifdef AL_RAM_TEST
 /* ---------------------------------------------------------------- the probe facts (RAM-only gate; reads only) */
 static void putclean(const u8 *b, u64 n) { char t[2] = { 0, 0 }; for (u64 i = 0; i < n; i++) { t[0] = b[i] >= 32 && b[i] < 127 ? (char)b[i] : '.'; put(t); } }
@@ -1938,6 +2005,25 @@ out:
 
 static struct alb_view view;                                              /* the bundle's index, as its check left it */
 
+/* What runs now, into the report once (which program started this gate). */
+static void list_processes(void)
+{
+    stamp(); line("processes now:");
+    each_process(log_process, 0, 0);
+    flush(0);
+}
+
+/* Step 2: the camera application must be the process expected; its start time is kept. */
+static void app_found(void)
+{
+    if (!app_is_ours()) { stamp(); put("process "); put(app_pid); line(" is not named im.elf with parent 1"); end("the camera application is not the process expected: nothing done, nothing counted"); }
+    app_start = stat_field(app_pid, 22);
+    stamp(); put("camera application: process "); put(app_pid); put(", im.elf, parent 1, start time "); putd(app_start); line("");
+#ifdef AL_RAM_TEST
+    probe_facts();
+#endif
+}
+
 /* ---------------------------------------------------------------- the work */
 void _start(void)
 {
@@ -1972,19 +2058,13 @@ void _start(void)
     if (!pass_take(1)) end("another gate is at work (its marker is there): nothing done, nothing counted");
 #endif
 
-    /* 2. the camera application; and what runs, once (which program started this gate) */
+    /* 2. the camera application; and what runs, once (which program started this gate). The installed gate: at 3b */
 #ifdef AL_RAM_TEST
     if (!take_app_pid()) end("no process id of the camera application to use (see the line above): nothing done, nothing counted");
+    app_found();
+    body_markers();
 #endif
-    if (!app_is_ours()) { stamp(); put("process "); put(app_pid); line(" is not named im.elf with parent 1"); end("the camera application is not the process expected: nothing done, nothing counted"); }
-    app_start = stat_field(app_pid, 22);
-    stamp(); put("camera application: process "); put(app_pid); put(", im.elf, parent 1, start time "); putd(app_start); line("");
-#ifdef AL_RAM_TEST
-    probe_facts();
-#endif
-    stamp(); line("processes now:");
-    each_process(log_process, 0, 0);
-    flush(0);
+    list_processes();
 
 #ifdef AL_RAM_TEST
     /* 2b. the installed loader's gate first. Its work of this battery session must be over (or never come) before this gate reads a
@@ -2029,6 +2109,12 @@ void _start(void)
         ctr = -1;
         end("the counter folder is not on the filesystem mounted at /etc: nothing done, nothing counted");
     }
+    /* 3b. the camera's facts, then the camera application (step 2) with the process id they name */
+    if (!take_facts()) removal("the camera's facts (" FACTS ") are not there or not sound (Rule C)");
+    stamp(); put("the camera's facts (written at install, from this camera): process "); put(app_pid); put("; card-driver markers");
+    for (u32 i = 0; i < n_mk; i++) { put(" "); put(mk[i]); }
+    line("");
+    app_found();
 #else
     (void)st_etc; (void)st_ctr;                                            /* RAM-only: the counters are on the RAM disk */
 #endif
@@ -2062,18 +2148,15 @@ void _start(void)
     /* 5. Rule A, once a card driver is up */
     t = -1;
     if (card_present()) { t = 2; stamp(); line("a card's first sector reads already: the card driver is up (no marker wait)"); }
-#if AL_N_MARKERS > 0
-    else
+    else if (n_mk)
         for (int i = 0, steady = 0, seen = 0; i < 180; i++) {
             if (!seen) { list_nodes(); if (n_nodes) { seen = 1; stamp(); put("first card node seen: "); line(nodes[0]); } }
             steady = markers_up() ? steady + 1 : 0;
             if (steady >= 10) { t = 1; break; }
             nap(500);
         }
-    if (t < 0) { stamp(); put("no card-driver marker within 90 s ("); putn(AL_N_MARKERS); line(" known): Rule A not judged, nothing counted"); }
-#else
-    if (t < 0) { stamp(); line("no card's first sector reads, and this build knows no card-driver marker of this body: Rule A not judged, nothing counted"); }
-#endif
+    if (t < 0 && n_mk) { stamp(); put("no card-driver marker within 90 s ("); putn(n_mk); line(" known): Rule A not judged, nothing counted"); }
+    else if (t < 0) { stamp(); line("no card's first sector reads, and this build knows no card-driver marker of this body: Rule A not judged, nothing counted"); }
     else {
         int card = t == 2;
         if (!card) { stamp(); line("a card driver is up (5 s steady)"); }

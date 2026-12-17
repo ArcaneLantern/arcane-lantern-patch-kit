@@ -14,6 +14,7 @@ import {
   demoVerdict,
   EMPTY_RECORD,
   installGate,
+  tryCounts,
   isReportLink,
   ISSUES,
   type SetupRecord,
@@ -104,11 +105,25 @@ describe("the install rule", () => {
     }
   });
 
+  it("stays shut on a try read back by app 0.2.0, which names no process id", () => {
+    // The record such an app kept: a verdict with no appPid field at all.
+    const { appPid: _none, ...old } = verdict(true);
+    for (const v of [old as TryVerdict, { ...verdict(true), appPid: null }, { ...verdict(true), appPid: 1 }]) {
+      const g = installGate("install", rec({ ...ALL, verdict: v }));
+      expect(g.open).toBe(false);
+      expect(g.items.find((i) => i.id === "tried")?.done).toBe(false);
+      expect(g.items.find((i) => i.id === "tried")?.text).toMatch(/try it in RAM once more/);
+      expect(currentStep(true, rec({ ...ALL, verdict: v }), false)).toBe(2);
+    }
+    expect(tryCounts(verdict(true))).toBe(true);
+    expect(tryCounts(verdict(false))).toBe(false);
+  });
+
   it("stays shut on a body whose installed build is not published, whatever the try", () => {
     const g = installGate("ram-only", ALL);
     expect(g.open).toBe(false);
     expect(g.items.find((i) => i.id === "build")?.done).toBe(false);
-    expect(g.items.find((i) => i.id === "build")?.text).toMatch(/first report/);
+    expect(g.items.find((i) => i.id === "build")?.text).toMatch(/RAM-only try only/);
     expect(installGate("none", ALL).open).toBe(false);
   });
 

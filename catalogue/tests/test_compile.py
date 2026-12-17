@@ -66,13 +66,16 @@ class CompileTheCatalogue(CatalogueCopy):
                 di = toml["files"].get("DeviceInfo.xml")
                 self.assertEqual(fw["deviceinfo"], {"size": di["size"], "sha256": di["sha256"]} if di else None)
                 # A loader only where the body has a sound platform.json AND a build that passed the emulation on its files
-                # (an expected list in loader/bodies, RULES.md section 5); installable only with the app's process id and the
-                # card driver's markers.
+                # (an expected list in loader/bodies, RULES.md section 5); installable with a build of 1.9 or later (its installed
+                # route emulated too; the install takes the camera's facts on the camera), or before 1.9 with the app's process id
+                # and the card driver's markers known.
                 lists = sorted((self.repo / "loader" / "bodies" / cam["model"] / fw["firmware"]).glob("expected_*.json"))
                 if (vd / C.PLATFORM).is_file() and lists:
                     inputs = C.load_json(vd / C.PLATFORM)["inputs"]
+                    versions = [C.load_json(p)["version"] for p in lists]
                     self.assertEqual(fw["loader"]["installable"],
-                                     inputs["app"].get("pid") is not None and bool(inputs["card_driver_markers"].get("paths")))
+                                     any(tuple(map(int, v.split("."))) >= (1, 9) for v in versions)
+                                     or (inputs["app"].get("pid") is not None and bool(inputs["card_driver_markers"].get("paths"))))
                     self.assertRegex(fw["loader"]["recipe"], "^[0-9a-f]+$")
                     self.assertEqual([b["build_id"] for b in fw["loader"]["builds"]], [C.load_json(p)["build_id"] for p in lists])
                     # The coprocessor windows the app's card builder holds a card to: platform.json's, or null where not read.
@@ -87,7 +90,10 @@ class CompileTheCatalogue(CatalogueCopy):
             cam = next(c for c in self.compile()[1]["cameras"] if c["model"] == model)
             return next(f for f in cam["firmware"] if f["firmware"] == firmware)["loader"]
 
-        self.assertEqual([b["version"] for b in loader_of("ILCE-7M4", "6.02")["builds"]], ["1.8"])
+        # The body offers the current build only (earlier lists are in `earlier/`), and from 1.9 its install.
+        current = C.load_json(Path(__file__).resolve().parents[2] / "loader" / "core_build.json")   # the real tree's current build
+        self.assertEqual([(b["version"], b["build_id"]) for b in loader_of("ILCE-7M4", "6.02")["builds"]], [(current["version"], current["build_id"])])
+        self.assertTrue(loader_of("ILCE-7M4", "6.02")["installable"])
         for p in (self.repo / "loader" / "bodies" / "ILCE-7M4" / "6.02").glob("expected_*.json"):
             p.unlink()
         self.assertIsNone(loader_of("ILCE-7M4", "6.02"))

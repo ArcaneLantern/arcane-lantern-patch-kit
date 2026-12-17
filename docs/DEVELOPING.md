@@ -60,7 +60,7 @@ These keep cameras safe. The tools enforce most of them; the rest are up to you.
 |---|---|---|
 | An extension | `node tools/alext/alext.mjs check <folder>`; `alext selftest` for the tool itself | Node.js 22 |
 | The catalogue | `python catalogue/tools/catalogue.py check`; `python -m unittest discover -s catalogue/tests`; with `--firmware-root DIR` every feature file is made again from the camera's own files | Python 3.11 |
-| A tester's result | `python catalogue/tools/catalogue.py import-report ISSUE.md --ref URL` turns a test report the app made (as a GitHub issue shows it) into draft run records; read each before committing it ([Reporting](../README.md#reporting)) | Python 3.11 |
+| A tester's result | `python catalogue/tools/catalogue.py import-report ISSUE.md --ref URL` turns a test report the app made (as a GitHub issue shows it) into draft run records, or a RAM-only try's report into the loader's result for that body; read each before committing it ([Reporting](../README.md#reporting)) | Python 3.11 |
 | The card file in Rust | `cargo test` in `crates/bundle` (every source built to the loader tool's bytes, and its check's answer for 1,235 sound and damaged files) | Rust |
 | The engine | `cargo test` in `crates/engine` (the protocol against the kits' own vectors, and whole sessions on the simulated camera); `cargo run --example probe` lists connected Sony devices without sending anything; `alpk-dev check` runs your helper library on the simulated camera | Rust |
 | The start-up loader with a body's catalogue card | `python -B loader/tests/test_records.py MODEL/FW --firmware DIR`: the loader's own interpreter applies the card on that body's files, every changed byte held to the records; `python -B loader/emu/emu.py MODEL/FW --firmware DIR` runs the whole loader ([loader/emu/](../loader/emu/README.md)) | Python 3.11, zig, the extracted update ([FIRMWARE.md](FIRMWARE.md)); the whole emulation also WSL |
@@ -79,7 +79,7 @@ The app's **Developer mode** (Settings) is for your own unsigned extensions and 
   - the app's commands for the start-up loader (status, probe, RAM try, install, remove, reading a try's report back), on the simulated camera;
   - the app's card writer (`apps/desktop/src-tauri/src/card.rs`): the person's card key, and every card held to `catalogue.py card` on its generated cases (`catalogue.py card-vectors`);
   - the install rule (`apps/desktop/src-tauri/src/trial.rs`, `src/lib/setup.ts`): a try's final report judged, a try that worked kept on the computer, an install refused without it and the report's link; the Setup screen in the browser preview;
-  - the whole-loader emulation on each body's own files (`loader/emu/`): the RAM-only route of 1.8 on sixteen bodies;
+  - the whole-loader emulation on each body's own files (`loader/emu/`): loader 1.9's RAM-only and installed routes on all sixteen bodies (the A7 IV's, with the coprocessor writer, in the maintainers' working tree);
   - the loader's own interpreter applying a body's catalogue card on that body's files, with no other tree (`loader/tests/test_records.py`: A7 IV, A7C II, A7S III);
   - the Windows driver install.
 - **Run on a camera** (an A7 IV on firmware 6.02, Windows with Zadig's driver; `loader/DESIGN.md` 26.3 to 26.6 and 31.1):
@@ -90,7 +90,7 @@ The app's **Developer mode** (Settings) is for your own unsigned extensions and 
 - **Not yet:**
   - Applying RAM patches, the Card bundle and Keys screens are still demo screens, and some option lists are still typed in.
   - No release is tagged yet, so no catalogue file has shipped signed by the release key ([RELEASING.md](RELEASING.md)). The installers are not code-signed: each release lists their SHA-256.
-  - Not run on a camera: the WinUSB route, macOS or Linux, the Pico patcher, any extension, and the start-up loader on any body but the A7 IV (fifteen more have its RAM-only try, emulated).
+  - Not run on a camera: the WinUSB route, macOS or Linux, the Pico patcher, any extension, the start-up loader on any body but the A7 IV (loader 1.9 brings the install to the fifteen others, emulated only; on the A7 IV 1.9 runs installed since 17 December 2026).
   - A feature whose modules a camera applied, but whose effect on that camera nobody has reported yet, stays `test` there.
 
 Each part's own README says exactly what has run and what hasn't.

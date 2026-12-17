@@ -6,7 +6,8 @@
 Run as ROOT in WSL inside `unshare -m -p --fork`, in the sandbox of sandbox.py (the body's own initrd, Sony's fserr.sh, the stand-in
 for the camera application with the body's own files mapped, a trace taken by the kernel):
     python3 inner.py <work folder> <kit folder> <initrd root> <fserr.sh> <sys folder>
-The cases are those of the RAM-only route (a body whose coprocessor facts are not read, so no coprocessor case):
+The cases are those of the RAM-only route here, then the installed route's (installed.py), for a body whose coprocessor facts are
+not read (so no coprocessor case). The RAM-only route's:
   the starter and the two put parts, the real libraries: no key, the key from its field, the process id handed over, a gate that is
   not this build's, a second try in one battery session;
   the RAM-only gate with each card of cards.py: what it applies (its memory then compared byte for byte by emu.py), a second gate in
@@ -52,7 +53,7 @@ VER = E.PINS["version"]
 CASES = json.loads((NBIN / "cases.json").read_text())
 STAYS = "This gate stays for the battery session: after each switch-on it puts back the "
 BOTH = ("count", "klog")
-CUR = {"flags": {}, "signs": BOTH}
+CUR = {"flags": {}, "signs": BOTH, "pid": 514}                          # pid: the stand-in's process id (514 unless a case moves it)
 ok = E.ok
 
 
@@ -122,7 +123,9 @@ def power_switch(hold=2.0, signs=None, lag=0.6):
 
 
 # ---------------------------------------------------------------------------------------------------------------- the stand-in and the gate
-def start_app():
+def start_app(pid=514):
+    """The stand-in for the camera application, at process `pid` of the sandbox (the next process number after pid - 1)."""
+    CUR["pid"] = pid
     shutil.copy(NBIN / "pages.bin", E.SYS / "emu/pages.bin")
     (E.SYS / "emu/cp_pages.bin").write_bytes(b"")                       # no coprocessor model: its facts are not read for this body
     for n in ("cp_now.bin", "cpw_jobs", "cpw_writes", "fake_im.txt", "cpw_log", "cpw_off", "monitor_off"):
@@ -132,7 +135,7 @@ def start_app():
     for n, v in CUR["flags"].items():
         (E.SYS / "emu" / n).write_text("%s\n" % v)
     log = E.SYS / "emu/fake_im.txt"
-    (E.SYS / "proc/sys/kernel/ns_last_pid").write_text("513")
+    (E.SYS / "proc/sys/kernel/ns_last_pid").write_text("%d" % (pid - 1))
     app = subprocess.Popen(["chroot", str(E.SYS), "/emu/stand_in"])
     end = time.time() + 20
     while time.time() < end and not (log.exists() and "ready:" in log.read_text()):
@@ -141,8 +144,10 @@ def start_app():
 
 
 def gate_running():
+    """The gates running: the RAM-only gate and the installed one (the power switch holds both)."""
     E.reap()
-    return [p for p in E.ns_pids() if (E.comm(p) == "al_ram.gate" or "al_ram.gate" in E.cmdline(p)) and E.state(p) not in ("Z", "X", "?")]
+    return [p for p in E.ns_pids() if (E.comm(p) in ("al_ram.gate", "al.gate") or any(g in E.cmdline(p) for g in ("/tmp_wbshd/al_ram.gate", "/tmp_wbshd/al.gate")))
+            and E.state(p) not in ("Z", "X", "?")]
 
 
 def wait_for(cond, limit, step=0.25):
@@ -155,7 +160,7 @@ def wait_for(cond, limit, step=0.25):
 
 
 def mem(addr, n):
-    with open(E.SYS / "proc/514/mem", "rb", 0) as f:
+    with open(E.SYS / "proc" / str(CUR["pid"]) / "mem", "rb", 0) as f:
         f.seek(addr)
         return f.read(n)
 
@@ -550,6 +555,9 @@ def run_all():
         tr += run_ram()
     if not only or "switch" in only:
         tr += run_switch()
+    if not only or any(x in only for x in ("installed", "rules", "torn")):
+        import installed                                                    # the installed route's cases (they use this script's helpers)
+        tr += installed.run(only)
     probs = ram_trace_problems(tr)
     n = sum(1 for t in tr if t[1].endswith("al_ram.gate"))
     ok(n and not probs, "the trace: the RAM-only gate wrote the RAM disk and the camera application's memory only (%d calls; no exec, no mount, "

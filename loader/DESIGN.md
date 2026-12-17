@@ -2619,3 +2619,154 @@ start a cold boot with the dial on stills. The card went between the camera and 
 
 ArcaneLantern Boot 1.8 is installed on the owner's A7 IV with the app's card key. Cards signed with his earlier key (card 11) no
 longer apply there; the app's do. Uninstall it before any firmware update, settings reset or service command.
+
+## 32. Loader 1.9: the camera's facts are written at the install (2026-12-17; emulated on all sixteen bodies, run on the owner's A7 IV the same day: 32.3)
+
+The owner's rule for installs with the app (RULES.md section 5) opens Install for a person once their own RAM-only try worked,
+they marked it working and they sent the report. Up to 1.8 the installed gate had two facts of its body built in, which only a
+camera gives: the camera application's process id and the card driver's nodes (Rule A waits for them). They were read on the A7 IV
+alone, so the fifteen other bodies had the RAM-only route only, and a person's report would have had to wait for a new build in a
+catalogue update (31). The owner, 2026-12-17: Install is to open for every body once the person's report is in. 1.9 takes the two
+facts out of the build. The install library writes them from the camera itself.
+
+**The installed gate holds no camera's fact.** It reads them from `/etc/alboot/facts`: one line `pid N`, then one to eight lines
+`marker NAME`, under 512 bytes in all. A sound file has an id of 2 to 32767 with no leading zero, and markers that are character
+nodes of `/dev` named `mmc...-char` (9 to 32 characters of a-z, 0-9 and `-`); nothing else, nothing after. The gate reads it after
+Sony's check and after it has checked `/etc` and the counters (step 3b), so a start that Rules A to C remove ends as before. Facts
+that are absent or not sound are a removal by Rule C, as a damaged counter is. Facts that name a process that is not the camera
+application now end the start with nothing done and nothing counted, and the loader stays: as 1.8 did when its built-in id was not
+the application. The report names the facts it read, and the status library shows the file.
+
+**The install library writes them.** It has a process-id field, as it has a key field: a mark, then 16 bytes (the id, 4 bytes
+little-endian, and twelve zero bytes). The app writes into it the id of the camera application that this camera's own RAM-only try
+named in its report (the line `camera application: process N, im.elf, parent 1`). On the camera the library:
+
+1. refuses an empty field (NOT DONE: no id);
+2. where the body's id was read on a camera and is in its `platform.json` (the A7 IV: 514), refuses any other id;
+3. checks that the process is the camera application now, named `im.elf`, child of process 1: the same id at two starts, the try's
+   and the install's;
+4. reads the character nodes of `/dev` named `mmc...-char` (the card driver's), and refuses when there is none;
+5. writes the facts with the gate, the key and the hook, before the load line, and reads them back.
+
+Any refusal writes nothing and makes no claim. Uninstall removes the facts, and a removal by the rules does too.
+
+**The RAM-only gate is unchanged.** Its starter hands it the id; its markers come from `platform.json` (the A7 IV's three, none on
+the other bodies, where Rule A is not part of a RAM-only try).
+
+**Why those markers.** On all sixteen bodies the card driver's module (`kmod/devno.ko` in the main image) names the same nodes:
+`mmca`, `mmca-char`, `mmcaa` to `mmcad`, and the same for `mmcb` and `mmcc`. The character nodes are `mmca-char`, `mmcb-char` and
+`mmcc-char`, the three read on the A7 IV camera. That is read in the files of fifteen bodies, not on their cameras.
+
+**Build, app and catalogue.**
+- `build.py` makes the whole route for every body. The installed gate's bytes name no process and no marker (checked: no
+  `/proc/<digits>`, no marker name), and only the install library carries the process-id field. On the A7 IV the installed gate
+  is the same bytes with or without the body's facts in `platform.json`.
+- `tools/alb.py setpid` and `alpk_bundle::key::set_pid` write the field; each is tested to change those 4 bytes and nothing else.
+- The app: a try is judged worked only when its report names the camera application's process. `tries.json` keeps the id with the
+  try, the install rule hands it on, and the core writes it into the install library (and refuses without one). A try kept by app
+  0.2.0 has no id: Install asks for a new RAM-only try. A typed developer key goes with a typed id.
+- The catalogue offers Install on a body once a build of 1.9 or later passed the whole emulation on that body's files, the
+  installed route included (`catalogue.py`, `installs_on_any_camera`). Before 1.9 it took the compiled facts.
+
+### 32.1 What 1.9 does not know yet
+
+- **The id at a power-on start.** The try and the install read the id at USB starts; the installed gate checks it at power-on
+  starts. On the A7 IV both are 514 (the camera starts from a saved image). On the other fifteen bodies it is not proven. If they
+  differ there, the installed loader does nothing at power-on: its report says that process N is not named im.elf with parent 1,
+  nothing is counted, and the status read shows that report. Remove it then. The first install on each body answers this.
+- **The card driver's nodes without a card.** The install reads them in USB mode, with the card in. `devno.ko` makes them when the
+  driver loads, so they should be there without a card too; on the fifteen bodies that is not seen on a camera. If a body made
+  them only with a card, a start without one would not be judged by Rule A (the gate says so and counts nothing). The loader would
+  then not remove itself after two starts with no card. Rules B and C, the status read and Remove are unchanged.
+
+### 32.2 The emulation (2026-12-17)
+
+- **Fifteen bodies, here** (`loader/emu/`, with the new `installed.py`): every one passed, 119 or 120 checks each (a body with no
+  PAL menu module has one reference check fewer), eight at a time. Each wrote its list, `expected_1.9_c1f47589.json`, with its result
+  beside it.
+- **The A7 IV, in the maintainers' working tree** (the coprocessor writer and the A7 IV's own cases since 1.4, with 1.9's added):
+  ALL PASS, 111 checks. Among them:
+  - the install library carries one empty process-id field, and writing an id changes its 4 bytes only;
+  - the body's build without its facts in `platform.json` has the whole route, and its installed gate is the same bytes;
+  - the four refusals of the install (no id, id 731 where the body's is 514, no camera application, no card-driver node);
+  - the facts written, read back and shown by the status library, and named in the gate's report at every start;
+  - damaged facts (absent, empty, a marker that is not the card driver's) removed before the card is read;
+  - facts naming 731 while the application is 514: nothing done, nothing counted, the loader stays.
+
+  Its list was written from the build that passed, and a fresh build is the same bytes.
+- **Two faults on the way, neither in the loader.**
+  - The emulation's "card node with nothing readable" was loop device 7:250. Opening it makes the kernel create that loop device;
+    with runs in parallel, another body's `losetup -f` then attached its card to it. The case read a card and failed on four
+    bodies. The node is now block device 240:0, a major set aside for local use with no driver behind it, in both harnesses.
+  - The A7 IV's first run used a kit built before the last change to `algate.c`. Run again on a fresh build, it passed (the two
+    cases of the kernel's signs of a sleep that failed in the first run among them).
+- **The packed builds.** `build_all.py` packs all sixteen bodies, each the same bytes as its list, all with the installed route.
+  The 1.8 lists are in each body's `earlier/`; the 1.8 results stay where the catalogue's run records name them.
+- **The app and the catalogue.** Core: 47 tests (one checks that, of the packed files, only the install library has a
+  process-id field, and it is empty), clippy and fmt. Interface: 209 tests. Catalogue: 229 tests (one pinned the A7 IV's offered build to 1.8; it now reads the current build from `core_build.json` and checks that the install is offered). The catalogue now offers
+  Install on all sixteen bodies, and its content changed, so the release key signs it again for the next release.
+
+RULES.md section 5 still says that a body whose installed build needs facts only a camera gives waits for a first report and a
+catalogue update. With 1.9 no body waits; that paragraph is the owner's to change.
+
+ArcaneLantern Boot 1.9 runs installed on the owner's A7 IV since 2026-12-17 (32.3). It has not run on any other body.
+
+### 32.3 On the camera (A7 IV, 2026-12-17): from 1.8 to 1.9 through the app
+
+On the owner's word, from the full app's "Set up the loader" screen (Windows, Zadig's driver), the CFexpress card in slot 1, every
+start a cold boot with the dial on stills. The card went between the camera and a card reader for each write.
+
+- **Status, then the remove (20:09, 20:12).** 1.8 was installed with the app's card key, and its gate had applied card sequence 3
+  at that start (10 of 11, the PAL menu skipped). 1.9's status library read that install: the gate and the hook not this build's
+  (they are 1.8's), the key the app's, no facts. The first Remove found the camera between USB modes after the status session and
+  sent nothing (as in 31.1); a minute later 1.9's remove library (4,568 bytes) deleted the load line first, then the counters
+  folder, the gate, the key, the hook and `/etc/alboot`, each with code 0. There was no facts file, and a file the remove does
+  not find is passed over. So 1.9's Remove takes off a 1.8 install.
+- **A fault on the screen, fixed.** The Setup screen still ticked "Your own RAM-only try worked" on the try of 2026-12-16, which
+  the interface of app 0.2.0 kept without a process id, and so it offered Install. The core would have refused (`install_allowed`:
+  a kept try without an id). The interface now holds a try to the same rule (`tryCounts` in `src/lib/setup.ts`: it worked and
+  names the camera application's process), and the item says to try in RAM once more (an interface test, 210 in all). A new
+  try card clears the old try, its mark and its link, as before.
+- **The try card** (card number 4, try-out, the same 11 modules) went over card 3, after the app had said what was there and asked.
+- **The try (20:19).** One session: parts 1 and 2, the starter (application process 514, parent 1; gate 982; the card key set from
+  the key field). The camera came back to Mass Storage by itself. The report, read back at 20:21: 1.9's RAM-only gate; "camera
+  application: process 514, handed over by the starter ...; this body's fact is process 514: the same" and "camera application:
+  process 514, im.elf, parent 1, start time 164"; the installed loader not there; card 4, a try-out bundle signed by this
+  computer's key; INJECT; the loader's own coprocessor writer, 6 jobs; **applied 10, skipped 1 (ogmenu-pal-v7: the camera is
+  NTSC), of 11**; the minute stayed. Its probe lines name `/dev`'s card-driver character nodes: `mmca-char` 250:0, `mmcb-char`
+  250:1, `mmcc-char` 250:2. The app judged the try worked, and the core kept it in `tries.json` with the process id 514.
+- **The report and its link.** "It works: report it" opened the test report (Test result, Works); the owner sent it as issue 2 of
+  the app's repository and pasted its link. All four of Install's conditions held.
+- **The card for every start** (sequence 5, not try-out, the same 11 modules, three of them marked WAKE) went over try card 4.
+- **The install (20:33)**, after a cold boot and a status read (no load line, no `/etc/alboot`, no facts, no claim, no lock, no
+  gate; `/etc` 242 free clusters). The install library: the card key set from the key field; "the camera application's process id
+  at your RAM-only try: 514 (from the process-id field)"; "process 514 is the camera application now too (im.elf, parent 1): the
+  same id at two starts"; the card driver's nodes `/dev/mmca-char /dev/mmcb-char /dev/mmcc-char`; 28 clusters needed of 242; the
+  claim made; the gate and the hook on flash hash as built, the key on flash is the key field's, the camera's facts read back; the
+  load line written last and read back.
+- **After a battery pull** (status at 20:39): the load line this loader's; the gate (92,744 bytes) and the hook (6,552 bytes) this
+  build's; the key the app's; `/etc/alboot/facts`, 59 bytes: `pid 514` and the three markers; `/etc` 230 free; the gate running.
+  Its report: "the camera's facts (written at install, from this camera): process 514; card-driver markers /dev/mmca-char
+  /dev/mmcb-char /dev/mmcc-char"; "camera application: process 514, im.elf, parent 1, start time 164"; card sequence 5, signed by
+  this computer's key; applied 10, skipped 1 (the PAL menu), of 11; the minute; "the loader stays installed. This gate stays for
+  the battery session".
+- **USB at the first exchange (not the loader).** Twice a status read after a cold boot stopped in its first exchange, the
+  ready check (TEST UNIT READY, INQUIRY), on Zadig's driver: its reads failed with Windows' "a device attached to the system is
+  not functioning", and every later session's first write timed out, until the cable was plugged in again; nothing but the
+  ready check was sent. The first time the camera was stock, with no loader installed, so it is the USB link, not the loader.
+  **Handled since 2026-12-17 (app, not yet met on a camera):** when the first exchange fails at the USB level, the engine
+  (`usb::msc::identify_or_reset`, used by every model query) makes the resets Windows' own mass-storage driver makes in that
+  case, each followed by the same ready check once: bulk-only mass storage's reset recovery (its class reset, request type
+  0x21, request 0xFF, then a cleared halt on both bulk endpoints), then a USB port reset (libusb-win32's `usb_reset`: the
+  camera enumerates again, as at a replug, and is opened again within 10 s). Neither is a command to the camera's software,
+  and nothing after the first exchange is ever tried again. If the camera still does not answer, the job stops: "Only the
+  ready check and the USB resets were sent: nothing on the camera was changed. Unplug the USB cable, plug it in again, wait a
+  few seconds, then try again." Through WinUSB, IOKit or usbfs (nusb) only the first reset is made. The steps show in the
+  run's log as they happen. Six engine tests on a camera that stalls the way this one did.
+
+What this settles of 32.1, on the A7 IV only: the camera application's id at a power-on start is the try's (514), read from the
+facts and no longer built in. The card was in its slot at each start, so this run says nothing new about the nodes without a
+card. On the fifteen other bodies both points stay open until the first install there.
+
+ArcaneLantern Boot 1.9 is installed on the owner's A7 IV with the app's card key, card sequence 5 on the camera. Uninstall it
+before any firmware update, settings reset or service command.

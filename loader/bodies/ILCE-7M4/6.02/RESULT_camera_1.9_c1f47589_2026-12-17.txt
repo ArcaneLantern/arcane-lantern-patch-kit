@@ -1,0 +1,11 @@
+camera run, 2026-12-17, ILCE-7M4 6.02, the owner's camera: NTSC, CFexpress card in slot 1, dial on stills at every start; Windows, Zadig's libusb-win32 driver
+NOTE  build alboot 1.9 c1f47589f24da1952bff608077f8a2f6; app 0.2.0 with loader 1.9 (the full app's Set up the loader screen); loader/DESIGN.md 32.3
+RAN   status: 1.8 installed with the app's card key; then Remove with 1.9's library: the load line first, then the counters, the gate, the key, the hook and /etc/alboot, each with code 0 (no facts file; a file the remove does not find is passed over)
+RAN   RAM-only try, card 4 (try-out, 11 modules), cold start: the starter handed over process 514 (im.elf, parent 1); INJECT; the loader's coprocessor writer, 6 jobs; applied 10, skipped 1 (ogmenu-pal-v7: the camera is NTSC), of 11; the camera application stayed up 60 s; the app judged the try worked and kept it with process 514
+RAN   report of the try (the app's test report, result Works): https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/2
+RAN   install through the app's rule (the card for every start: sequence 5, the same 11 modules, 3 marked WAKE), cold start: process 514 is im.elf with parent 1 again (the same id at two starts); the card driver's nodes /dev/mmca-char /dev/mmcb-char /dev/mmcc-char; the facts written and read back; the gate and the hook on flash hash as built; the load line written last and read back
+RAN   power-on start after a battery pull: the installed gate read /etc/alboot/facts (process 514, three markers); card sequence 5: applied 10, skipped 1 (the PAL menu), of 11; the camera application stayed up 60 s: try notes cleared; the loader stays installed
+RAN   switch-off and switch-on with the battery in: switch-on 1 seen (the kernel log's clock went back); the 3 modules marked WAKE put back; the try note taken then was cleared 60 s later (status reads at 20:59 and 21:02)
+NOTE  "applied" is the camera's own word that each module's writes landed; what each feature does was not checked in this run
+NOT   a start with no card (Rule A on the facts' markers), a start with the dial on MOVIE, a PAL start
+RESULT works on this body: the RAM-only try, its report, the install from the camera's own facts, a power-on start and a switch-on

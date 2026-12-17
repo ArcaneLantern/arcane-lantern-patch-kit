@@ -7,7 +7,9 @@
 
 //! The two SCSI commands the kits send in Mass Storage mode, over bulk-only transport: TEST UNIT READY and INQUIRY.
 
+use crate::transport::LinkReset;
 use crate::{Error, Transport};
+use std::time::Duration;
 
 pub const CBW_SIZE: usize = 31;
 pub const CSW_SIZE: usize = 13;
@@ -25,6 +27,13 @@ pub fn cbw(command: &[u8], data_len: u32, read: bool) -> Vec<u8> {
     b.resize(CBW_SIZE, 0);
     b
 }
+
+/// Bulk-only mass storage's class reset (the specification's "Bulk-Only Mass Storage Reset"): request type 0x21 (host
+/// to device, class, recipient interface), request 0xFF, value 0, index 0 (interface 0), no data. The first half of
+/// [`LinkReset::MassStorage`]; the request, value and index are fixed here, never taken from anywhere else.
+pub const MASS_STORAGE_RESET: (u8, u8, u16, u16) = (0x21, 0xFF, 0, 0);
+/// The pause after a link reset before the ready check is sent again.
+pub const RESET_SETTLE: Duration = Duration::from_secs(1);
 
 fn status(t: &mut dyn Transport) -> Result<(), Error> {
     let csw = t.read(CSW_SIZE)?;
@@ -120,9 +129,65 @@ pub fn identify(t: &mut dyn Transport) -> Result<Inquiry, Error> {
     })
 }
 
+/// [`identify`], the first exchange of a session, made once more after each of the two USB link resets
+/// ([`LinkReset`]) when it fails at the USB level. After a cold start an A7 IV on Zadig's driver has stalled this first
+/// exchange and then let nothing through until its cable was plugged in again (`loader/DESIGN.md` 32.3); Windows' own
+/// mass-storage driver makes these resets in that case. Only a USB failure here leads to a reset: an answer the protocol
+/// does not allow stops as before. If the camera still does not answer, the session stops and says what to do. `say`
+/// gets each step as it happens.
+pub fn identify_or_reset(
+    t: &mut dyn Transport,
+    say: &mut dyn FnMut(String),
+) -> Result<Inquiry, Error> {
+    let first = match identify(t) {
+        Err(Error::Transport(e)) => e,
+        other => return other,
+    };
+    say(format!(
+        "The camera did not answer the first USB exchange ({first}). Only the ready check was sent; the app resets the \
+         USB link and asks again"
+    ));
+    let mut seen = vec![format!("at first: {first}")];
+    for how in [LinkReset::MassStorage, LinkReset::Port] {
+        if let Err(e) = t.reset_link(how) {
+            say(format!("Could not make {}: {}", how.what(), e.text()));
+            seen.push(format!("{}: {}", how.what(), e.text()));
+            continue;
+        }
+        say(format!("Made {}; asking the camera again", how.what()));
+        std::thread::sleep(RESET_SETTLE);
+        match identify(t) {
+            Ok(who) => {
+                say(format!("The camera answered after {}", how.what()));
+                return Ok(who);
+            }
+            Err(Error::Transport(e)) => {
+                say(format!("No answer after {}: {e}", how.what()));
+                seen.push(format!("after {}: {e}", how.what()));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Err(Error::Stopped(format!(
+        "The camera did not answer over USB, even after the app reset the USB link ({}). Only the ready check and the \
+         USB resets were sent: nothing on the camera was changed. Unplug the USB cable, plug it in again, wait a few \
+         seconds, then try again.",
+        seen.join("; ")
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mass_storage_reset_is_the_bulk_only_class_request() {
+        let (request_type, request, value, index) = MASS_STORAGE_RESET;
+        assert_eq!(request_type & 0x80, 0, "host to device");
+        assert_eq!((request_type >> 5) & 3, 1, "class");
+        assert_eq!(request_type & 0x1F, 1, "recipient: interface");
+        assert_eq!((request, value, index), (0xFF, 0, 0));
+    }
 
     #[test]
     fn the_command_block_is_31_bytes_as_pmca_re_packs_it() {

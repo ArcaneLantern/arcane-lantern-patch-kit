@@ -1,0 +1,69 @@
+{
+ "$comment": "What loader/build.py must make for this body, byte for byte: sizes and SHA-256 of version 1.9. Written by loader/emu/emu.py after the whole emulation passed on the body's own files (RESULT_emu_1.9_c1f47589.txt beside it). No key is built in.",
+ "build": "alboot",
+ "version": "1.9",
+ "build_id": "c1f47589f24da1952bff608077f8a2f6",
+ "core_api": 4,
+ "files": {
+  "algate": {
+   "size": 91096,
+   "sha256": "590d0a0e5f0c54993e233a91e28065ba24be7a22ebb8d652d242896503665c27"
+  },
+  "algate_ram": {
+   "size": 94672,
+   "sha256": "b5e7650532e54f8c07caf5bb25936aff2d175c8e656fe9a2cfc05b452c92b3a5"
+  },
+  "alhook.so": {
+   "size": 6552,
+   "sha256": "948a9efb1acc7908524b694e24fc09b2e1a5231babd81498722b0d1291fc785e"
+  },
+  "alhook_broken.so": {
+   "size": 6464,
+   "sha256": "2f9dcb034687ea8d181128a4002041cfad10df4959a5ba31c1625d553820962a"
+  },
+  "cpw.bin": {
+   "size": 744,
+   "sha256": "1cb8db6991823c71d14a146ed335c38d0038dc8fe8f7df5e3a45da762ad2569d"
+  },
+  "inject_stub.bin": {
+   "size": 192,
+   "sha256": "f34b803dcef6b2082b610235024ce369dc74328a026c9b800470506117a0ebc1"
+  },
+  "libJit_alinst.so": {
+   "size": 19744,
+   "sha256": "a82f82405bddc426790a72e57fa92f741cc04730b369a9fcd6034fe1a084ddf9"
+  },
+  "libJit_alprobe.so": {
+   "size": 9376,
+   "sha256": "131f679861b46e01c51220649aca0c9e5ce83cc7a575842ec66b2bac46b9353d"
+  },
+  "libJit_alput1.so": {
+   "size": 49440,
+   "sha256": "6a47a09449c9fc3581ccc98003a50a25d8f9cc5f20f60b30772ac8f6e2d787a3"
+  },
+  "libJit_alput1_ram.so": {
+   "size": 51224,
+   "sha256": "34aef5715177ced37e3e7d6d79093e394e804de96a74ba0ddfd1b4e6732d2234"
+  },
+  "libJit_alput2.so": {
+   "size": 51200,
+   "sha256": "c3962c0cc6118eabd4f52e4118a2a18efb941c8fd951a017241f74402ff06379"
+  },
+  "libJit_alput2_ram.so": {
+   "size": 52984,
+   "sha256": "0f6d43b3196ad98c77db737de3e634d1c6ae5672175f5b91d5d6f0f644b1f61e"
+  },
+  "libJit_alstart.so": {
+   "size": 8936,
+   "sha256": "aaa2877fc0930236358ecc9b77125eb4d9e7d19eccfb6573163a267485825dd1"
+  },
+  "libJit_alstat.so": {
+   "size": 9400,
+   "sha256": "bd0a2408e15a982a60eb919a589d37484d125581b72d96a4616fc526067bce6d"
+  },
+  "libJit_aluninst.so": {
+   "size": 4568,
+   "sha256": "d6f75cec1e9f92dd047485b0e0492f31fccbb7a7f656d6610f60f68ac81d6d3e"
+  }
+ }
+}

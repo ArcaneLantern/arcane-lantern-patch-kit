@@ -15,6 +15,7 @@
                                                        RAM-only starter libJit_alstart.so, the install library libJit_alinst.so, the
                                                        status library libJit_alstat.so
   python -B alb.py getkey  <library>                   which card key a library holds (its key id), or that it holds none
+  python -B alb.py setpid  <install library> <id> -o <out.so>   the camera application's process id into its process-id field
 
 The same input gives the same bytes. The layout is loader/core/alb_format.h; tests/test_alb.py proves this file and the camera-side C
 (core/alb.c) agree on it, on sound files and on damaged ones. This file needs nothing beyond Python's own library: the Ed25519 here
@@ -620,6 +621,35 @@ def get_key(lib):
     return pub if any(pub) else None
 
 
+# THE PROCESS-ID FIELD (loader 1.9): the install library carries one, 16 bytes of mark then the camera application's process id (4
+# bytes, little-endian) and 12 zero bytes, zero as built. The app writes the id of that camera's own RAM-only try that worked (its
+# report names it); the library checks on the camera that the process of that id is the camera application then too.
+PID_FIELD_MARK = bytes.fromhex("bf4d303bc8b2503de4470c8976b5223c")
+
+
+def pid_field(lib):
+    """Where an install library's process id goes (the offset of its 16 bytes in the file). The mark must be there exactly once."""
+    k = lib.find(PID_FIELD_MARK)
+    if k < 0 or lib.find(PID_FIELD_MARK, k + 1) >= 0 or k + 32 > len(lib):
+        raise ValueError("not a library with one process-id field (its mark is there %d times)" % lib.count(PID_FIELD_MARK))
+    return k + 16
+
+
+def set_pid(lib, pid):
+    """The install library's bytes with the process id `pid` (2 to 32767) in its process-id field; nothing else changes."""
+    if not isinstance(pid, int) or not 2 <= pid <= 32767:
+        raise ValueError("a process id from 2 to 32767")
+    at = pid_field(lib)
+    return lib[:at] + struct.pack("<I", pid) + bytes(12) + lib[at + 16:]
+
+
+def get_pid(lib):
+    """The process id in an install library's field, or None when it holds none (all zero, as the kit ships it)."""
+    at = pid_field(lib)
+    v = struct.unpack_from("<I", lib, at)[0]
+    return v if v and not any(lib[at + 4:at + 16]) else None
+
+
 # ---------------------------------------------------------------- command line
 def main(argv):
     if len(argv) >= 2 and argv[0] == "keygen":
@@ -671,6 +701,17 @@ def main(argv):
         if get_key(out.read_bytes()) != pub:
             raise SystemExit("STOP: %s did not read back with the key" % out)
         print("%s: the library with card key %s in its key field" % (out, key_id(pub).hex()))
+        return 0
+    if len(argv) >= 5 and argv[0] == "setpid" and "-o" in argv:
+        try:
+            lib = set_pid(Path(argv[1]).read_bytes(), int(argv[2]))
+        except ValueError as e:
+            raise SystemExit("STOP: %s: %s" % (argv[1], e))
+        out = Path(argv[argv.index("-o") + 1])
+        out.write_bytes(lib)
+        if get_pid(out.read_bytes()) != int(argv[2]):
+            raise SystemExit("STOP: %s did not read back with the process id" % out)
+        print("%s: the install library with process id %s in its process-id field" % (out, argv[2]))
         return 0
     if len(argv) >= 2 and argv[0] == "getkey":
         try:

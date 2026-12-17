@@ -7,8 +7,9 @@
 
 //! The native way in, through nusb: WinUSB on Windows, IOKit on macOS, usbfs on Linux.
 
+use super::msc::MASS_STORAGE_RESET;
 use super::TIMEOUT;
-use crate::transport::vendor_request_allowed;
+use crate::transport::{vendor_request_allowed, LinkReset};
 use crate::{Error, Transport};
 use nusb::descriptors::TransferType;
 use nusb::transfer::{Buffer, Bulk, ControlOut, ControlType, Direction, In, Out, Recipient};
@@ -141,5 +142,42 @@ impl Transport for NativeTransport {
 
     fn product_id(&self) -> u16 {
         self.pid
+    }
+
+    /// The mass-storage reset only (the class request with fixed bytes, then a cleared halt on both bulk endpoints):
+    /// nusb makes no port reset on Windows, and this connection keeps no device handle for one elsewhere, so a camera
+    /// that still does not answer is unplugged and plugged in again by hand.
+    fn reset_link(&mut self, how: LinkReset) -> Result<(), Error> {
+        match how {
+            LinkReset::MassStorage => {
+                // Request type 0x21: host to device, class, recipient interface.
+                let (_, request, value, index) = MASS_STORAGE_RESET;
+                self.iface
+                    .control_out(
+                        ControlOut {
+                            control_type: ControlType::Class,
+                            recipient: Recipient::Interface,
+                            request,
+                            value,
+                            index,
+                            data: &[],
+                        },
+                        TIMEOUT,
+                    )
+                    .wait()
+                    .map_err(|e| usb("mass-storage reset", e))?;
+                self.ep_in
+                    .clear_halt()
+                    .wait()
+                    .map_err(|e| usb("clearing the bulk-in endpoint", e))?;
+                self.ep_out
+                    .clear_halt()
+                    .wait()
+                    .map_err(|e| usb("clearing the bulk-out endpoint", e))
+            }
+            LinkReset::Port => Err(Error::Transport(
+                "this connection makes no port reset".into(),
+            )),
+        }
     }
 }

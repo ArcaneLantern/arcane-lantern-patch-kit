@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { RunEvent } from "@/stubs/types";
-import { isCardKey, LOADER_STEPS, loaderJobWrites, loaderRunner, type LoaderEvent, type LoaderOutcome, outcomeReport, statusFacts } from "./loader";
+import { isAppPid, isCardKey, LOADER_STEPS, loaderJobWrites, loaderRunner, type LoaderEvent, type LoaderOutcome, outcomeReport, statusFacts } from "./loader";
 
 const STATUS = [
   "readcheck 1 level 1",
@@ -35,6 +35,11 @@ describe("the loader's jobs", () => {
     expect(isCardKey("0".repeat(64))).toBe(false);
     expect(isCardKey("ab".repeat(31))).toBe(false);
     expect(isCardKey("zz".repeat(32))).toBe(false);
+  });
+
+  it("take a process id from 2 to 32767, as the install library does", () => {
+    for (const ok of ["514", " 731 ", "2", "32767"]) expect(isAppPid(ok)).toBe(true);
+    for (const bad of ["", "0", "1", "0514", "32768", "123456", "51x", "-5"]) expect(isAppPid(bad)).toBe(false);
   });
 });
 
@@ -145,10 +150,13 @@ describe("the loader runner", () => {
   it("sends the report's link with an install only, and logs the try's verdict", async () => {
     const link = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/12";
     const { calls } = await runOnce({ job: "install", model: "ILCE-7M4", firmware: "6.02", reportLink: ` ${link} ` }, OUTCOME);
-    expect(calls[0].args.request).toEqual({ job: "install", model: "ILCE-7M4", firmware: "6.02", cardKey: null, reportLink: link });
+    expect(calls[0].args.request).toEqual({ job: "install", model: "ILCE-7M4", firmware: "6.02", cardKey: null, reportLink: link, appPid: null });
+    // Developer mode: a typed key and the process id the try's report names go with the install.
+    const typed = await runOnce({ job: "install", model: "ILCE-7M4", firmware: "6.02", cardKey: "ab".repeat(32), appPid: 731 }, OUTCOME);
+    expect(typed.calls[0].args.request).toEqual({ job: "install", model: "ILCE-7M4", firmware: "6.02", cardKey: "ab".repeat(32), reportLink: null, appPid: 731 });
     const tried = await runOnce({ job: "try", model: "ILCE-7M4", firmware: "6.02", reportLink: link }, OUTCOME);
     expect(tried.calls[0].args.request).toEqual({ job: "try", model: "ILCE-7M4", firmware: "6.02", cardKey: null });
-    const verdict = { worked: true, keyId: "0011223344556677", ours: true, applied: 2, already: 0, skipped: 0, noSlot: 0, of: 2, modules: [], end: null, why: "applied 2 of 2" };
+    const verdict = { worked: true, keyId: "0011223344556677", ours: true, applied: 2, already: 0, skipped: 0, noSlot: 0, of: 2, appPid: 514, modules: [], end: null, why: "applied 2 of 2" };
     const { seen } = await runOnce({ job: "fetch", model: "ILCE-7M4", firmware: "6.02" }, { ...OUTCOME, steps: [], report: "algate 1.8 …\n", finalReport: true, verdict });
     expect(seen.flatMap((e) => (e.kind === "log" ? [e.line.slice(10)] : []))).toContain("The try worked: applied 2 of 2");
   });

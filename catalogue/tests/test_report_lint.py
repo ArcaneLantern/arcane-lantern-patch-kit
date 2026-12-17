@@ -25,8 +25,8 @@ URL = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/77"
 def issue(seen="It opens.", **change):
     b = {"format": "alreport/2", "spec": K.REPORT_SPEC, "app": "0.0.0", "build": "0" * 32, "kind": "test", "result": "works", "demo": False,
          "date": "2026-11-30", "model": "ILCE-7M4", "firmware": "6.02", "identity": "read", "video": "ntsc", "start": "stills",
-         "route": "ram", "items": [{"feature": "big6", "design": "big6_v1", "file": None, "outcome": "applied"}],
-         "loader": {"version": "1.8", "state": "ram"}}
+         "route": "card", "items": [{"feature": "big6", "design": "big6_v1", "file": None, "outcome": "applied"}],
+         "loader": {"version": "1.9", "state": "installed"}}
     b.update(change)
     return "### Result\n\nWorks\n\n### What you saw\n\n%s\n\n### The app's report\n\n```alreport\n%s\n```\n" % (seen, json.dumps(b))
 
@@ -49,6 +49,22 @@ class Lint(CatalogueCopy):
         found = L.lint(issue(items=items), URL)
         self.assertIn("| big6 | big6_v1 | not put in place | doesn't work |", L.comment(found))
         self.assertIn("result: fails", L.labels_of(found))
+
+    def test_a_ram_only_try_counts_for_the_loader_only(self):
+        b = K.emulated_builds("ILCE-7M4", "6.02")[-1]
+        found = L.lint(issue(route="ram", loader={"version": b["version"], "build": b["build_id"], "state": "ram"}), URL)
+        self.assertTrue(found["ok"])
+        self.assertEqual(L.labels_of(found), ["camera: ILCE-7M4", "firmware: 6.02", "route: ram", "loader: %s" % b["version"],
+                                              "result: works"])
+        text = L.comment(found)
+        self.assertIn("the start-up loader's RAM-only try (loader %s), which works." % b["version"], text)
+        self.assertIn("It counts for the loader on this camera.", text)
+        self.assertIn("| big6 | not said | big6_v1 | put in place |", text)
+        self.assertNotIn("| works |", text)
+
+    def test_a_ram_only_try_without_a_build_needs_a_look(self):
+        found = L.lint(issue(route="ram", loader={"version": "1.9", "state": "ram"}), URL)
+        self.assertEqual((found["ok"], L.labels_of(found)), (False, ["report: needs a look"]))
 
     def test_no_block_asks_for_it(self):
         found = L.lint("### What you saw\n\nIt works!\n", URL)
@@ -75,7 +91,10 @@ class Lint(CatalogueCopy):
         before = sorted(str(p) for p in self.root.rglob("*"))
         L.lint(read(REPORTS / "test_v2_issue.md"), URL)
         L.lint(issue(), URL)
+        b = K.emulated_builds("ILCE-7M4", "6.02")[-1]
+        L.lint(issue(route="ram", loader={"version": b["version"], "build": b["build_id"], "state": "ram"}), URL)
         self.assertEqual(before, sorted(str(p) for p in self.root.rglob("*")))
+        self.assertEqual([], sorted(p.name for p in (self.repo / "loader/bodies/ILCE-7M4/6.02").glob("RESULT_camera_*_2026-11-30*")))
 
 
 class TheIssuesTextIsData(CatalogueCopy):

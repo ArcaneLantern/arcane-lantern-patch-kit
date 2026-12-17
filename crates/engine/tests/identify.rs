@@ -5,6 +5,7 @@
 //! GetDeviceInfo in PC Remote. Each fake answers only the packets the query may send and fails the test on any
 //! other, so these tests also show that nothing else leaves. The answers are built from the A7 IV's (CT1).
 
+use alpk_engine::transport::LinkReset;
 use alpk_engine::usb::modelinfo::{
     self, ask_model, command_block, query_model, request, ModelAnswer, BUFFER, SENSE_BUSY,
 };
@@ -220,6 +221,187 @@ fn a_device_that_is_not_a_sony_camera_gets_nothing_more() {
     let e = query_model(&mut cam).unwrap_err();
     assert!(matches!(e, Error::Refused(_)));
     assert_eq!(cam.sent, ["TEST UNIT READY", "INQUIRY", "INQUIRY"]);
+}
+
+// ------------------------------------------------------------------------------- a first exchange with no answer
+
+/// The camera of `loader/DESIGN.md` 32.3, as the first failed session saw it: after a cold start it takes every command
+/// block and every write, and every read fails, until the link reset `heals` clears it. Resets go into `sent` beside the
+/// lost writes and the commands, so each test sees the whole order.
+struct StalledCam {
+    cam: MscCam,
+    stalled: bool,
+    heals: Option<LinkReset>,
+    can_reset: bool,
+    /// Healthy at first; stalls at the model query's command block instead.
+    stall_at_model_query: bool,
+}
+
+impl StalledCam {
+    fn new(heals: Option<LinkReset>) -> Self {
+        StalledCam {
+            cam: MscCam::new(),
+            stalled: true,
+            heals,
+            can_reset: true,
+            stall_at_model_query: false,
+        }
+    }
+}
+
+impl Transport for StalledCam {
+    fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+        if !self.stalled && self.stall_at_model_query && data.len() == 31 && data[15] == 0x7A {
+            self.stalled = true;
+        }
+        if !self.stalled {
+            return self.cam.write(data);
+        }
+        self.cam.sent.push("lost".into());
+        Ok(())
+    }
+    fn read(&mut self, max_len: usize) -> Result<Vec<u8>, Error> {
+        if self.stalled {
+            return Err(Error::Transport(
+                "bulk read: libusb0-dll:err [_usb_reap_async] reaping request failed, win error: A device attached to the system is not functioning.".into(),
+            ));
+        }
+        self.cam.read(max_len)
+    }
+    fn vendor_out(&mut self, _: u8, _: u16, _: u16) -> Result<(), Error> {
+        panic!("a vendor request in a read-only query")
+    }
+    fn product_id(&self) -> u16 {
+        0x0DA5
+    }
+    fn reset_link(&mut self, how: LinkReset) -> Result<(), Error> {
+        if !self.can_reset {
+            return Err(Error::Transport("this connection cannot reset".into()));
+        }
+        self.cam.sent.push(format!("reset: {how:?}"));
+        if self.heals == Some(how) {
+            self.stalled = false;
+        }
+        Ok(())
+    }
+}
+
+const QUERY: [&str; 5] = [
+    "TEST UNIT READY",
+    "INQUIRY",
+    "INQUIRY",
+    "0x7A write",
+    "0x7A read",
+];
+/// One ready check on a stalled camera: TEST UNIT READY, REQUEST SENSE (its status read failed, which a camera that is
+/// not ready may give), INQUIRY, whose read stops it.
+const LOST_CHECK: [&str; 3] = ["lost", "lost", "lost"];
+
+#[test]
+fn a_first_exchange_with_no_answer_is_asked_again_after_the_mass_storage_reset() {
+    let mut cam = StalledCam::new(Some(LinkReset::MassStorage));
+    let (info, log) = query_model(&mut cam).unwrap();
+    assert_eq!(info.model, "ILCE-7M4");
+    let mut want = LOST_CHECK.to_vec();
+    want.push("reset: MassStorage");
+    want.extend(QUERY);
+    assert_eq!(cam.cam.sent, want);
+    assert!(
+        log.iter()
+            .any(|l| l.contains("did not answer the first USB exchange")
+                && l.contains("not functioning")),
+        "{log:?}"
+    );
+    assert!(
+        log.iter()
+            .any(|l| l.contains("answered after the mass-storage reset")),
+        "{log:?}"
+    );
+}
+
+#[test]
+fn the_port_reset_follows_when_the_mass_storage_reset_does_not_help() {
+    let mut cam = StalledCam::new(Some(LinkReset::Port));
+    let (info, log) = query_model(&mut cam).unwrap();
+    assert_eq!(info.model, "ILCE-7M4");
+    let mut want = LOST_CHECK.to_vec();
+    want.push("reset: MassStorage");
+    want.extend(LOST_CHECK);
+    want.push("reset: Port");
+    want.extend(QUERY);
+    assert_eq!(cam.cam.sent, want);
+    assert!(
+        log.iter()
+            .any(|l| l.contains("No answer after the mass-storage reset: bulk read")),
+        "{log:?}"
+    );
+    assert!(
+        log.iter()
+            .any(|l| l.contains("answered after the USB port reset")),
+        "{log:?}"
+    );
+}
+
+#[test]
+fn a_camera_that_never_answers_stops_with_the_replug_advice_and_no_sony_command() {
+    let mut cam = StalledCam::new(None);
+    let e = query_model(&mut cam).unwrap_err();
+    assert!(matches!(e, Error::Stopped(_)), "{e:?}");
+    let t = e.text();
+    assert!(t.contains("nothing on the camera was changed"), "{t}");
+    assert!(t.contains("Unplug the USB cable, plug it in again"), "{t}");
+    assert!(
+        t.contains("at first: bulk read") && t.contains("after the USB port reset: bulk read"),
+        "{t}"
+    );
+    let mut want = LOST_CHECK.to_vec();
+    want.push("reset: MassStorage");
+    want.extend(LOST_CHECK);
+    want.push("reset: Port");
+    want.extend(LOST_CHECK);
+    assert_eq!(cam.cam.sent, want);
+}
+
+#[test]
+fn a_connection_that_cannot_reset_stops_at_once_with_the_replug_advice() {
+    let mut cam = StalledCam::new(None);
+    cam.can_reset = false;
+    let start = std::time::Instant::now();
+    let e = query_model(&mut cam).unwrap_err();
+    assert!(
+        start.elapsed() < Duration::from_millis(900),
+        "no pause without a reset"
+    );
+    assert!(matches!(e, Error::Stopped(_)), "{e:?}");
+    assert!(
+        e.text()
+            .contains("the mass-storage reset: this connection cannot reset"),
+        "{}",
+        e.text()
+    );
+    assert!(e.text().contains("Unplug the USB cable"), "{}", e.text());
+    assert_eq!(cam.cam.sent, LOST_CHECK);
+}
+
+#[test]
+fn a_usb_failure_after_the_first_exchange_is_never_tried_again() {
+    let mut cam = StalledCam::new(Some(LinkReset::MassStorage));
+    cam.stalled = false;
+    cam.stall_at_model_query = true;
+    let e = query_model(&mut cam).unwrap_err();
+    assert!(matches!(e, Error::Transport(_)), "{e:?}");
+    assert_eq!(
+        cam.cam.sent,
+        ["TEST UNIT READY", "INQUIRY", "INQUIRY", "lost", "lost"]
+    );
+}
+
+#[test]
+fn a_healthy_camera_gets_no_reset() {
+    let mut cam = MscCam::new();
+    let (_, log) = query_model(&mut cam).unwrap();
+    assert_eq!(cam.sent, QUERY);
+    assert!(!log.iter().any(|l| l.contains("reset")), "{log:?}");
 }
 
 // ---------------------------------------------------------------------------------------------------- PTP

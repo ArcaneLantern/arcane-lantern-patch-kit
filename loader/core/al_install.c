@@ -15,6 +15,10 @@
  * before the library is sent. So one build serves everyone, and its files are the same bytes for every user until that moment.
  * INSTALL with an empty field refuses and writes nothing. STATUS with an empty field reports the key on flash without comparing it.
  *
+ * THE PROCESS-ID FIELD (INSTALL; version 1.9). 16 bytes of mark, then the camera application's process id (4 bytes, little-endian)
+ * and 12 zero bytes; zero as built. The app writes into it the process id of this camera's own RAM-only try that worked (the try's
+ * report names it). INSTALL with an empty field refuses and writes nothing.
+ *
  * PUT writes the RAM disk only. Part 1 is written as /tmp_wbshd/alstage/algate.p1 (under another name first, read back, compared,
  * renamed). Part 2 reads algate.p1, which must be exactly the first half, joins its own half, and stages the whole as
  * /tmp_wbshd/alstage/algate ONLY if the SHA-256 of the whole is this build's; then removes algate.p1.
@@ -22,15 +26,21 @@
  * INSTALL writes, in this order, and nothing else:
  *   /tmp_wbshd/al.claim                  first, so that no program started in this battery session starts a gate
  *   /etc/alboot/, /etc/alboot/ctr/       folders; ctr stays EMPTY (the gate alone makes and deletes its counters)
- *   /etc/alboot/algate, owner.pub, alhook.so    each written as <name>.new, fsync, read back, compared, renamed; then the gate and
- *                                        the hook hashed again from flash against the SHA-256 built in, the key read back again
+ *   /etc/alboot/algate, owner.pub, facts, alhook.so    each written as <name>.new, fsync, read back, compared, renamed; then the gate
+ *                                        and the hook hashed again from flash against the SHA-256 built in, the key read back again
+ *   THE CAMERA'S FACTS (version 1.9), /etc/alboot/facts: "pid <id>" and one line "marker <name>" for each character node of /dev
+ *   named mmc...-char (in name order, at most 8): the nodes of the card driver, there with or without a card (read on an A7 IV;
+ *   every body's devno.ko names the same three: mmca-char, mmcb-char, mmcc-char), that the gate waits for before it judges Rule A. The id is the process-id field's, and the process of that id must be the camera application
+ *   NOW (named im.elf, child of process 1): it was at the try, at an earlier start, so the id is the same at two starts. On a
+ *   body whose build knows the id (read on a camera of the body) the field's must be that one.
  *   /etc/ld.so.preload                   LAST: "/etc/alboot/alhook.so\n", the same way, then read back
  *   The gate comes from the RAM disk, where the two put steps left it: it must be exactly this build's (size and SHA-256).
- *   It refuses, writing nothing, if: its key field is empty; /etc/ld.so.preload exists; /etc/alboot exists; /tmp_wbshd/al.claim,
+ *   It refuses, writing nothing, if: its key field or its process-id field is empty; the process of that id is not the camera
+ *   application now; /dev has no character node named mmc...-char; /etc/ld.so.preload exists; /etc/alboot exists; /tmp_wbshd/al.claim,
  *   al.lock or al_ram.lock exists (a gate or a RAM-only try ran in this battery session: cold boot first); /version.txt is not this
  *   body's firmware; no staged gate of this build; /etc is not read-write; /etc has less free space than the files plus 16 clusters.
  *   A failure part way: everything it wrote is deleted again, the load line first.
- * UNINSTALL: /etc/ld.so.preload first; then every file of /etc/alboot/ctr, ctr, the three files, their .new leftovers,
+ * UNINSTALL: /etc/ld.so.preload first; then every file of /etc/alboot/ctr, ctr, the four files, their .new leftovers,
  *   /etc/alboot. Never refuses: any partial state is cleaned. It deletes nothing that is not in this list.
  * STATUS reads only: the load line, each file's size and SHA-256 against the build (the key against the key field), ctr's contents,
  *   /etc's free space, which programs map the hook, and from the RAM disk the hook's log, the gate's report (a gate that stays for
@@ -63,11 +73,16 @@
 #define F_GATE FLASH "/algate"
 #define F_KEY FLASH "/owner.pub"
 #define F_HOOK FLASH "/alhook.so"
+#define F_FACTS FLASH "/facts"
 #define PRELOAD "/etc/ld.so.preload"
 #define PRELOAD_TEXT F_HOOK "\n"
 #define STAGE "/tmp_wbshd/alstage"
 #define STAGED_GATE STAGE "/algate"
 #define NR_statfs 43
+#define NR_newfstatat 79
+#define AT_SYMLINK_NOFOLLOW 0x100
+#define S_IFMT 0170000
+#define S_IFCHR 0020000
 #define NR_geteuid 175
 #define ENOENT 2
 #define EPERM 1
@@ -134,6 +149,70 @@ static int take_key(u8 key[32])
     u8 any = 0;
     for (u32 i = 0; i < 32; i++) { key[i] = key_field[16 + i]; any |= key[i]; }
     return any != 0;
+}
+#endif
+
+#if MODE == 1
+/* THE PROCESS-ID FIELD: the mark (16 bytes, tools/alb.py PID_FIELD_MARK), then the id (4 bytes, little-endian) and 12 zero bytes. Read
+ * through a volatile pointer, like the key field. */
+__attribute__((used, aligned(16))) static const volatile u8 pid_field[32] = {
+    0xbf, 0x4d, 0x30, 0x3b, 0xc8, 0xb2, 0x50, 0x3d, 0xe4, 0x47, 0x0c, 0x89, 0x76, 0xb5, 0x22, 0x3c,
+};
+
+/* The id of the field, or 0 when it holds none (or anything but an id from 2 to 32767 and zeros). */
+static u32 take_pid(void)
+{
+    u32 v = (u32)pid_field[16] | ((u32)pid_field[17] << 8) | ((u32)pid_field[18] << 16) | ((u32)pid_field[19] << 24);
+    for (u32 i = 20; i < 32; i++) if (pid_field[i]) return 0;
+    return v >= 2 && v <= 32767 ? v : 0;
+}
+
+static char facts[512];
+static u64 facts_len;
+static void fput(const char *s) { u64 n = slen(s); if (facts_len + n < sizeof facts) { for (u64 i = 0; i < n; i++) facts[facts_len + i] = s[i]; facts_len += n; } else facts_len = sizeof facts; }
+
+/* The process of id `pid` (text) is the camera application now: named im.elf, its parent process 1. */
+static int is_app(const char *pid)
+{
+    static u8 b[512];
+    char path[48];
+    i64 n, i, ppid = 0;
+    if (!join(path, sizeof path, "/proc/", pid) || !join(path, sizeof path, path, "/comm")) return 0;
+    if (slurp(path, b, sizeof b) != 7 || !same(b, (const u8 *)"im.elf\n", 7)) return 0;
+    if (!join(path, sizeof path, "/proc/", pid) || !join(path, sizeof path, path, "/stat")) return 0;
+    n = slurp(path, b, sizeof b - 1);
+    for (i = n - 1; i > 0 && b[i] != ')'; i--) { }
+    if (i <= 0 || i + 4 >= n || b[i + 1] != ' ' || b[i + 3] != ' ') return 0;      /* ") S <ppid> " */
+    for (i += 4; i < n && b[i] >= '0' && b[i] <= '9'; i++) ppid = ppid * 10 + (b[i] - '0');
+    return ppid == 1 && i < n && b[i] == ' ';
+}
+
+/* The character nodes of /dev named mmc...-char (a-z, 0-9, '-', at most 32 long), in name order, at most 8: their count. */
+static u32 card_driver_nodes(char names[8][33])
+{
+    static u8 ents[8192], st[128];
+    char path[48];
+    u32 count = 0;
+    i64 fd = sys_open("/dev", O_RDONLY | O_DIRECTORY, 0), n;
+    if (fd < 0) return 0;
+    while ((n = sc(NR_getdents64, fd, (i64)ents, sizeof ents, 0, 0, 0)) > 0)
+        for (i64 o = 0; o < n;) {
+            const char *nm = (const char *)ents + o + 19;
+            u64 len = slen(nm), ok = len >= 9 && len <= 32 && nm[0] == 'm' && nm[1] == 'm' && nm[2] == 'c' && same((const u8 *)nm + len - 5, (const u8 *)"-char", 5);
+            o += (u32)ents[o + 16] | ((u32)ents[o + 17] << 8);
+            for (u64 i = 0; ok && i < len; i++) ok = (nm[i] >= 'a' && nm[i] <= 'z') || (nm[i] >= '0' && nm[i] <= '9') || nm[i] == '-';
+            if (!ok || count >= 8 || !join(path, sizeof path, "/dev/", nm)
+                || sc(NR_newfstatat, AT_FDCWD, (i64)path, (i64)st, AT_SYMLINK_NOFOLLOW, 0, 0) < 0 || (*(u32 *)(st + 16) & S_IFMT) != S_IFCHR) continue;
+            join(names[count++], 33, nm, "");
+        }
+    sys_close(fd);
+    for (u32 i = 0; i < count; i++)
+        for (u32 j = i + 1; j < count; j++) {
+            u32 k = 0;
+            while (names[i][k] && names[i][k] == names[j][k]) k++;
+            if ((u8)names[i][k] > (u8)names[j][k]) { char x[33]; join(x, 33, names[i], ""); join(names[i], 33, names[j], ""); join(names[j], 33, x, ""); }
+        }
+    return count;
 }
 #endif
 
@@ -207,7 +286,7 @@ static int hashed(const char *path, u64 len, const u8 sha[32])
 
 static void undo(void)
 {
-    static const char *const names[] = { PRELOAD, PRELOAD ".new", F_HOOK, F_HOOK ".new", F_KEY, F_KEY ".new", F_GATE, F_GATE ".new" };
+    static const char *const names[] = { PRELOAD, PRELOAD ".new", F_HOOK, F_HOOK ".new", F_FACTS, F_FACTS ".new", F_KEY, F_KEY ".new", F_GATE, F_GATE ".new" };
     for (u32 i = 0; i < sizeof names / sizeof names[0]; i++) sys_unlink(names[i]);
     sys_rmdir(CTR);
     sys_rmdir(FLASH);
@@ -219,11 +298,31 @@ static void run(void)
     u64 bsize = 0, need;
     int ro = 0;
     i64 fr, fd, n;
-    static u8 small[64];
+    static u8 small[512];
+    static char marks[8][33];
+    char pid[8];
     u8 key[32];
+    u32 id, nm;
     if (!out_begin("INSTALL " AL_LOADER " on flash (/etc/alboot, then /etc/ld.so.preload)")) return;
     if (!take_key(key)) { put("NOT DONE: this install library holds no card key (the app writes yours into its key field before it is sent); nothing is written\n"); out_end(); return; }
     put("card key: set (32 bytes, from the key field)\n");
+    if (!(id = take_pid())) { put("NOT DONE: this install library holds no process id of the camera application (the app writes the one of this camera's own RAM-only try that worked into its process-id field); nothing is written\n"); out_end(); return; }
+    utoa(id, pid);
+    put("the camera application's process id at your RAM-only try: "); put(pid); put(" (from the process-id field)\n");
+#ifdef AL_APP_PID
+    if (id != AL_APP_PID) { put("NOT DONE: on this body the camera application is process " AL_APP_PID_S ", read on a camera of the body; nothing is written\n"); out_end(); return; }
+#endif
+    if (!is_app(pid)) { put("NOT DONE: process "); put(pid); put(" is not the camera application now (named im.elf, child of process 1): its process id is not the same at every start, so the installed gate could not find it; nothing is written\n"); out_end(); return; }
+    put("process "); put(pid); put(" is the camera application now too (im.elf, parent 1): the same id at two starts\n");
+    nm = card_driver_nodes(marks);
+    if (!nm) { put("NOT DONE: /dev has no character node named mmc...-char (the card driver's nodes, which the gate waits for before Rule A); nothing is written\n"); out_end(); return; }
+    facts_len = 0;
+    fput("pid "); fput(pid); fput("\n");
+    for (u32 i = 0; i < nm; i++) { fput("marker "); fput(marks[i]); fput("\n"); }
+    if (facts_len >= sizeof facts) { put("NOT DONE: the facts do not fit; nothing is written\n"); out_end(); return; }
+    put("the card driver's nodes (Rule A waits for them):");
+    for (u32 i = 0; i < nm; i++) { put(" /dev/"); put(marks[i]); }
+    put("\n");
     n = slurp("/version.txt", small, sizeof small - 1);
     while (n > 0 && (small[n - 1] == '\n' || small[n - 1] == '\r' || small[n - 1] == ' ')) n--;
     if (n != AL_BODY_FIRMWARE_LEN || !same(small, (const u8 *)AL_BODY_FIRMWARE, AL_BODY_FIRMWARE_LEN)) { put("NOT DONE: /version.txt is not " AL_BODY_FW "'s; nothing is written\n"); out_end(); return; }
@@ -243,7 +342,7 @@ static void run(void)
         put("the staged gate on the RAM disk is this build's (size and SHA-256)\n");
     }
     fr = free_clusters(&bsize, &ro);
-    need = (GATE_LEN + bsize - 1) / (bsize ? bsize : 1) + (HOOK_LEN + bsize - 1) / (bsize ? bsize : 1) + 1 + 2 + 1 + CLUSTERS_SPARE;
+    need = (GATE_LEN + bsize - 1) / (bsize ? bsize : 1) + (HOOK_LEN + bsize - 1) / (bsize ? bsize : 1) + 1 + 1 + 2 + 1 + CLUSTERS_SPARE;
     put("/etc: free clusters "); putn(fr); put(" of "); putn((i64)bsize); put(" bytes, read-only "); putn(ro); put("; this install needs "); putn((i64)need); put(" with the spare\n");
     if (fr < 0 || ro || (u64)fr < need) { put("NOT DONE: /etc is not read-write or has too little free space; nothing is written\n"); out_end(); return; }
     fd = sys_open(CLAIM, O_WRONLY | O_CREAT | O_EXCL, 0600);
@@ -254,11 +353,13 @@ static void run(void)
     put("folders /etc/alboot and /etc/alboot/ctr made (ctr is empty)\n");
     if (!place(F_GATE, staged, GATE_LEN, 0700)) { put("NOT DONE: the gate could not be written and read back\n"); undo(); out_end(); return; }
     if (!place(F_KEY, key, 32, 0600)) { put("NOT DONE: the key could not be written and read back\n"); undo(); out_end(); return; }
+    if (!place(F_FACTS, (const u8 *)facts, facts_len, 0600)) { put("NOT DONE: the camera's facts could not be written and read back\n"); undo(); out_end(); return; }
     if (!place(F_HOOK, hook_img, HOOK_LEN, 0644)) { put("NOT DONE: the hook could not be written and read back\n"); undo(); out_end(); return; }
-    if (!hashed(F_GATE, GATE_LEN, gate_sha) || !hashed(F_HOOK, HOOK_LEN, hook_sha) || slurp(F_KEY, small, 33) != 32 || !same(small, key, 32)) {
-        put("NOT DONE: a file on flash is not the one built (the gate and the hook by SHA-256), or the key does not read back as the key field's\n"); undo(); out_end(); return;
+    if (!hashed(F_GATE, GATE_LEN, gate_sha) || !hashed(F_HOOK, HOOK_LEN, hook_sha) || slurp(F_KEY, small, 33) != 32 || !same(small, key, 32)
+        || slurp(F_FACTS, small, sizeof small) != (i64)facts_len || !same(small, (const u8 *)facts, facts_len)) {
+        put("NOT DONE: a file on flash is not the one built (the gate and the hook by SHA-256), or the key or the facts do not read back as written\n"); undo(); out_end(); return;
     }
-    put("the gate and the hook are on flash and hash as built; the key on flash is the key field's\n");
+    put("the gate and the hook are on flash and hash as built; the key on flash is the key field's; the camera's facts read back\n");
     if (!place(PRELOAD, (const u8 *)PRELOAD_TEXT, sizeof PRELOAD_TEXT - 1, 0644)) { put("NOT DONE: the load line could not be written and read back\n"); undo(); out_end(); return; }
     n = slurp(PRELOAD, small, sizeof small);
     if (n != (i64)(sizeof PRELOAD_TEXT - 1) || !same(small, (const u8 *)PRELOAD_TEXT, (u64)n)) { put("NOT DONE: the load line does not read back\n"); undo(); out_end(); return; }
@@ -281,7 +382,7 @@ static void gone(const char *path, int dir)
 
 static void run(void)
 {
-    static const char *const files[] = { F_GATE, F_GATE ".new", F_KEY, F_KEY ".new", F_HOOK, F_HOOK ".new" };
+    static const char *const files[] = { F_GATE, F_GATE ".new", F_KEY, F_KEY ".new", F_FACTS, F_FACTS ".new", F_HOOK, F_HOOK ".new" };
     static const char *const counters[] = { CTR "/try.1", CTR "/try.2", CTR "/nocard" };
     i64 r;
     if (!out_begin("UNINSTALL the loader: /etc/ld.so.preload first, then /etc/alboot")) return;
@@ -291,7 +392,7 @@ static void run(void)
     gone(PRELOAD ".new", 0);
     for (u32 i = 0; i < 3; i++) gone(counters[i], 0);
     gone(CTR, 1);
-    for (u32 i = 0; i < 6; i++) gone(files[i], 0);
+    for (u32 i = 0; i < 8; i++) gone(files[i], 0);
     gone(FLASH, 1);
     if (!sys_exists(PRELOAD) && !sys_exists(FLASH)) put("DONE: the load line and /etc/alboot are gone; the next start is a stock one\n");
     else put("NOT DONE: something is left (see above): the load line is ");
@@ -415,6 +516,7 @@ static void run(void)
     file_line(F_GATE, GATE_LEN, gate_sha);
     key_line();
     file_line(F_HOOK, HOOK_LEN, hook_sha);
+    show(F_FACTS, 512);
     put("counters in " CTR ":");
     fd = sys_open(CTR, O_RDONLY | O_DIRECTORY, 0);
     if (fd < 0) { put(" (no folder)\n"); }

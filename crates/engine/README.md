@@ -25,6 +25,7 @@ answer reader and guard.
 | `usb` | Real USB (feature `usb`, on by default): finds the camera, opens it, and switches it from Mass Storage to service mode as the kits do (TEST UNIT READY, INQUIRY, "Sony DSC" or "Camcorder" only, then the start request). |
 | `usb::native` | Through nusb: WinUSB on Windows, IOKit on macOS, usbfs on Linux. |
 | `usb::libusb0` | Windows: a camera that Zadig gave the libusb-win32 driver, through Zadig's own `libusb0.dll`, so a PC set up for the kits needs nothing new. |
+| `usb::msc::identify_or_reset` | The first exchange of a session in Mass Storage (TEST UNIT READY, INQUIRY), made once more after each of two USB link resets when it fails at the USB level: mass storage's reset recovery, then a port reset (libusb-win32 only). Neither is a command to the camera's software; nothing after the first exchange is ever tried again; a camera that still does not answer stops the session with "unplug the USB cable and plug it in again". |
 | `usb::winsetup` | Windows: the driver install that replaces Zadig, and its undo (see below). |
 | `usb::identify` | Asks the one connected camera its model, read-only, and never reads its serial number: `usb::modelinfo` in Mass Storage (Sony's command 0x7A, GetModelInfo only, as Sony-PMCA-RE's `getCameraInfo`: the model, not the firmware, which PMCA-RE reads with the firmware updater's commands and this engine never sends), `usb::ptp` in PC Remote mode (PTP GetDeviceInfo, no session: model and firmware), and on Windows `usb::wpd` (the same device info from Windows' own camera driver). |
 

@@ -11,8 +11,9 @@ is in the repository. That list is added when the body's build has passed the wh
 
 For each such body this runs `build.py MODEL/FW --out DIR/MODEL/FW --expect`; any build that does not give its list's bytes
 stops everything. The files built for the emulation's tests only (TEST_ONLY: the hook with Rule D broken on purpose) are then
-taken out, so they can never be shipped. Then it writes DIR/loaders.json: for each body, the version, the build id, whether its facts allow the
-installed route or only the RAM-only try, and each file's size and SHA-256 (from the build's own pins.json). The app ships DIR
+taken out, so they can never be shipped. Then it writes DIR/loaders.json: for each body, the version, the build id, whether the build
+has the installed route (from 1.9 every body's has: the install writes the camera's facts) or the RAM-only try only, and each file's
+size and SHA-256 (from the build's own pins.json). The app ships DIR
 as it is and checks every file against loaders.json before it sends one to a camera.
 
 The repository holds no built file: CI makes them (`.github/workflows/check.yml` checks, `desktop-build.yml` packs them).

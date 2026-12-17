@@ -34,8 +34,8 @@ its coprocessor has no S-Log3 table of the form the rows replace. The A7 III and
 
 **Still open.** Which S-Log3 variant each body's movie picture uses at each ISO has been read on an A7 IV only (variant 6 at
 ISO 800 and above); the other bodies are argued from the same tables and code. The A7 IV's two modules applied on an A7 IV on 16 December 2026
-(the start-up loader's RAM-only try, then the installed loader, from the app); what the rows show on the camera has not been
-reported yet, so they stay `test` there. The other bodies' builds have not run on a camera.
+(the start-up loader's RAM-only try, then the installed loader, from the app); on 17 December 2026 the owner reported them working
+from the card (loader 1.9), so they are `works` there. The other bodies' builds have not run on a camera.
 
 **Status:** by the run records of each camera (`catalogue.py matrix`). A body without a run record is `test`.
 
