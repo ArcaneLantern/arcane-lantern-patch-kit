@@ -19,7 +19,7 @@
   "build": "a8d4c3e2b19057f61234abcd5678ef01"
  },
  "inputs": {
-  "design": "cardspeed_off_zve10m2_v1",
+  "design": "cardspeed_off_e10m2_v1",
   "inhibit_map": "0x3162640",
   "slot1_bl": "0x317c9bc",
   "slot2_bl": "0x317c9e4",
@@ -34,7 +34,7 @@
   "version_txt": "33002_03.2025101101",
   "modules": [
    {
-    "name": "cardspeed_off_zve10m2_v1",
+    "name": "cardspeed_off_e10m2_v1",
     "kind": "app-code",
     "ops": [
      {
