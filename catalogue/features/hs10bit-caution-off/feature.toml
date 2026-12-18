@@ -1,0 +1,18 @@
+id = "hs10bit-caution-off"
+name = "Suppress XAVC HS 10-bit playback caution"
+version = "1.0.0"
+category = "recording"
+summary = "Suppresses the XAVC HS 4:2:2 10-bit playback environment caution popup across Rec Setting, File Format, menu getters, and option rows."
+class = "code"
+when = ["session"]
+routes = ["card", "ram"]
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

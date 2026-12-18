@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "hs10bit-caution-off",
+ "design": "hs10bit_zve1_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Unicorn ARM64 offline emulation of appFw.so on this firmware: Rec Setting and File Format branches jump cleanly past the caution push when patched, the caution getter returns CAUTION_ID_NO_CAUTION_DISPLAY, and all menu option-row caution_id fields match the expected struct layout.",
+ "ref": "Unicorn ARM64 offline emulation of appFw.so (Maximapple, 2026-12-18)"
+}
