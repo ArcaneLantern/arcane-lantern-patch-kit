@@ -85,6 +85,11 @@ class CatalogueCopy(unittest.TestCase):
                 spec = self.root / "features" / f.stem / "feature.toml"
                 if not spec.is_file() or C.load_toml(spec)["class"] != "data":
                     continue
+                doc = C.load_json(f)
+                if not any(isinstance(v, str) and v.startswith("0x") for v in doc.get("inputs", {}).values()):
+                    continue
+                if not any(op.get("op") == "guard" and "file" in op for m in doc.get("target", {}).get("modules", []) for op in m.get("ops", [])):
+                    continue
                 runs = sorted((vd / "runs").glob("*_%s_*.json" % f.stem))
                 if runs:
                     return self.rel(vd), self.rel(f), self.rel(runs[0])
