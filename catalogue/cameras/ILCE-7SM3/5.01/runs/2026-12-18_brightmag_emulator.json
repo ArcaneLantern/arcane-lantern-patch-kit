@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "brightmag",
+ "design": "brightmag_a7s3_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Self-verifying recipe checked appFw.so SHA-256, getter (0x17f88e8), caller (0x1b603bc), table (0x3720ac8), feature_index 6, and confirmed stock value 1 -> 0 at 0x3720ae0.",
+ "ref": "Recipe self-verification against appFw.so, 2026-12-18"
+}

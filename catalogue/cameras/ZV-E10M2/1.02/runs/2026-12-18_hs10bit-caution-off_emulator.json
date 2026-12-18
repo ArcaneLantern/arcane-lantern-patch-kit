@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "hs10bit-caution-off",
+ "design": "hs10bit_zve10m2_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Self-verifying recipe checked appFw.so SHA-256, 1 caution branch, 12 getter instructions, and 13 option rows (with ELF PT_LOAD VA mapping) rewriting hs_id 0x415 -> no_caution_id 0x46d.",
+ "ref": "Recipe self-verification against appFw.so, 2026-12-18"
+}
