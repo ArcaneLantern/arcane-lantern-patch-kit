@@ -1,0 +1,117 @@
+{
+ "$comment": "Made by features/nr-spatial-off/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "nr-spatial-off",
+ "model": "ILCE-7SM3",
+ "firmware": "5.01",
+ "recipe": {
+  "file": "features/nr-spatial-off/recipe.py",
+  "version": 1,
+  "build": "491e61249e151e88be37b3ddbf993eb4"
+ },
+ "inputs": {
+  "design": "nrsoff_a7s3_v1",
+  "design_build": null,
+  "from": "cpapp-b.bin CAMNRS::job_YC_CalcParam (check 0x326f86) and caller (r6=0x1a47c28 at 0x816d7e) in ILCE-7SM3 5.01",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_a7s3_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x816d7e",
+      "bytes": "47f62846c0f2a416"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x816f4e",
+      "bytes": "96f81111"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x326f86",
+      "bytes": "02298bf8"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1a47d3c",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1a47d38",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ],
+  "note": "Port of nrsoff_v1 / nrsoff_zv_v1 (CamNrOnOff byte +0x111 of flag_block 0x1a47c28 -> 1 at 0x1a47d39) in ILCE-7SM3 5.01 cpapp-b.bin."
+ },
+ "files": {
+  "appFw.so": "eba89299273542e9de89d64f3bd380114b2b9df67a246a6927cd7a83f2043781"
+ },
+ "target": {
+  "model": "ILCE-7SM3",
+  "firmware": "5.01",
+  "version_txt": "39183_16.2026041504",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_a7s3_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x816d7e",
+      "bytes": "47f62846c0f2a416"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x816f4e",
+      "bytes": "96f81111"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x326f86",
+      "bytes": "02298bf8"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1a47d3c",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1a47d38",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ]
+ }
+}

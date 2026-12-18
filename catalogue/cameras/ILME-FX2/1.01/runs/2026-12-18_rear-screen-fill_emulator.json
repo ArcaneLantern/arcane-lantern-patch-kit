@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "rear-screen-fill",
+ "design": "lcdfill_fx2_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe checked appFw.so SHA-256 and records shape. Verified all 18 cpapp-b.bin guards and old-value words byte-for-byte against ILME-FX2 1.01 cpapp-b.bin (fill selector word 0x1f9eec: 3->0; 3 rectangle(s) 0xf7970c,0xf79784,0xf797fc: y=38..404 -> 0..480).",
+ "ref": "cpapp-b.bin byte-for-byte guard/write verification + recipe check, 2026-12-18"
+}

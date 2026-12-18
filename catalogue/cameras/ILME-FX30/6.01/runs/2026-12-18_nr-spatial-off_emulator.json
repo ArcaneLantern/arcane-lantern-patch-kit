@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "nr-spatial-off",
+ "design": "nrsoff_fx30_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe checked appFw.so SHA-256 and records shape. Verified cpapp-b.bin code guards against ILME-FX30 6.01 cpapp-b.bin and ran CAMNRS::job_YC_CalcParam check (0x343fde) in ARM Thumb Unicorn: stock flag 0/2 branches to NR-on path, flag 1 zeroes output words, flag 3 logs CamNrOnOff error.",
+ "ref": "Unicorn emulation on cpapp-b.bin + recipe verification, 2026-12-18"
+}

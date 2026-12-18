@@ -1,0 +1,285 @@
+{
+ "$comment": "Made by features/rear-screen-fill/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "rear-screen-fill",
+ "model": "ILME-FX30",
+ "firmware": "6.01",
+ "recipe": {
+  "file": "features/rear-screen-fill/recipe.py",
+  "version": 1,
+  "build": "5eaf0adc4ea13219004bc80b868bf4c9"
+ },
+ "inputs": {
+  "design": "lcdfill_fx30_v1",
+  "design_build": null,
+  "from": "cpapp-b.bin 3:2 rear-screen fill word (0x1e2d3c) and 3 frame rectangle(s) in ILME-FX30 6.01",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "lcdfill_fx30_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2ce8",
+      "bytes": "02468a4201d1002070470020052918d8"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d28",
+      "bytes": "022070470020032a38bf0320704700bf"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d38",
+      "bytes": "03000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d40",
+      "bytes": "00000000000000000000000002000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d50",
+      "bytes": "03000000000000000200000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7914",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7924",
+      "bytes": "0000320080027c01"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde798c",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde799c",
+      "bytes": "0000320080027c01"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7a04",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7a14",
+      "bytes": "0000320080027c01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1e2d3c",
+      "old": "03000000",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde791c",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7920",
+      "old": "80029401",
+      "new": "8002e001"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7994",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7998",
+      "old": "80029401",
+      "new": "8002e001"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7a0c",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7a10",
+      "old": "80029401",
+      "new": "8002e001"
+     }
+    ]
+   }
+  ],
+  "note": "Port of lcdfill_c2_v2 / lcdfill_zv_v2 (3:2 rear-screen fill word 3 -> 0 and 3 frame rectangle(s) expanded from (0,38,640,404) to (0,0,640,480)) in ILME-FX30 6.01 cpapp-b.bin."
+ },
+ "files": {
+  "appFw.so": "72d9136ff0ace1a10220f3da354fb61b1b8aa61236b62f5a42d5cbe4afb24883"
+ },
+ "target": {
+  "model": "ILME-FX30",
+  "firmware": "6.01",
+  "version_txt": "31182_15.2025122501",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "lcdfill_fx30_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2ce8",
+      "bytes": "02468a4201d1002070470020052918d8"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d28",
+      "bytes": "022070470020032a38bf0320704700bf"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d38",
+      "bytes": "03000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d40",
+      "bytes": "00000000000000000000000002000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1e2d50",
+      "bytes": "03000000000000000200000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7914",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7924",
+      "bytes": "0000320080027c01"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde798c",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde799c",
+      "bytes": "0000320080027c01"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7a04",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xde7a14",
+      "bytes": "0000320080027c01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1e2d3c",
+      "old": "03000000",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde791c",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7920",
+      "old": "80029401",
+      "new": "8002e001"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7994",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7998",
+      "old": "80029401",
+      "new": "8002e001"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7a0c",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xde7a10",
+      "old": "80029401",
+      "new": "8002e001"
+     }
+    ]
+   }
+  ]
+ }
+}
