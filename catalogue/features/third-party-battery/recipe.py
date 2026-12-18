@@ -11,7 +11,7 @@ import catalib
 from catalib import Elf, Refused, a64_bl
 
 RECIPE = {
-    "feature": "battpct",
+    "feature": "third-party-battery",
     "version": 1,
     "build": "f3a81e4290c54d7ba619e8f02d34c567",
 }

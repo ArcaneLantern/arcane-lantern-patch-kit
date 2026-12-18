@@ -1,4 +1,4 @@
-# Third-party battery % & caution suppression (`battpct`)
+# Third-party battery % & caution suppression (`third-party-battery`)
 
 Displays live battery percentage and suppresses repeated non-InfoLITHIUM cautions (`auth_state == 4`) on third-party NP-FZ100 batteries across the four matching full-frame bodies (`ILME-FX2/1.01`, `ILCE-7CM2/2.01`, `ZV-E1/2.02`, `ILCE-7RM5/4.00`).
 

@@ -1,5 +1,5 @@
 {
- "$comment": "Made by features/battpct/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "$comment": "Made by features/third-party-battery/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
  "format": {
   "name": "alcat/1",
   "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
@@ -10,52 +10,52 @@
   "licence": "GPL-3.0-only",
   "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
  },
- "feature": "battpct",
- "model": "ZV-E1",
- "firmware": "2.02",
+ "feature": "third-party-battery",
+ "model": "ILCE-7CM2",
+ "firmware": "2.01",
  "recipe": {
-  "file": "features/battpct/recipe.py",
+  "file": "features/third-party-battery/recipe.py",
   "version": 1,
   "build": "f3a81e4290c54d7ba619e8f02d34c567"
  },
  "inputs": {
-  "design": "battpct_zve1_v1",
-  "check_flag": "0x28aa1a0",
+  "design": "battpct_a7c2_v1",
+  "check_flag": "0x2862aa8",
   "pct_sites": [
-   "0x2453fe4",
-   "0x2454074",
-   "0x24543a0",
-   "0x245440c",
-   "0x245484c",
-   "0x2454854",
-   "0x2454870",
-   "0x2454878",
-   "0x2454948",
-   "0x24549ac",
-   "0x2454b1c",
-   "0x2454b2c"
+   "0x23a327c",
+   "0x23a330c",
+   "0x23a3638",
+   "0x23a36a4",
+   "0x23a3ae4",
+   "0x23a3aec",
+   "0x23a3b08",
+   "0x23a3b10",
+   "0x23a3be0",
+   "0x23a3c44",
+   "0x23a3db4",
+   "0x23a3dc4"
   ],
   "ctn_sites": [
-   "0x19fd48c",
-   "0x1c4268c",
-   "0x1c44e14",
-   "0x1c44ef0",
-   "0x21bd294",
-   "0x21bd420",
-   "0x21bd520",
-   "0x21d5178"
+   "0x1896068",
+   "0x1afbdfc",
+   "0x1afe6e0",
+   "0x1afe7c4",
+   "0x20db850",
+   "0x20db9e4",
+   "0x20dbaec",
+   "0x20f33fc"
   ]
  },
  "files": {
-  "appFw.so": "88146fa5f5844b45de9f20ab5f1750aa6e821e10658af37f88ce7d4d76a833f8"
+  "appFw.so": "2ea02f7ecbc5bb917316fe8ef4ce5ffd87eb66efaae78ba2ce11420552df539b"
  },
  "target": {
-  "model": "ZV-E1",
-  "firmware": "2.02",
-  "version_txt": "32000_08.2025101101",
+  "model": "ILCE-7CM2",
+  "firmware": "2.01",
+  "version_txt": "32014_05.2025101101",
   "modules": [
    {
-    "name": "battpct_zve1_v1",
+    "name": "battpct_a7c2_v1",
     "kind": "app-code",
     "ops": [
      {
@@ -69,35 +69,35 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x28aa1a0",
-      "bytes": "00ac02b000a02791005c409100601c91"
+      "addr": "0x2862aa8",
+      "bytes": "60af02d000601391005c409100601e91"
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2453fd4",
+      "addr": "0x23a326c",
       "bytes": "e1040054607841b9e0030035605841b9"
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454390",
+      "addr": "0x23a3628",
       "bytes": "f92300f93f3c00b981030054605841b9"
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x245483c",
+      "addr": "0x23a3ad4",
       "bytes": "0000010b604a00b980008052603200b9"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2453fe4",
+      "addr": "0x23a327c",
       "old": "75804639",
       "new": "15008052"
      },
@@ -105,7 +105,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454074",
+      "addr": "0x23a330c",
       "old": "95224139",
       "new": "15008052"
      },
@@ -113,7 +113,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x24543a0",
+      "addr": "0x23a3638",
       "old": "76804639",
       "new": "16008052"
      },
@@ -121,7 +121,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x245440c",
+      "addr": "0x23a36a4",
       "old": "76204139",
       "new": "16008052"
      },
@@ -129,7 +129,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x245484c",
+      "addr": "0x23a3ae4",
       "old": "80224139",
       "new": "00008052"
      },
@@ -137,7 +137,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454854",
+      "addr": "0x23a3aec",
       "old": "80c24239",
       "new": "00008052"
      },
@@ -145,7 +145,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454870",
+      "addr": "0x23a3b08",
       "old": "80224139",
       "new": "00008052"
      },
@@ -153,7 +153,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454878",
+      "addr": "0x23a3b10",
       "old": "81c24239",
       "new": "01008052"
      },
@@ -161,7 +161,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454948",
+      "addr": "0x23a3be0",
       "old": "80224139",
       "new": "00008052"
      },
@@ -169,7 +169,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x24549ac",
+      "addr": "0x23a3c44",
       "old": "80224139",
       "new": "00008052"
      },
@@ -177,7 +177,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454b1c",
+      "addr": "0x23a3db4",
       "old": "80224139",
       "new": "00008052"
      },
@@ -185,7 +185,7 @@
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x2454b2c",
+      "addr": "0x23a3dc4",
       "old": "80c24239",
       "new": "00008052"
      },
@@ -193,14 +193,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x19fd488",
-      "bytes": "46b33a94"
+      "addr": "0x1896064",
+      "bytes": "91323f94"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x19fd48c",
+      "addr": "0x1896068",
       "old": "00004039",
       "new": "00008052"
      },
@@ -208,14 +208,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x1c42688",
-      "bytes": "c69e3194"
+      "addr": "0x1afbdf8",
+      "bytes": "2c9b3594"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x1c4268c",
+      "addr": "0x1afbdfc",
       "old": "14004039",
       "new": "14008052"
      },
@@ -223,14 +223,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x1c44e10",
-      "bytes": "e4943194"
+      "addr": "0x1afe6dc",
+      "bytes": "f3903594"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x1c44e14",
+      "addr": "0x1afe6e0",
       "old": "14004039",
       "new": "14008052"
      },
@@ -238,14 +238,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x1c44eec",
-      "bytes": "ad943194"
+      "addr": "0x1afe7c0",
+      "bytes": "ba903594"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x1c44ef0",
+      "addr": "0x1afe7c4",
       "old": "14004039",
       "new": "14008052"
      },
@@ -253,14 +253,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21bd290",
-      "bytes": "c4b31b94"
+      "addr": "0x20db84c",
+      "bytes": "971c1e94"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21bd294",
+      "addr": "0x20db850",
       "old": "14004039",
       "new": "14008052"
      },
@@ -268,14 +268,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21bd41c",
-      "bytes": "61b31b94"
+      "addr": "0x20db9e0",
+      "bytes": "321c1e94"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21bd420",
+      "addr": "0x20db9e4",
       "old": "14004039",
       "new": "14008052"
      },
@@ -283,14 +283,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21bd51c",
-      "bytes": "21b31b94"
+      "addr": "0x20dbae8",
+      "bytes": "f01b1e94"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21bd520",
+      "addr": "0x20dbaec",
       "old": "14004039",
       "new": "14008052"
      },
@@ -298,14 +298,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21d5174",
-      "bytes": "0b541b94"
+      "addr": "0x20f33f8",
+      "bytes": "acbd1d94"
      },
      {
       "op": "write",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x21d5178",
+      "addr": "0x20f33fc",
       "old": "14004039",
       "new": "14008052"
      }
