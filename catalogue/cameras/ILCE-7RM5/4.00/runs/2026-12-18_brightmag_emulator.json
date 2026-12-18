@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "brightmag",
+ "design": "brightmag_a7r5_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Unicorn ARM64 offline emulation of appFw.so on this firmware: menu_class getter confirms feature_index, exclusive_focus_mag_during_bright_monitoring changes from 1 (stock) to 0 (patched), and the Focus Magnifier caller cbnz falls through to the open branch.",
+ "ref": "Unicorn ARM64 offline emulation of appFw.so (Maximapple, 2026-12-18)"
+}
