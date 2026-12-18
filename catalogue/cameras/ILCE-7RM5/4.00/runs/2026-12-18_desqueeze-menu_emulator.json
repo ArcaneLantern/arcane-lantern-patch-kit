@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "desqueeze-menu",
+ "design": "dsqmenu_v7_a7r5_v3",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe verified all 52 seg0 sites/guards, 5 data-segment sites, 9 R_AARCH64_RELATIVE relocations, and 8 tree entries against ILCE-7RM5 4.00 appFw.so; catalogue.py card built cleanly (code 4096, data 4096). AArch64 Unicorn emulation on mapped appFw.so ran dsq_cond_stub, dsq_avail (movie vs playback), dsq_get/dsq_set/dsq_commit across all 9 aliases/wires (9..11, 3..8), and the op-0x147 preview stub (0x352318c -> 0x3755b18 -> dsq_hook_c -> 0x352135c): Off keeps (0,38,640,404), 2:1 rewrites to (0,60,640,360), 1.33V rewrites to (80,38,480,404).",
+ "ref": "Unicorn emulation on appFw.so + recipe verification, 2026-12-18"
+}
