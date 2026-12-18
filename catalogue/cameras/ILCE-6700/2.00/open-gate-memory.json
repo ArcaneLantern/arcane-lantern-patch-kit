@@ -1,0 +1,255 @@
+{
+ "$comment": "Made by features/open-gate-memory/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-memory",
+ "model": "ILCE-6700",
+ "firmware": "2.00",
+ "recipe": {
+  "file": "features/open-gate-memory/recipe.py",
+  "version": 1,
+  "build": "934e79a31561d782115827101b25c83d"
+ },
+ "inputs": {
+  "design": "dmmwb_a6700_v1",
+  "design_build": null,
+  "from": "the kit's helper tables for dmmwb_a6700_v1, through loader/tools/words2mod.py",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "dmmwb_a6700_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "check",
+      "space": "cp",
+      "check": "dmm_units_free",
+      "bytes": "58809d01ac7b9d01e00701008005000050000000030000007f0500003406000035060000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580ccc",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580cdc",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580ce0",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580cf0",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580cf4",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580d04",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580de4",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580df4",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x257e954",
+      "bytes": "0000000014000000fa060000000070040f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x257e968",
+      "bytes": "0000000014000000fa060000000070040f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x257e990",
+      "bytes": "00000000140000004d0700000000e0040f010000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580cd8",
+      "old": "00123401",
+      "new": "005a6d01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580cec",
+      "old": "00123401",
+      "new": "005a6d01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580d00",
+      "old": "00123401",
+      "new": "005a6d01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580df0",
+      "old": "00123401",
+      "new": "005a6d01"
+     }
+    ]
+   }
+  ],
+  "note": "Imported from expected_dmm_dmmwb_a6700_v1.h with body DMM globals 0x19d7000 (+0x1058, +0xbac)."
+ },
+ "files": {
+  "appFw.so": "e65fd595052be5d0e98ce8000dfcb94f90a2f8309de70ef140375052009b0ef3"
+ },
+ "target": {
+  "model": "ILCE-6700",
+  "firmware": "2.00",
+  "version_txt": "32001_06.2025052401",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "dmmwb_a6700_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "check",
+      "space": "cp",
+      "check": "dmm_units_free",
+      "bytes": "58809d01ac7b9d01e00701008005000050000000030000007f0500003406000035060000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580ccc",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580cdc",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580ce0",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580cf0",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580cf4",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580d04",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580de4",
+      "bytes": "00000000070000007f050000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2580df4",
+      "bytes": "0f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x257e954",
+      "bytes": "0000000014000000fa060000000070040f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x257e968",
+      "bytes": "0000000014000000fa060000000070040f010000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x257e990",
+      "bytes": "00000000140000004d0700000000e0040f010000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580cd8",
+      "old": "00123401",
+      "new": "005a6d01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580cec",
+      "old": "00123401",
+      "new": "005a6d01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580d00",
+      "old": "00123401",
+      "new": "005a6d01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2580df0",
+      "old": "00123401",
+      "new": "005a6d01"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,245 @@
+{
+ "$comment": "Made by features/rear-screen-fill/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "rear-screen-fill",
+ "model": "ILCE-6700",
+ "firmware": "2.00",
+ "recipe": {
+  "file": "features/rear-screen-fill/recipe.py",
+  "version": 1,
+  "build": "5eaf0adc4ea13219004bc80b868bf4c9"
+ },
+ "inputs": {
+  "design": "lcdfill_a6700_v2",
+  "design_build": null,
+  "from": "the kit's helper tables for lcdfill_a6700_v2, through loader/tools/words2mod.py",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "lcdfill_a6700_v2",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5f48",
+      "bytes": "02468a4201d1002070470020052918d8"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5f88",
+      "bytes": "022070470020032a38bf0320704700bf"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5f98",
+      "bytes": "03000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5fa0",
+      "bytes": "00000000000000000000000002000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5fb0",
+      "bytes": "03000000000000000200000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f61a4",
+      "bytes": "4ff0090e08bf102007e001204ff0010e"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99e60",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99e70",
+      "bytes": "00001a008002ac01"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99ec0",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99ed0",
+      "bytes": "00001a008002ac01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1f5f9c",
+      "old": "03000000",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99e68",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99e6c",
+      "old": "80029401",
+      "new": "8002e001"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99ec8",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99ecc",
+      "old": "80029401",
+      "new": "8002e001"
+     }
+    ]
+   }
+  ],
+  "note": "Imported from expected_words_lcdfill_a6700_v2.h (3:2 rear-screen fill word and frame rectangles)."
+ },
+ "files": {
+  "appFw.so": "e65fd595052be5d0e98ce8000dfcb94f90a2f8309de70ef140375052009b0ef3"
+ },
+ "target": {
+  "model": "ILCE-6700",
+  "firmware": "2.00",
+  "version_txt": "32001_06.2025052401",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "lcdfill_a6700_v2",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5f48",
+      "bytes": "02468a4201d1002070470020052918d8"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5f88",
+      "bytes": "022070470020032a38bf0320704700bf"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5f98",
+      "bytes": "03000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5fa0",
+      "bytes": "00000000000000000000000002000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f5fb0",
+      "bytes": "03000000000000000200000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f61a4",
+      "bytes": "4ff0090e08bf102007e001204ff0010e"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99e60",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99e70",
+      "bytes": "00001a008002ac01"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99ec0",
+      "bytes": "6b000000aa01e001"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0xe99ed0",
+      "bytes": "00001a008002ac01"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1f5f9c",
+      "old": "03000000",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99e68",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99e6c",
+      "old": "80029401",
+      "new": "8002e001"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99ec8",
+      "old": "00002600",
+      "new": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0xe99ecc",
+      "old": "80029401",
+      "new": "8002e001"
+     }
+    ]
+   }
+  ]
+ }
+}
