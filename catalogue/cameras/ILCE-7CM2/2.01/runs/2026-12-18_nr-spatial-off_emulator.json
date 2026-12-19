@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "nr-spatial-off",
+ "design": "nrsoff_c2_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe checked appFw.so SHA-256 and records shape. Verified both cpapp-b.bin code guards (0x934434, 0x38c22a) against ILCE-7CM2 2.01 cpapp-b.bin and ran CAMNRS::job_YC_CalcParam (0x38c120) in Unicorn: stock flag 0/2 leaves non-zero stage outputs, flag 1 zeroes output bytes 0..0x13, flag 3 logs CamNrOnOff error.",
+ "ref": "Unicorn emulation on cpapp-b.bin + recipe verification, 2026-12-18"
+}

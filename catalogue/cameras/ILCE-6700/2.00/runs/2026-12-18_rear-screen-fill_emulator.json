@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "rear-screen-fill",
+ "design": "lcdfill_a6700_v2",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe checked appFw.so SHA-256 and records shape from expected_words_lcdfill_a6700_v2.h (5 sites, 10 guards); cpapp-b.bin is not extracted locally for this body.",
+ "ref": "recipe check against kit helper table, 2026-12-18"
+}

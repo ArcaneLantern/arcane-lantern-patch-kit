@@ -1,0 +1,105 @@
+{
+ "$comment": "Made by features/nr-spatial-off/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "nr-spatial-off",
+ "model": "ILCE-1M2",
+ "firmware": "4.00",
+ "recipe": {
+  "file": "features/nr-spatial-off/recipe.py",
+  "version": 1,
+  "build": "491e61249e151e88be37b3ddbf993eb4"
+ },
+ "inputs": {
+  "design": "nrsoff_a1m2_v1",
+  "design_build": null,
+  "from": "cpapp-b.bin CAMNRS::job_YC_CalcParam (check 0x3ba140) and caller (r6=0x1f42888 at 0x9a76ae) in ILCE-1M2 4.00",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_a1m2_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x9a76ae",
+      "bytes": "42f68806c0f2f416"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x3ba140",
+      "bytes": "91f8911141b1022906d00129f2d0"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f42a1c",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1f42a18",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ],
+  "note": "Port of nrsoff_v1 / nrsoff_a7r5_v1 (CamNrOnOff byte +0x191 of flag_block 0x1f42888 -> 1 at 0x1f42a19) in ILCE-1M2 4.00 cpapp-b.bin (newer gen: callee reads [r1+0x191])."
+ },
+ "files": {
+  "appFw.so": "d04cc70b41382a147ef5c67d7e86ba706d66526aee17619767b07cbb416b77ca"
+ },
+ "target": {
+  "model": "ILCE-1M2",
+  "firmware": "4.00",
+  "version_txt": "34023_06.2025100701",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_a1m2_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x9a76ae",
+      "bytes": "42f68806c0f2f416"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x3ba140",
+      "bytes": "91f8911141b1022906d00129f2d0"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x1f42a1c",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x1f42a18",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ]
+ }
+}

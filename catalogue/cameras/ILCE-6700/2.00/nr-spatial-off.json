@@ -1,0 +1,105 @@
+{
+ "$comment": "Made by features/nr-spatial-off/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "nr-spatial-off",
+ "model": "ILCE-6700",
+ "firmware": "2.00",
+ "recipe": {
+  "file": "features/nr-spatial-off/recipe.py",
+  "version": 1,
+  "build": "491e61249e151e88be37b3ddbf993eb4"
+ },
+ "inputs": {
+  "design": "nrsoff_a6700_v1",
+  "design_build": null,
+  "from": "cpapp-b.bin CAMNRS::job_YC_CalcParam (check 0x380da6) and caller (r6=0x20407a8 at 0x919030) in ILCE-6700 2.00",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_a6700_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x919030",
+      "bytes": "40f2a876c0f20426"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x380da6",
+      "bytes": "99f87911"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2040924",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2040920",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ],
+  "note": "Port of nrsoff_v1 / nrsoff_zv_v1 (CamNrOnOff byte +0x179 of flag_block 0x20407a8 -> 1 at 0x2040921) in ILCE-6700 2.00 cpapp-b.bin."
+ },
+ "files": {
+  "appFw.so": "e65fd595052be5d0e98ce8000dfcb94f90a2f8309de70ef140375052009b0ef3"
+ },
+ "target": {
+  "model": "ILCE-6700",
+  "firmware": "2.00",
+  "version_txt": "32001_06.2025052401",
+  "core_api_min": 4,
+  "allocs": [],
+  "modules": [
+   {
+    "name": "nrsoff_a6700_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x919030",
+      "bytes": "40f2a876c0f20426"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x380da6",
+      "bytes": "99f87911"
+     },
+     {
+      "op": "guard",
+      "space": "cp",
+      "addr": "0x2040924",
+      "bytes": "00000000"
+     },
+     {
+      "op": "write",
+      "space": "cp",
+      "addr": "0x2040920",
+      "old": "00000000",
+      "new": "00010000"
+     }
+    ]
+   }
+  ]
+ }
+}

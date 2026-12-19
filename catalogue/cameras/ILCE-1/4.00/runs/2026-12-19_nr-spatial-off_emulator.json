@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "nr-spatial-off",
+ "design": "nrsoff_a1_v1",
+ "date": "2026-12-19",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe checked appFw.so SHA-256. cpapp-b.bin guards matched (0x840dae, 0x338ee4). Unicorn ARM Thumb-2 emulation of CAMNRS::job_YC_CalcParam confirmed CamNrOnOff=0 takes stock NR path (0x338ef2) and CamNrOnOff=1 takes NR-off bypass (0x338f2a).",
+ "ref": "ARM Thumb-2 Unicorn emulation on cpapp-b.bin + recipe verification, 2026-12-19"
+}

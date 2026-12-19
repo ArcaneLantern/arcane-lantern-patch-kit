@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "hevc-25p",
+ "design": "hevc25_a7r5_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe verified appFw.so guards and stock mov w0,#2 sites (0x358a880, 0x3584d50); catalogue.py card built cleanly (core API 1). AArch64 Unicorn emulation on ILCE-7RM5 4.00 appFw.so ran convert2MovieMainParams (0x3584a08) and mpr_SetMovieRecParam's file-format dispatch: stock 4:2:2 10-bit yields VideoParamComb 2, patched yields 7 (200M/140M), 4:2:0 8-bit stays 0.",
+ "ref": "Unicorn emulation on appFw.so + recipe verification, 2026-12-18"
+}
