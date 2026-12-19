@@ -1,0 +1,88 @@
+{
+ "$comment": "Made by features/brightmag/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "brightmag",
+ "model": "ILCE-1",
+ "firmware": "4.00",
+ "recipe": {
+  "file": "features/brightmag/recipe.py",
+  "version": 2,
+  "build": "8a3d5f1c7b924e08a6c4d1e9f0b23874"
+ },
+ "inputs": {
+  "design": "brightmag_a1_v1",
+  "feature_index": 4,
+  "getter": "0x14ff674",
+  "caller": "0x182b944",
+  "table": "0x308f0f0",
+  "site": "0x308f100"
+ },
+ "files": {
+  "appFw.so": "3363623b38b6b90432ca21ba11278a8fde21023c634a9ac19058986037683323"
+ },
+ "target": {
+  "model": "ILCE-1",
+  "firmware": "4.00",
+  "version_txt": "39185_14.2025110501",
+  "modules": [
+   {
+    "name": "brightmag_a1_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x0",
+      "bytes": "7f454c46020101030000000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x14ff674",
+      "bytes": "00dd01d0019084b980dc009000c00391007861b8c0035fd6"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x182b944",
+      "bytes": "4c4ff39780000035"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x308f0f0",
+      "bytes": "01000000010000000100000000000000"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x308f100",
+      "old": "01000000",
+      "new": "00000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x308f104",
+      "bytes": "00000000"
+     }
+    ]
+   }
+  ]
+ }
+}

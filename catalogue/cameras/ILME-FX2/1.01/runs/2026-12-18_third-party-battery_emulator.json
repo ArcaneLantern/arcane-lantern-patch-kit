@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "third-party-battery",
+ "design": "battpct_fx2_v1",
+ "date": "2026-12-18",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Unicorn ARM64 offline emulation of appFw.so on this firmware: all 12 translator_battery_* sites decode as ldrb [xN, #0x1a0/#0x48/#0xb0], PCT-using-1 clears the NG flag register (1 -> 0), and CTN-boot branches past the auth_state == 4 non-InfoLITHIUM caution.",
+ "ref": "Unicorn ARM64 offline emulation of appFw.so (Maximapple, 2026-12-18)"
+}

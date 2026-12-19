@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "brightmag",
+ "design": "brightmag_fx3a_v1",
+ "date": "2026-12-19",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Code-branch variant verified helper (0x17a7a90) and b.ne +0x18 -> nop at 0x1d1ca48. Unicorn AArch64 emulation confirmed active Focus Magnifier takes skip stock and open (vtable+0x10) patched.",
+ "ref": "AArch64 Unicorn emulation on appFw.so + recipe verification, 2026-12-19"
+}

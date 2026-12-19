@@ -1,0 +1,88 @@
+{
+ "$comment": "Made by features/brightmag/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "brightmag",
+ "model": "ZV-E10M2",
+ "firmware": "1.02",
+ "recipe": {
+  "file": "features/brightmag/recipe.py",
+  "version": 2,
+  "build": "8a3d5f1c7b924e08a6c4d1e9f0b23874"
+ },
+ "inputs": {
+  "design": "brightmag_zve10m2_v1",
+  "feature_index": 3,
+  "getter": "0x1755fc8",
+  "caller": "0x1a6b00c",
+  "table": "0x3290a80",
+  "site": "0x3290a8c"
+ },
+ "files": {
+  "appFw.so": "bf000e13f33109cfd09152777480de196bc6dd7a25c8d2e9d5c3e6829dc23d92"
+ },
+ "target": {
+  "model": "ZV-E10M2",
+  "firmware": "1.02",
+  "version_txt": "33002_03.2025101101",
+  "modules": [
+   {
+    "name": "brightmag_zve10m2_v1",
+    "kind": "patchset",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x0",
+      "bytes": "7f454c46020101030000000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x1755fc8",
+      "bytes": "40cd019001b883b9c0d900f000002a91007861b8c0035fd6"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x1a6b00c",
+      "bytes": "efabf39780000035"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3290a80",
+      "bytes": "000000000100000001000000"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3290a8c",
+      "old": "01000000",
+      "new": "00000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x3290a90",
+      "bytes": "00000000"
+     }
+    ]
+   }
+  ]
+ }
+}
