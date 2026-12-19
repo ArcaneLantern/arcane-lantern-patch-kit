@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "third-party-battery",
+ "design": "battpct_a1m2_v1",
+ "date": "2026-12-19",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe verified check_flag (0x26925a8), 12 pct_sites, and 8 ctn_sites. Unicorn AArch64 emulation confirmed PCT-using-1 (0x22234ac) clears NG flag 1 -> 0 and CTN-boot (0x1777dfc) clears caution flag 1 -> 0.",
+ "ref": "AArch64 Unicorn emulation on appFw.so + recipe verification, 2026-12-19"
+}

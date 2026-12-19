@@ -77,8 +77,8 @@ def verify(i, data):
         if a64_bl(elf.u32(bl), bl) != inhibit_map:
             raise Refused("%s (%#x) does not BL to inhibit_map (%#x)" % (tag, bl, inhibit_map))
         st = elf.u32(bl + 4)
-        if (st & 0xFFC003FF) != 0xB9000280:
-            raise Refused("%s + 4 (%#x) is not str w0, [x20, #imm]: %#x" % (tag, bl + 4, st))
+        if (st & 0xFFC003FF) not in (0xB9000260, 0xB9000280):
+            raise Refused("%s + 4 (%#x) is not str w0, [x19|x20, #imm]: %#x" % (tag, bl + 4, st))
         if elf.at(bl + 8, len(SLOT_OLD)) != SLOT_OLD:
             raise Refused("%s + 8 (%#x) does not match ldrb/cmp/csel sequence" % (tag, bl + 8))
 

@@ -14,7 +14,7 @@ The recipe patches `inhibit_map + 8` to `mov w0, #0; ret` (preserving the `0x400
 ## Hardware & emulation status
 
 - **OFFLINE-EMULATED ONLY — not yet tested on physical hardware** via this `alpk` card/RAM bundle.
-- Tested in Unicorn across all 10 covered firmwares (`ILME-FX2/1.01`, `ILCE-7CM2/2.01`, `ILCE-7M4/6.02`, `ILCE-7SM3/5.01`, `ZV-E1/2.02`, `ILCE-7RM5/4.00`, `ILCE-6700/2.00`, `ILME-FX3/7.02`, `ILME-FX30/6.01`, `ZV-E10M2/1.02`).
+- Tested in Unicorn across all 16 covered firmwares (`ILME-FX2/1.01`, `ILCE-7CM2/2.01`, `ILCE-7M4/6.02`, `ILCE-7SM3/5.01`, `ZV-E1/2.02`, `ILCE-7RM5/4.00`, `ILCE-6700/2.00`, `ILME-FX3/7.02`, `ILME-FX30/6.01`, `ZV-E10M2/1.02`, `ILCE-1/4.00`, `ILCE-1M2/4.00`, `ILCE-7CR/2.01`, `ILCE-9M3/4.00`, `ILME-FX3A/2.02`, `ILME-FX6/6.02`).
 
 ## Attribution
 
