@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "hevc-25p",
+ "design": "hevc25_fx3a_v1",
+ "date": "2026-12-19",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe checked appFw.so SHA-256 and built all range guards. Unicorn AArch64 emulation confirmed mpr_SetMovieRecParam (0x2e6edec) and convert2MovieMainParams (0x2e68680) load VideoParamComb 2 in stock and 7 when patched (mov w0,#2 -> mov w0,#7).",
+ "ref": "AArch64 Unicorn emulation on appFw.so + recipe verification, 2026-12-19"
+}

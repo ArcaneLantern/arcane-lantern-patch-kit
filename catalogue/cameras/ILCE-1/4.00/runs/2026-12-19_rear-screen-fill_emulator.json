@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "rear-screen-fill",
+ "design": "lcdfill_a1_v1",
+ "date": "2026-12-19",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe checked appFw.so SHA-256. cpapp-b.bin guards matched fill code (0x1e5700, 0x1e5740), fill word (0x1e5754: 3 -> 0), and all 3 640x480 frame rectangles (0xd8b87c, 0xd8b8f4, 0xd8b96c). Unicorn Thumb-2 emulation confirmed fill helper returns 0 on (0,0,0) and patched fill word reads 0.",
+ "ref": "ARM Thumb-2 cpapp-b.bin verification + recipe check, 2026-12-19"
+}
