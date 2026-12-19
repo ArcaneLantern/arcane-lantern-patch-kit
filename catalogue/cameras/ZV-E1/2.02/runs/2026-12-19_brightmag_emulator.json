@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "brightmag",
+ "design": "brightmag_zve1_v1",
+ "date": "2026-12-19",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Recipe verified PRODUCT_MODEL_SA feature_index=19, getter (0x1915174), caller (0x1c404d8), and table slot (0x3574404: 1 -> 0). Unicorn AArch64 emulation confirmed getter returns 1 stock (skips) and 0 patched (falls through).",
+ "ref": "AArch64 Unicorn emulation on appFw.so + recipe verification, 2026-12-19"
+}

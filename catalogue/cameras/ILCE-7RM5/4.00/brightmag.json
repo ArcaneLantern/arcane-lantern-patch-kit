@@ -15,8 +15,8 @@
  "firmware": "4.00",
  "recipe": {
   "file": "features/brightmag/recipe.py",
-  "version": 1,
-  "build": "c4f19e83a27d4b6091e53c7820af6d19"
+  "version": 2,
+  "build": "8a3d5f1c7b924e08a6c4d1e9f0b23874"
  },
  "inputs": {
   "design": "brightmag_a7r5_v1",

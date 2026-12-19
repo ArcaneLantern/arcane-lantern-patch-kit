@@ -2,8 +2,8 @@ id = "brightmag"
 name = "Focus Magnifier during Bright Monitoring"
 version = "1.0.0"
 category = "display"
-summary = "Allows Focus Magnifier to open while Bright Monitoring is active by clearing the per-model feature_manager exclusion flag."
-class = "data"
+summary = "Allows Focus Magnifier to open while Bright Monitoring is active by clearing the per-model feature_manager flag or bypassing the Bright Monitoring exclusion branch."
+class = "code"
 when = ["session"]
 routes = ["card", "ram"]
 

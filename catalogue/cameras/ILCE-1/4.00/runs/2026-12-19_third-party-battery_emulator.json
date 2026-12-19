@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "third-party-battery",
+ "design": "battpct_a1_v1",
+ "date": "2026-12-19",
+ "on": "emulator",
+ "who": "Maximapple",
+ "route": null,
+ "result": "passes",
+ "seen": "Variant fm_20_48 verified 12 translator_battery_* percentage sites and 8 caution sites (check_flag=0x243c600). Unicorn AArch64 emulation confirmed all 12 percentage reads clear 1 -> 0 and all 8 caution reads return 0 patched.",
+ "ref": "AArch64 Unicorn emulation on appFw.so + recipe verification, 2026-12-19"
+}

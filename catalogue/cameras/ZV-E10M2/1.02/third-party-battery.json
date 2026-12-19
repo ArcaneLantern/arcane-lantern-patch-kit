@@ -15,8 +15,8 @@
  "firmware": "1.02",
  "recipe": {
   "file": "features/third-party-battery/recipe.py",
-  "version": 1,
-  "build": "f3a81e4290c54d7ba619e8f02d34c567"
+  "version": 2,
+  "build": "4b7c2e91f05a4d6398e1b7c2a4d60f35"
  },
  "inputs": {
   "design": "battpct_zve10m2_v1",

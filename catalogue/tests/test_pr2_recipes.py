@@ -168,6 +168,46 @@ class TestBrightmagRecipe(unittest.TestCase):
         with self.assertRaises(catalib.Refused):
             self.mod.verify(bad_inp, {"appFw.so": bytes(buf)})
 
+    def _build_code_branch_fixture(self):
+        buf = _make_elf(0x4000)
+        helper = 0x1000
+        site = 0x1208
+        buf[helper : helper + 16] = self.mod.CB_HELPER_PROLOGUE
+        buf[site - 8 : site - 4] = _enc_bl(site - 8, helper)
+        struct.pack_into("<I", buf, site - 4, self.mod.CB_TST_W0_FF)
+        buf[site : site + 4] = self.mod.CB_BNE_PLUS18
+        buf[site + 4 : site + 20] = self.mod.CB_POST16
+        inp = {
+            "design": "brightmag_cb_test_v1",
+            "mode": "code_branch",
+            "helper": hex(helper),
+            "site": hex(site),
+        }
+        return buf, inp
+
+    def test_code_branch_verify_and_recorded_roundtrip(self):
+        buf, inp = self._build_code_branch_fixture()
+        self.mod.verify(inp, {"appFw.so": bytes(buf)})
+        mods = self.mod.modules(inp, _elf_reader(buf))
+        self.assertEqual(mods[0]["kind"], "app-code")
+        self.assertEqual(mods, self.mod.modules(inp, _recorded_reader(mods[0]["ops"])))
+
+    def test_code_branch_refuses_bad_helper_or_post_guard(self):
+        buf, inp = self._build_code_branch_fixture()
+        bad = bytearray(buf)
+        bad[0x1000] ^= 0xFF
+        with self.assertRaises(catalib.Refused):
+            self.mod.verify(inp, {"appFw.so": bytes(bad)})
+
+        bad2 = bytearray(buf)
+        bad2[0x120C] ^= 0xFF
+        with self.assertRaises(catalib.Refused):
+            self.mod.verify(inp, {"appFw.so": bytes(bad2)})
+
+        bad_inp = dict(inp, mode="bogus")
+        with self.assertRaises(catalib.Refused):
+            self.mod.verify(bad_inp, {"appFw.so": bytes(buf)})
+
 
 class TestThirdPartyBatteryRecipe(unittest.TestCase):
     def setUp(self):
@@ -212,6 +252,58 @@ class TestThirdPartyBatteryRecipe(unittest.TestCase):
         struct.pack_into("<I", bad2, 0x1100, 0x39400000 | (0x48 << 10) | 21)
         with self.assertRaises(catalib.Refused):
             self.mod.verify(inp, {"appFw.so": bytes(bad2)})
+
+    def _build_variant_fixture(self, variant):
+        v = self.mod.VARIANTS[variant]
+        buf = _make_elf(0x4000)
+        check_flag = 0x1000
+        pct_addrs = [0x1100 + 0x20 * k for k in range(len(v["pct_imms"]))]
+        for va, imm in zip(pct_addrs, v["pct_imms"]):
+            struct.pack_into("<I", buf, va, 0x39400000 | (imm << 10) | (20 << 5) | 0)
+
+        ctn_addrs = [0x2000 + 0x40 * k for k in range(len(v["ctn_regs"]))]
+        for idx, (va, reg) in enumerate(zip(ctn_addrs, v["ctn_regs"])):
+            if v["ctn_mode"] == "cmp4_mov0":
+                struct.pack_into("<I", buf, va - 16, 0x7100101F)
+            else:
+                if idx < 2:
+                    struct.pack_into("<I", buf, va + 4, 0x35000160)
+                else:
+                    struct.pack_into("<I", buf, va - 16, 0x39400000 | reg)
+                    struct.pack_into("<I", buf, va - 12, 0x340000A0 | reg)
+            buf[va - 4 : va] = _enc_bl(va - 4, check_flag)
+            struct.pack_into("<I", buf, va, 0x39400000 | reg)
+
+        inp = {
+            "design": "battpct_%s_t" % variant,
+            "variant": variant,
+            "check_flag": hex(check_flag),
+            "pct_sites": [hex(x) for x in pct_addrs],
+            "ctn_sites": [hex(x) for x in ctn_addrs],
+        }
+        return buf, inp
+
+    def test_variants_roundtrip_and_refuse_bad_guards(self):
+        for variant in ("fm_20_48", "a6700_14", "fx3_6"):
+            buf, inp = self._build_variant_fixture(variant)
+            self.mod.verify(inp, {"appFw.so": bytes(buf)})
+            mods = self.mod.modules(inp, _elf_reader(buf))
+            self.assertEqual(mods[0]["kind"], "app-code")
+            self.assertEqual(mods, self.mod.modules(inp, _recorded_reader(mods[0]["ops"])))
+
+        buf, inp = self._build_variant_fixture("fx3_6")
+        bad = bytearray(buf)
+        struct.pack_into("<I", bad, 0x2004, 0xD503201F)  # missing cbnz w0, +0x2c
+        with self.assertRaises(catalib.Refused):
+            self.mod.verify(inp, {"appFw.so": bytes(bad)})
+
+        bad2 = bytearray(buf)
+        struct.pack_into("<I", bad2, 0x2080 - 12, 0xD503201F)  # missing cbz w22
+        with self.assertRaises(catalib.Refused):
+            self.mod.verify(inp, {"appFw.so": bytes(bad2)})
+
+        with self.assertRaises(catalib.Refused):
+            self.mod.verify(dict(inp, variant="unknown"), {"appFw.so": bytes(buf)})
 
 
 class TestHs10bitCautionOffRecipe(unittest.TestCase):
