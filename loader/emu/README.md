@@ -17,8 +17,9 @@ python -B loader/emu/emu.py ILCE-7CM2/2.01 --firmware <the extracted update of t
   - `qemu-aarch64` registered under binfmt_misc;
   - `unshare`;
   - a kernel with kprobe tracing.
-- The body's main initrd, unpacked read-only into WSL. By default it is `~/a7iv/initrd_main_<extracted_as>/root` of WSL's first
-  user (`--initrd` names another place).
+- The body's main initrd, unpacked read-only into WSL (or on Linux natively). By default it is `~/a7iv/initrd_main_<extracted_as>/root`
+  of WSL's first user (`--initrd` names another place). On Linux hosts (or with `--linux-native`), `emu.py` invokes `gcc`, `bash`, and
+  `unshare` directly using native POSIX paths (root is required for the `inner.py` sandbox).
 - The extracted update of that firmware: the camera's own `im.elf`, `appFw.so`, `libMWF.so`, `libsencore.so` and `fserr.sh`.
   Each file is checked by SHA-256 against the catalogue's facts.
 
