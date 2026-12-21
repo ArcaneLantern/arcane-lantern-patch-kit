@@ -17,7 +17,7 @@ The app turns the two into card records. These are the same records an extension
 catalogue/
   families/bionz-xr.toml           facts shared by a processor family
   features/big6/
-    feature.toml                   name, version, category, class, routes
+    feature.toml                   name, version, category, class, routes; use: how to use it and check it, in the app's words
     recipe.py                      checks a camera's inputs in its own files and makes the records
     README.md                      what it does, how the places were found, what is inferred
   plans.toml                       the Plans tab's columns (where the public kits stand, in their own words)

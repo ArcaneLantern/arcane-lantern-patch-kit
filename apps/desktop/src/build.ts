@@ -5,13 +5,13 @@
 export const PRODUCT = "Arcane Lantern Patch Kit";
 
 /** App version; the same value is in package.json, Cargo.toml and tauri.conf.json. */
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
 
 /**
  * The interface's build id. The core carries the same id (`src-tauri/src/build_id.rs`); the window warns when they differ and
  * `npm run check` fails when the two files disagree. Change both together, never one.
  */
-export const BUILD_ID = "6cda15effa2ccda88231b69b91793bd9";
+export const BUILD_ID = "243f726868c800fdcae25068e8721df0";
 
 export const HOME_URL = "https://github.com/ArcaneLantern";
 export const REPO_URL = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit";
