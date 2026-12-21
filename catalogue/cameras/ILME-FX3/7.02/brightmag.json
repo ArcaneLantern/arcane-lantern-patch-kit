@@ -1,0 +1,79 @@
+{
+ "$comment": "Made by features/brightmag/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "brightmag",
+ "model": "ILME-FX3",
+ "firmware": "7.02",
+ "recipe": {
+  "file": "features/brightmag/recipe.py",
+  "version": 2,
+  "build": "8a3d5f1c7b924e08a6c4d1e9f0b23874"
+ },
+ "inputs": {
+  "design": "brightmag_fx3_v1",
+  "mode": "code_branch",
+  "helper": "0x17a7a90",
+  "site": "0x1d1ca48"
+ },
+ "files": {
+  "appFw.so": "545c5053a74e04ffbf2bbaaf80f558092dd545ed2298b2395ca547dbba58290f"
+ },
+ "target": {
+  "model": "ILME-FX3",
+  "firmware": "7.02",
+  "version_txt": "39180_21.2025122503",
+  "modules": [
+   {
+    "name": "brightmag_fx3_v1",
+    "kind": "app-code",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x0",
+      "bytes": "7f454c46020101030000000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x17a7a90",
+      "bytes": "fd7bbca9fd030091010040b9f35301a9"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x1d1ca40",
+      "bytes": "142cea971f1c0072"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x1d1ca48",
+      "old": "c1000054",
+      "new": "1f2003d5"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x1d1ca4c",
+      "bytes": "800240f9010840f9e00314aa20003fd6"
+     }
+    ]
+   }
+  ]
+ }
+}
