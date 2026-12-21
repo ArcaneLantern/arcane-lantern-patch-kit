@@ -1,0 +1,19 @@
+id = "cardspeed-off"
+name = "Disable SD card speed-class gate"
+version = "1.0.0"
+category = "recording"
+summary = "Warning: disables SD card speed checks; a slow card can drop frames or stop recording and lose the clip. Clears appFw.so media-rate inhibit checks."
+use = "Warning: a card slower than the chosen format can drop frames or stop recording and lose the clip. After applying, high-bitrate movie modes stay selectable regardless of the SD card's speed class. Record a short test clip on your card and verify it plays back on a computer."
+class = "code"
+when = ["session"]
+routes = ["card", "ram"]
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

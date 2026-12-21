@@ -139,3 +139,11 @@ libusb-win32 (LGPL-3.0); it is not part of this repository.
 Some interface components in apps/desktop/src/components/ui follow the
 component patterns of shadcn/ui (https://ui.shadcn.com), MIT licence,
 Copyright (c) 2023 shadcn. Files that do so say so in their header.
+
+The SD card speed-class gate bypass feature (catalogue/features/cardspeed-off/
+and its 16 camera files) is by Maximapple, licensed under GPL-3.0-only as it
+was contributed. It patches appFw.so's inhibit_map and Slot 1/2
+GetMovieRecStatus wrappers from Maximapple's reading of each firmware's
+appFw.so; it is separate from the libmpr.so card-speed steps in the public
+kits (fx30-open-gate-test, zve1-open-gate-test PR #32) and from
+Erlla/sony-a7m4-custom-firmware methods/14-bypass-media-speed-check (GPL-3.0).
