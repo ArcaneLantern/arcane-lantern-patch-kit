@@ -1,0 +1,82 @@
+{
+ "$comment": "Made by features/third-party-battery-pct/recipe.py from `inputs` and the camera's own appFw.so. Change only `inputs`, then run the recipe; catalogue.py check refuses any other hand edit.",
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "third-party-battery-pct",
+ "model": "ILME-FX30",
+ "firmware": "6.01",
+ "recipe": {
+  "file": "features/third-party-battery-pct/recipe.py",
+  "version": 1,
+  "build": "c48b2f109a3e4d7185e2b6c9d0a1f328"
+ },
+ "inputs": {
+  "design": "battpct_only_fx30_v1",
+  "variant": "pct_2",
+  "pct_sites": [
+   "0x26c3018",
+   "0x26c32b4"
+  ]
+ },
+ "files": {
+  "appFw.so": "72d9136ff0ace1a10220f3da354fb61b1b8aa61236b62f5a42d5cbe4afb24883"
+ },
+ "target": {
+  "model": "ILME-FX30",
+  "firmware": "6.01",
+  "version_txt": "31182_15.2025122501",
+  "modules": [
+   {
+    "name": "battpct_only_fx30_v1",
+    "kind": "app-code",
+    "ops": [
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x0",
+      "bytes": "7f454c46020101030000000000000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x26c3008",
+      "bytes": "00486138610000102088208b00001fd6"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x26c32a4",
+      "bytes": "80f240396036013900008052cd000054"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x26c3018",
+      "old": "80924039",
+      "new": "00008052"
+     },
+     {
+      "op": "write",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x26c32b4",
+      "old": "81924039",
+      "new": "01008052"
+     }
+    ]
+   }
+  ]
+ }
+}

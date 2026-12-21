@@ -153,3 +153,12 @@ The Focus Magnifier during Bright Monitoring feature
 licensed under GPL-3.0-only as it was contributed (companion kit PRs:
 zve1-open-gate-test #52, fx3-open-gate-test #33, fx30-open-gate-test #44,
 a7iv-open-gate-test #28, a7siii-open-gate-test #22).
+
+The third-party battery percentage display feature
+(catalogue/features/third-party-battery-pct/ and its 15 camera files) ports
+the percentage-display mechanism of Erlla/sony-a7m4-custom-firmware
+(https://github.com/Erlla/sony-a7m4-custom-firmware, methods/04-third-party-battery,
+GPL-3.0) across 15 BIONZ XR firmwares by Maximapple, licensed under
+GPL-3.0-only as it was contributed (companion kit PRs: zve1-open-gate-test #55,
+a7iv-open-gate-test #27, a7siii-open-gate-test #23, fx30-open-gate-test #43).
+Caution-popup suppression is intentionally excluded from this feature.
