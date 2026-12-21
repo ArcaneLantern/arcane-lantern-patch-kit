@@ -139,3 +139,11 @@ libusb-win32 (LGPL-3.0); it is not part of this repository.
 Some interface components in apps/desktop/src/components/ui follow the
 component patterns of shadcn/ui (https://ui.shadcn.com), MIT licence,
 Copyright (c) 2023 shadcn. Files that do so say so in their header.
+
+The 11 additional HEVC at 25p camera files in this change (ILCE-1/4.00,
+ILCE-1M2/4.00, ILCE-6700/2.00, ILCE-7CR/2.01, ILCE-7SM3/5.01, ILCE-9M3/4.00,
+ILME-FX3/7.02, ILME-FX30/6.01, ILME-FX3A/2.02, ZV-E1/2.02, ZV-E10M2/1.02) are
+Maximapple's own readings of each body's appFw.so, porting the two-site FX2
+rdD/s25D pattern by yanispap (fx2-open-gate-test, pull request 19,
+GPL-3.0-only). Maximapple keeps the copyright in those ports, licensed under
+GPL-3.0-only as contributed.
