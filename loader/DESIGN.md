@@ -2857,6 +2857,14 @@ block's data page as `menu.c` lays it out, `/proc/uptime`); the maintainers have
   the FX3A (the same design) and the FX30 on PAL do the same; why the item took 4K 3:2 at 59.94p on 18 December (it looks at the
   File Format, not at the frame rate); that the item never says why it refuses. Until the first is answered the item's own
   words, the guide and the release notes say to leave it Off on an FX3.
+- **A first lead: SteadyShot Active.** In the FX3 7.02's coprocessor program the drive-mode selectors (`0x407b2c` for the 24p
+  family, its sibling for 30p and 25p) take a fourth argument from the state object (+0x6a4); when it is 2 they return
+  `0x28c0` and `0x2820` (after trying `0x2880`), else `0x8c0` and `0x820`. Read here from the maintainers' own copy after
+  Maximapple pointed to it on the issue. The kits know the second set as SteadyShot Active (the ZV-E1 kit says so of `0x2820`;
+  its 4224 state has a step that covers it); the FX30 kit tells its users to keep SteadyShot on Off or Standard, and the FX3
+  and A7S III kits ask for "SteadyShot not on Active" for a dump of the 4K state. The item's FX3 state writes the first set only and its words said nothing of SteadyShot: on Active the camera would
+  read stock 16:9 sensor tables against a 3:2 output. Not shown: which setting the tester's FX3 was on, and which code
+  writes that word. The item's words say Off or Standard on the FX3, FX3A, FX30 and A7S III from this commit on.
 - **The app.** The Setup screen keeps "worked, marked, report link" in the interface's own storage, so another build of the app
   does not see a try the core has kept (the tester ran the try again for that reason). Noted, not changed here.
 

@@ -4,7 +4,7 @@ Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-
 
 An Open Gate item in the camera's own movie menu: choose Off or an open-gate state (4K 3:2; 5.7K 3:2 where the body has it) on the camera itself.
 
-**How to use it:** Movie Settings in the camera's menu now has Open Gate (on the FX6 it is under Project › Rec Format). Choose the size in stills (photo) mode, then switch to movie: the picture follows when movie mode is entered. If you choose it while already in movie mode, switch to stills and back before you record, or the clip may not open. Check clips on a computer: nothing here changes how the camera plays 3:2 clips. The FX6 has no stills mode and takes the choice as it is made. On an FX3, leave it Off for now: on a tester's FX3, entering Movie with a size chosen restarted the camera (issue 22).
+**How to use it:** Movie Settings in the camera's menu now has Open Gate (on the FX6 it is under Project › Rec Format). Choose the size in stills (photo) mode, then switch to movie: the picture follows when movie mode is entered. If you choose it while already in movie mode, switch to stills and back before you record, or the clip may not open. Check clips on a computer: nothing here changes how the camera plays 3:2 clips. The FX6 has no stills mode and takes the choice as it is made. On the FX3, FX3A, FX30 and A7S III keep SteadyShot on Off or Standard, not Active: the state is not made for Active. On an FX3 leave the item Off for now: entering Movie with a size chosen restarted a tester's camera (issue 22).
 
 **What it changes (the A7 IV):** An Open Gate item in Movie Settings (Off, 4K 3:2, 5.7K 3:2). The card holds two modules, one for NTSC and one for PAL: the camera applies the one for its own setting (each starts with a WHEN record on the camera's NTSC/PAL state). The item's block keeps the chosen state, puts it back after the power switch, and puts the raw write buffer's words itself when a state is chosen on stills.
 
@@ -52,6 +52,14 @@ gave a good clip there, once. So the item repeats the kit's weak path on this bo
 cause is not found. Until it is, leave the item Off on an FX3; the FX3A has the same design and has not been tried. Two more
 faults the same report shows: the item took 4K 3:2 at 59.94p, a rate its state is not made for (it looks at the File Format,
 not at the frame rate), and it never says why it refuses a choice.
+
+**SteadyShot Active is a first lead, and a rule the item left out.** On these bodies the coprocessor picks a second set of
+drive modes when one word of its state is 2 (`0x28c0` and `0x2820` beside `0x8c0` and `0x820`; read in the FX3 7.02's own
+program, first pointed out by Maximapple on issue 22). The kits know that set as SteadyShot Active: the ZV-E1 kit names
+`0x2820` so (from a contributor's notes), the FX30 kit tells its users to keep SteadyShot on Off or Standard, and the FX3 and
+A7S III kits ask for "SteadyShot not on Active" when a dump of the 4K state is taken. The item's state writes the first set
+only, as its kit's default apply does, and the item said nothing about SteadyShot. Whether the tester's FX3 was on Active is
+not known yet; it is asked. The item's words now say Off or Standard on these four bodies.
 
 **The getter's short memory (the A6700's second version, `ogmenu_a67_v2`).** Sony's menu asks the item for its value each time
 it draws the page. Each answer set the block up to read the camera: it opened `/dev/mem`, took a transfer buffer and read the
