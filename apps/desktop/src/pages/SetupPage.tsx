@@ -129,6 +129,9 @@ export function SetupPage() {
     setInstalled(null);
     setFetched(null);
     setTriedAt(null);
+    setLastRun(null);
+    setAsk(null);
+    setReplace(null);
   }, [bodyFw]);
 
   const cameraReady = cameraKnown && offer !== "none";
