@@ -25,6 +25,8 @@ New to it? [The guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit
 - **A problem report starts with an empty box.** What the app read of the run has its own line; what went wrong is yours to write.
 - **macOS says why it stops** instead of "could not open interface for exclusive access".
 - **Problem reports get a first automatic look** on GitHub too: a demo run, a loader no longer offered, or a try that in fact worked.
+- **A6700: a second build of the Open Gate menu item.** With the first one, Movie Settings was slow to scroll on a tester's A6700 (issue 4): each time the page was drawn, the item read the camera's state again. The new build keeps its answer for a second. It passes the emulations and has not run on a camera yet.
+- **A7R V: the De-Squeeze menu is in the catalogue**, from the A7R V kit's design by lynchseattle, which worked on an A7R V through the USB kit. From the start-up loader's card it has only been emulated.
 - New pages: the [guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit/blob/desktop-v0.3.1/docs/GUIDE.md), and [CONTRIBUTING.md](https://github.com/ArcaneLantern/arcane-lantern-patch-kit/blob/desktop-v0.3.1/CONTRIBUTING.md) for pull requests.
 
 ## The start-up loader 1.9
@@ -45,11 +47,11 @@ New to it? [The guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit
   - the Open Gate menu (12 more bodies);
   - the Log and gamut rows (10 more);
   - the preview cycle (5 more);
-  - the De-Squeeze menu (4 more);
+  - the De-Squeeze menu (5 more);
   - HEVC at 25p (2 more).
 
   Some already have a result through their body's USB kit, which is not a result from the card:
-  - the De-Squeeze menu works on the A7C II and the ZV-E1;
+  - the De-Squeeze menu works on the A7C II, the ZV-E1 and the A7R V;
   - HEVC at 25p works on the FX2;
   - the preview cycle failed on the A7C II.
 
@@ -57,7 +59,7 @@ New to it? [The guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit
 
 ## Known in this version
 
-- **A6700: Movie Settings is slow with the Open Gate item on the card** (issue 4). The other menus are not. A build of the item for the A6700 is being worked on.
+- **A6700: Movie Settings was slow with the Open Gate item on the card** (issue 4). This version carries a second build of the item for the A6700, meant to cure it. Nobody has tried it on a camera yet: if you have an A6700, a report of whether the page still drags is what settles it.
 - **Open Gate chosen in movie mode does not take until movie mode is entered again.** Choose the size in stills mode. A clip recorded in between may not open.
 - **Nothing on the card changes how the camera plays 3:2 clips.** Check them on a computer.
 
@@ -84,7 +86,8 @@ The Patch Kit is free and stays free. If it helps you, you can support Arcane La
 
 - **Sony-PMCA-RE** by ma1co (MIT): the camera's USB service protocol and login.
 - **zayday2255**: first showed on an FX2 that a library named in `/etc/ld.so.preload` starts with the camera and survives a battery pull, with the SD card as the switch. The start-up loader builds on that research.
-- **Maximapple**: the ZV-E1's De-Squeeze menu.
+- **Maximapple**: the ZV-E1's De-Squeeze menu, and the idea behind the A6700's second menu build.
+- **lynchseattle**: the A7R V's De-Squeeze menu.
 - **yanispap**: the FX2's HEVC at 25p.
 - **libwdi** by Pete Batard (the Windows driver install follows it), and **TweetNaCl** (the loader's signature check follows it).
 - Everyone who built 0.3.0 from source and sent a report in its first days.

@@ -43,6 +43,23 @@ stopped), in the kit's order, and puts them back in the reverse order. No menu y
 state that has not failed on a camera), the A7C (no open-gate state) and the A7 III (no start-up loader). `loader/DESIGN.md`
 section 29 has the details.
 
+**The getter's short memory (the A6700's second version, `ogmenu_a67_v2`).** Sony's menu asks the item for its value each time
+it draws the page. Each answer set the block up to read the camera: it opened `/dev/mem`, took a transfer buffer and read the
+coprocessor (138 transfers on the A6700). A tester's A6700 was slow to scroll Movie Settings with the item listed (issue 4). A
+body file can now ask the block to keep its answer for a short time (`appfw.get_cache_ms`; the A6700's asks for one second):
+
+- the answer is kept only after a whole read that found one settled state (no error, the three levels equal, nothing put right
+  in that call, no commit running or started meanwhile);
+- it is dropped when Sony builds the main menu, when a commit starts and when a commit fails; a commit that is taken keeps its own
+  state;
+- when the camera's clock cannot be read, or went back, the camera is read each time, as before;
+- a state changed behind the block (the power switch) is seen at most that much later.
+
+The idea of keeping the answer is Maximapple's (their branch `feat/ogmenu-cache-get`). The code here is a smaller form of it: one
+word of the data page, compiled only for a body that asks. Every other body's modules are byte for byte what they were. It is
+not shown on a camera yet, neither that the reads are what made the page slow nor that this cures it: the A6700 is `test` until
+its tester reports. `loader/DESIGN.md` section 33 has the details.
+
 **Status:** by the run records of each camera (`catalogue.py matrix`). A body without a run record is `test`.
 
     python catalogue/features/open-gate-menu/recipe.py build ILCE-7M4/6.02 --firmware <extracted update> --inputs inputs.json

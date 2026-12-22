@@ -2798,3 +2798,85 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
 - **What the reports showed about the app.** The sentence "applied 9 of 10 module(s) (1 for another state of the camera)" was
   read as a failure by two people; the try's report was read before the gate's 60 seconds were over by one; and macOS could not
   claim the camera's Mass Storage interface at all (its own disk driver holds it). Those are the app's faults, not the loader's.
+
+## 33. After the first reports: the A7R V's De-Squeeze menu and the A6700's getter (2026-12-21; neither has run on a camera from a card)
+
+Two things from the first public round (32.4): a contributor's pull request proposed catalogue files for 47 body and feature pairs
+(pull request 7, Maximapple), and a tester's A6700 was slow to scroll Movie Settings with the Open Gate item listed (issue 4). What
+came in on this day is what passes the catalogue's own route for it: made by the importer or the builder from the body's own
+files, the loader's interpreter on the body's card, then the whole emulation.
+
+### 33.1 The A7R V's De-Squeeze menu, from its kit's own design
+
+The design `dsqmenu_v7_a7r5_v3` is lynchseattle's port of the A7 IV's `dsqmenu_v7` and the A7C II's block (a7rv-open-gate-test,
+pull request 6). It ran on an A7R V 4.00 over the USB kit on 2026-12-09: the item, all nine ratios and the preview, applied and
+put back to stock. The pull request to this repository carried a file of it without naming its author or that result.
+
+- **Imported, not copied.** `import_design.py` made the inputs from the kit's own table (`AL_TABLES` names the kit's helper
+  folder), with every appFw.so place checked against the A7R V's own file: 78 records, a block of one page in the code slot and
+  one page in the data slot. A 40-byte preview stub sits in a run of 0xff bytes of appFw.so and calls Sony's own routine until
+  its pointer is bound to the block. The file in the pull request has the same records, byte for byte.
+- **The loader's interpreter** (`loader/tests/test_records.py`) on the A7R V's card, which now holds Big 6, the De-Squeeze menu,
+  the Log and gamut rows and the Open Gate menu: ALL PASS. The menu's module applies with the others; with its first and its
+  middle write failing part-way it is put back; with its first place or its last guard spoilt it is refused; each time only the
+  earlier modules' bytes are changed.
+- **The whole emulation** (27.4, loader 1.9) with that card: ALL PASS, 120 checks. The card held Big 6, the De-Squeeze menu, the Log and gamut rows' two modules, the Open Gate
+  menu's two and five test modules; nine applied, as the reference says (the PAL menu module and one test state skipped). The
+  menu's eight map keys held the values its tree records expect. The memory the RAM-only gate and the installed gate left equals
+  the reference byte for byte: 28 pages of the camera application (24 of appFw.so) and both slots. The loader's build is the
+  same, so its expected list did not change; the result file was written again.
+- **Run records.** The emulation's, and lynchseattle's camera result over the USB kit. The feature has code of its own, so a
+  result over the USB kit leaves the card and RAM routes at `test` on this body.
+- **Not taken.** The kit's second build of the design (`dsqmenu_v7_a7r5_v3og`, for an applied open gate: the 3:2 preview
+  rectangles). The pull request's A7CR file: a compiled block of the A7C II's with bytes changed by hand and no source, which
+  writes the coprocessor from inside the block where no check of a card sees it. The A7CR's menu is built from source by the
+  feature's builder or not at all.
+
+After picking a ratio on the A7R V, the eye sensor is covered for a moment and the rear screen then shows the picture unsqueezed
+(the kit's note); the feature file's note says so.
+
+### 33.2 The A6700's getter keeps its answer (`ogmenu_a67_v2`)
+
+**What was reported.** On a tester's A6700 the RAM-only try worked (the menu module applied) and Movie Settings became slow to
+scroll (issue 4, with a video). Sony's page asks each item for its value when it draws. The block's getter answered each time by
+setting itself up to read the camera: `/dev/mem` opened twice (the transfer buffer, the av-cam window), a transfer buffer taken,
+and the state read through the coprocessor: 138 transfers for one answer in the block's emulator on this body. That this is what
+made the page slow is read from the code, not shown on a camera.
+
+**What changed.** A body file may ask the block to keep its answer for a short time (`appfw.get_cache_ms`, at most 2000; the
+A6700's asks for 1000). `menu.c` compiles that part only when the builder defines `GET_CACHE_MS`:
+
+- one word of the data page (+0x3ec `seen`): 0, or the kernel's clock in ms (28 bits) << 4 | the state + 1. One aligned word, so
+  no reader sees half of it;
+- kept only after a whole read that found one settled state: no error, the three levels equal, nothing put right in that call,
+  no commit running, and the commit count the same as when the read began;
+- dropped when Sony builds the main menu (the page's visibility function), when a commit starts and when a commit fails; a
+  commit that is taken keeps its own state, before its layout call asks the item again;
+- given only while no commit runs and it is younger than the body's time on `CLOCK_BOOTTIME`, the gate's own clock; when the
+  clock cannot be read, or went back, the camera is read as before;
+- a state changed behind the block is seen at most that much later. That is the power switch: the coprocessor starts stock, the
+  getter puts the half state right at its next whole read. A person has to open the menu to see the item, which drops the
+  kept answer first.
+
+The idea of keeping the answer is Maximapple's (their branch `feat/ogmenu-cache-get`, which keeps it with a generation count and
+compare-and-swap on every body). This is a smaller form: one word, plain stores, a switch per body. One case it does not close:
+a getter stopped between its last check and its store for the whole length of a commit on another thread would keep the state it
+read before that commit, for at most the body's time. Whether Sony's menu ever calls the two from different threads is not known.
+
+**Every other body is unchanged.** The twelve other body files were built again from the changed `menu.c`: each module is byte
+for byte the catalogue's. The A6700's block grew from 24,544 to 24,944 bytes, so its code block is seven pages (it was six) and
+its module has one more write record.
+
+| Check | Result |
+|---|---|
+| Block cases, `src/emu_block.py`, per family | 147 pass: the first version's 129 (the emulator's clock moves a minute at every reading, so in them every answer is a whole read, as before) and 18 of the short memory |
+| The 18 | 50 more gets inside the time: one whole read, no transfer; the age to the ms; a change behind the block seen after the time; dropped at the main menu; a commit's own state kept, both ways; a refused commit and a commit whose write fails drop it; a staged value wins; the clock failing; the clock going back; the word busy; the half state and a mixed state never kept; the get that puts the half state right keeps nothing; a kept word that names no state; a commit count that moved during the read |
+| Sony's own menu code of the A6700 with the block (Arcane Lantern's research tools), per family | 133 of 133 |
+| The loader's whole emulation with the menu on the card | ALL PASS, 120 checks: the NTSC module applied after its WHEN record read the NTSC state, the PAL module skipped; the memory the RAM-only gate and the installed gate left equals the reference byte for byte (7 pages of the camera application, 6 of appFw.so, and both slots); the loader's build is the same, its expected list unchanged |
+
+Each body without the switch gained one block case: three gets are three whole reads, the clock is never asked, the word at
++0x3ec stays zero.
+
+**Status.** `ogmenu_a67_v2` has an emulator run record; the first version's record no longer counts (a record is of one design).
+Nothing of the menu has run from a card on an A6700. The tester of issue 4 is asked to try it from RAM and report whether the
+page still drags.
