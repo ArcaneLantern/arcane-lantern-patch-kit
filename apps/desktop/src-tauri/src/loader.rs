@@ -577,11 +577,13 @@ pub fn fetch_prepared(
     for line in &r.log {
         emit(LoaderEvent::Log { line: line.clone() });
     }
-    let (ok, code, message) = match (&r.stopped, &r.result, r.is_final) {
-        (Some(e), _, _) => (false, "STOPPED", e.text().to_string()),
-        (None, None, _) => (false, "STEP_REFUSED", "There is no report on the camera: it was switched off fully (battery out) since the try, or the report was read and deleted already.".to_string()),
-        (None, Some(_), false) => (false, "STEP_REFUSED", "The try's report is not finished yet: the gate is still at work. Try again in a minute; it stays on the camera.".to_string()),
-        (None, Some(_), true) => (true, "OK", "The try's report was read and deleted from the camera.".to_string()),
+    let (ok, code, message) = match (&r.stopped, &r.result, r.is_final, r.result_cleared) {
+        (Some(e), _, _, _) => (false, "STOPPED", e.text().to_string()),
+        (None, None, _, _) => (false, "STEP_REFUSED", "There is no report on the camera: it was switched off fully (battery out) since the try, or the report was read and deleted already.".to_string()),
+        (None, Some(_), false, _) => (false, "STEP_REFUSED", "The try's report is not finished yet: the gate is still at work. Try again in a minute; it stays on the camera.".to_string()),
+        (None, Some(_), true, Some(true)) => (true, "OK", "The try's report was read and deleted from the camera.".to_string()),
+        (None, Some(_), true, Some(false)) => (true, "OK", "The try's report was read and saved here, but could not be deleted from the camera: cold boot the camera (battery out for 10 seconds) before the next try.".to_string()),
+        (None, Some(_), true, None) => (true, "OK", "The try's report was read and saved here, but deletion from the camera was not confirmed: cold boot before the next try.".to_string()),
     };
     emit(LoaderEvent::Step {
         index: 0,
@@ -1736,6 +1738,49 @@ mod tests {
         assert!(o.message.contains("no report"));
         // The starter's own report is whole but is not the gate's.
         assert!(!gate_report_is_final(&report("start SPAWNED\n")));
+    }
+
+    #[test]
+    fn fetch_reports_honestly_when_result_deletion_fails() {
+        let (starter, known) =
+            prepare_fetch(MODEL, FW, Some(KEY), &installable(), &index(false), &Made).unwrap();
+        struct NoDeleteResult(SimCamera);
+        impl Transport for NoDeleteResult {
+            fn vendor_out(&mut self, req: u8, val: u16, idx: u16) -> Result<(), Error> {
+                self.0.vendor_out(req, val, idx)
+            }
+            fn product_id(&self) -> u16 {
+                self.0.product_id()
+            }
+            fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+                // Keep result file intact across delete so fetch_session observes result_cleared == Some(false).
+                let saved = self.0.files.get(guard::RESULT_PATH).cloned();
+                let res = self.0.write(data);
+                if let Some(s) = saved {
+                    self.0.files.insert(guard::RESULT_PATH.to_vec(), s);
+                }
+                res
+            }
+            fn read(&mut self, max_len: usize) -> Result<Vec<u8>, Error> {
+                self.0.read(max_len)
+            }
+        }
+        let mut inner = SimCamera::new(0x0336, HashKind::Sha256);
+        let gate = "algate 1.9 build x: the gate of ArcaneLantern Boot 1.9, RAM-ONLY\napplied 9 of 10\n";
+        inner.files.insert(guard::RESULT_PATH.to_vec(), report(gate));
+        let mut t = NoDeleteResult(inner);
+        let o = fetch_prepared(&mut t, &TestKeys::made_up(), starter, &known, &|_| {});
+        assert!(o.ok && o.final_report);
+        assert!(
+            !o.message.contains("and deleted from the camera"),
+            "must not falsely claim deletion: {}",
+            o.message
+        );
+        assert!(
+            o.message.contains("could not be deleted"),
+            "must warn deletion failed: {}",
+            o.message
+        );
     }
 
     #[test]
