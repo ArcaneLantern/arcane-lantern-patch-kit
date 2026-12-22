@@ -941,8 +941,38 @@ def module_header(body, files, image, sym):
             "ptr": [{"va": pva, "old": a["page_vis_old"], "new": sym["og_page_vis"]}]}
 
 
+def when_checked(body, files, F):
+    """On a body whose states take several setting words (the FX6's), the module's WHEN reads one of those words: checked in its file.
+
+    Such a body has no NTSC/PAL word of its own: what a state is made for is a value of one of Sony's settings (the FX6's: Rec Format's
+    Frequency). The body file names that setting's leaf and the model's property table. Here: the leaf is one of the page's own
+    children; its property's read function (the table's entry, +0x28) is `adrp x0; ldr w0, [x0, #n]; ret` of the WHEN's place; the
+    block's own setting check reads the same word (appfw.format_words); the WHEN's value is the one value every gate state takes for
+    it. The loader's emulation puts a module's WHEN bytes at its place itself, so it can not tell a wrong place from a right one
+    (the first FX6 design named another setting's word and passed every emulation): this check can."""
+    a = body["appfw"]
+    np, fw = a["ntsc_pal"], a.get("format_words")
+    if not fw:
+        return
+    need(a["layout"] == "fx6" and all(k in np for k in ("word", "leaf", "props")),
+         "appfw.ntsc_pal of a body with setting words names its word, its leaf and the property table")
+    need([x["at"] for x in fw if x["name"] == np["word"]] == [np["place"]], "the WHEN's place is not the setting word %s" % np["word"])
+    rv = rela(files.app)
+    need(np["leaf"] in [rv.get(a["kids0"] + 24 * k + 8) for k in range(a["page_count0"])], "the WHEN's leaf is not a child of the page")
+    getter = rv.get(np["props"] + 0x30 * files.u32(np["leaf"] + 0x60) + 0x28)     # the fx6 layout's leaf: its property at +0x60
+    need(getter and getter + 12 <= files.seg0_end, "the property table names no read function for the WHEN's leaf")
+    i0, i1, i2 = struct.unpack_from("<3I", files.app, getter)
+    need(i0 & 0x9F00001F == 0x90000000 and i1 & 0xFFC003FF == 0xB9400000 and i2 == 0xD65F03C0,
+         "the property's read function is not adrp x0, ldr w0, ret")
+    imm = (i0 >> 5 & 0x7FFFF) << 2 | i0 >> 29 & 3
+    word = (getter & ~0xFFF) + ((imm - (1 << 21) if imm >> 20 else imm) << 12) + (i1 >> 10 & 0xFFF) * 4
+    need(word == np["place"], "the leaf's property is read at %#x, not at the WHEN's place" % word)
+    need(len(np[F.fam]) == 1 and all(list(f[np["word"]]) == list(np[F.fam]) for f in F.formats[1:]),
+         "%s: the WHEN's value is not the one value every state takes for %s" % (F.fam, np["word"]))
+
+
 def when_op(body, fam):
-    np = body["appfw"]["ntsc_pal"]                    # three words on most bodies, the FX6's one (its system frequency: 1 = 60 Hz)
+    np = body["appfw"]["ntsc_pal"]                    # three words on most bodies; the FX6's one (its Frequency word, when_checked)
     return {"op": "when", "space": "app", "file": "appFw.so", "addr": hex(np["place"]), "bytes": struct.pack("<%dI" % len(np[fam]), *np[fam]).hex(),
             "choice": "video"}
 
@@ -962,6 +992,7 @@ def build(body_path, firmware, table_dirs, families=None):
     mods, report = [], []
     for fam in families or list(body["families"]):
         F = Family(body, fam, tables)
+        when_checked(body, files, F)
         text, *_ = pool(body, F, files, tables)
         code, sym = compile_block(text, dmm_header_path(body, tables))
         image = block_image(body, code, sym)

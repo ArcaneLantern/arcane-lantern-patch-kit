@@ -4,7 +4,7 @@ Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-
 
 An Open Gate item in the camera's own movie menu: choose Off or an open-gate state (4K 3:2; 5.7K 3:2 where the body has it) on the camera itself.
 
-**How to use it:** Movie Settings in the camera's menu now has Open Gate (on the FX6 it is under Project › Rec Format). Choose the size in stills (photo) mode, then switch to movie: the picture follows when movie mode is entered. If you choose it while already in movie mode, switch to stills and back before you record, or the clip may not open. Check clips on a computer: nothing here changes how the camera plays 3:2 clips. The FX6 has no stills mode and takes the choice as it is made. On the FX3, FX3A, FX30 and A7S III keep SteadyShot on Off or Standard, not Active: the state is not made for Active. On an FX3 leave the item Off for now: entering Movie with a size chosen restarted a tester's camera (issue 22).
+**How to use it:** Movie Settings now has Open Gate (FX6: Project › Rec Format, if the camera starts at Frequency 23.98). Choose the size in stills mode, then switch to movie: the picture follows when movie mode is entered. Chosen in movie mode, switch to stills and back before you record, or the clip may not open. Set the item to Off before changing File Format or frame rate: a recording after such a change may leave no file. Check clips on a computer: camera playback of 3:2 clips is unchanged. The FX6 has no stills mode: its choice takes at once. FX3, FX3A, FX30, A7S III: SteadyShot Off or Standard, not Active. FX3: leave the item Off: entering Movie with a size chosen restarted a tester's camera (issue 22).
 
 **What it changes (the A7 IV):** An Open Gate item in Movie Settings (Off, 4K 3:2, 5.7K 3:2). The card holds two modules, one for NTSC and one for PAL: the camera applies the one for its own setting (each starts with a WHEN record on the camera's NTSC/PAL state). The item's block keeps the chosen state, puts it back after the power switch, and puts the raw write buffer's words itself when a state is chosen on stills.
 
@@ -36,7 +36,15 @@ report, 22 December 2026, issue 21). **On an FX3 it fails** (below). Every other
 | ZV-E10 II 1.02, A6700 2.00 | Movie Settings | Off, 4K 3:2 | NTSC, PAL |
 | FX3 7.02, FX3A 2.02 | Movie Settings (takes over the hidden Viewfinder Magnifi. leaf) | Off, 4K 3:2 | NTSC, PAL |
 | FX30 6.01 | as the FX3 | Off, 4K 3:2 (XAVC S 4K only) | NTSC, PAL |
-| FX6 6.02 | Project › Rec Format (a new leaf, listed last) | Off, 4K 3:2 (XAVC-I or XAVC-L, 23.98p, FF; S&Q Motion and Proxy Rec off) | NTSC |
+| FX6 6.02 | Project › Rec Format (a new leaf, listed last) | Off, 4K 3:2 (XAVC-I or XAVC-L, 23.98p, FF; S&Q Motion and Proxy Rec off) | Frequency 23.98 |
+
+**The FX6's item is offered when the camera starts with Rec Format's Frequency on 23.98.** The FX6 has no NTSC/PAL setting:
+Frequency is the one setting, and 23.98 is the one rate the state is made for, so that is the module's condition. Started at
+another frequency, the loader leaves the module out and says so; set 23.98 and start the camera again. The first module
+(`ogmenu_fx6_v1`, in 0.3.0 and 0.3.1) tested the word of another setting, the flicker-reduction frequency, and was left out on a
+tester's FX6V at 25p and at 23.98p (issue 18; the word was identified by Maximapple). `ogmenu_fx6_v2` reads the Frequency word,
+and the builder now checks that word against the camera's own file. Nothing of the FX6's menu has run on a camera yet.
+`loader/DESIGN.md` section 35 has the details.
 
 The FX6 has no stills mode: its block writes the kit's steps while the picture runs (its USB kit writes with the picture
 stopped), in the kit's order, and puts them back in the reverse order. No menu yet on the A1, A1 II and A9 III (no open-gate

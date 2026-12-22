@@ -150,6 +150,13 @@ alexdknv reported that an FX6 names itself ILME-FX6V (issue 18), and
 Maximapple found the three names in the FX6 update's stored settings. The
 code is Arcane Lantern's own.
 
+The FX6's second Open Gate menu module (ogmenu_fx6_v2) reads Rec Format's
+Frequency word for its condition. alexdknv's two runs on an FX6V showed
+that the first module was left out at every frequency, and Maximapple
+identified the word it tested as the flicker-reduction frequency's and
+named the Frequency word (issue 18). The module and the builder's check
+are Arcane Lantern's own.
+
 The Open Gate menu's state on the FX30 (ogmenu_fx30_v2) carries the FX30
 kit's dead and hot pixel step, ddxbase_fx30_v1 by Maximapple
 (fx30-open-gate-test, pull request 35), from that kit's own tables: its

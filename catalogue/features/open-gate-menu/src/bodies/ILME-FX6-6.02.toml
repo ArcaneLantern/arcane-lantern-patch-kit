@@ -16,7 +16,8 @@
 model = "ILME-FX6"
 firmware = "6.02"
 magic = 0x3658474f                      # the block's first word ("OGX6")
-design = { ntsc = "ogmenu_fx6_v1" }     # 60 Hz only: the kit's sensor step changes the 23.98p mode (0x8c0); its 25p was never run
+design = { ntsc = "ogmenu_fx6_v2" }     # 23.98p only: the kit's sensor step changes the 23.98p mode (0x8c0); its 25p was never run
+                                        # (v2: the module's condition reads the Frequency word; v1 read another setting's, below)
 
 [appfw]
 data_delta = 0x10000
@@ -86,10 +87,20 @@ desc_len = 0xe0
 [appfw.rec_frame_rate]                  # a choice waits while Sony greys Codec or Video Format (recording, ...): their availability
 items = [[0xcdb134, 0xd41f58], [0xcdb134, 0xd41a88]]   # functions (+0xc8; 0 = selectable), each with "always" as its predicate
 
+# The module's condition. The FX6 has no NTSC/PAL setting: Rec Format's Frequency (leaf 0x761, eight rows) is the one setting, and its
+# word is the setting word frame_rate above. The module is for 23.98p, the one rate its state takes, so the condition is that word = 7.
+# ogmenu.py checks it against the camera's own file: the leaf is a child of the Rec Format page, the model's property table gives the
+# leaf's property (+0x60: 0xa0c) a read function, and that function reads this place.
+# v1 named 0x4ddfc50 here as "System Frequency: 0 = 50 Hz, 1 = 60 Hz". That is the word of another setting with 50 Hz and 60 Hz rows,
+# the flicker-reduction frequency (property 0xa09, leaf 0x752, not on this page; the function that takes its value logs
+# extern_BKID_APP_EXTERN_REDUCE_FLICKER_FREQUENCY). On a tester's FX6V it read 0 at 25p and at 23.98p, so the loader skipped the
+# module at both (issue 18; the word was identified by Maximapple there, and read again here in the 6.02's own code).
 [appfw.ntsc_pal]
-place = 0x4ddfc50                       # System Frequency's model word: 0 = 50 Hz, 1 = 60 Hz
-ntsc = [1]
-pal = [0]
+place = 0x4ddfcb8                       # Frequency's model word (the value the menu shows): 7 = 23.98
+ntsc = [7]
+word = "frame_rate"                     # the setting word of format_words this is
+leaf = 0x2d91dc8                        # Frequency's leaf (0x761), a child of the Rec Format page
+props = 0x29c7668                       # the model's property table: 0x30-byte entries, +0x28 the function that reads the word
 
 [libobj]                                # no libObj.so on the FX6: the resource manager is libuxengine.so's, the text maker liblibra.so's
 lib = "libuxengine.so"

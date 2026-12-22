@@ -2789,6 +2789,7 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
 | 17 | A7 IV 6.02 (the camera of issue 14 again) | a card of nine modules: the coprocessor writer, 6 jobs (37 reads of lines, 7 lines written); 8 applied, 1 skipped, of 9; stayed up 60 seconds | works |
 | 19 | FX30 6.01 (the camera of issue 10 again, app 0.3.1) | looked, landed; the NTSC module applied, the PAL one skipped; stayed up 60 seconds | works |
 | 20 | FX30 6.01 (a third camera) | looked, landed; the NTSC module applied, the PAL one skipped; stayed up 60 seconds | works |
+| 26 | A7C II 2.01 | Big 6, the De-Squeeze menu and the NTSC Open Gate menu applied, the PAL one skipped; 3 applied, 1 skipped, of 4; stayed up 60 seconds | partly (4K 3:2 recorded, two clips; 5.7K 3:2 did not record in the one try made: 32.7) |
 
 - **What this shows.** On the FX3 and the FX30 the starter, the gate, the inject and the interpreter ran on a camera as they ran
   in the emulation, with a card of one menu module; on two more A7 IVs the coprocessor writer ran too, and on one of them the PAL menu module was put in place, which the owner's NTSC camera never takes. All five were on Windows.
@@ -2874,6 +2875,44 @@ block's data page as `menu.c` lays it out, `/proc/uptime`); the maintainers have
   cannot be told without a reading from a camera. The item stays Off on an FX3.
 - **The app.** The Setup screen keeps "worked, marked, report link" in the interface's own storage, so another build of the app
   does not see a try the core has kept (the tester ran the try again for that reason). Noted, not changed here.
+
+### 32.7 An A7C II: the try, and an install said in words (2026-12-22, issue 26)
+
+The first report from an A7C II. Its RAM-only try is kept as `loader/bodies/ILCE-7CM2/2.01/RESULT_camera_1.9_c1f47589_2026-12-22.txt`.
+"Partly" is the tester's word about 5.7K, not about the loader, which had no fault in the try.
+
+- **The install.** The tester then installed 1.9 through the app's rule (three of three steps, every file read back) and recorded
+  two 3840x2560 clips at 23.98p in XAVC HS 4K. The installed gate's own report of its start has not been read: the camera was not
+  connected again, and the tester says its start is inferred (a battery pull had cleared the try before the install, and the clips
+  are 3:2). By 32.4's criterion, an install and a start reported, the A7C II's loader cell is `test` and not yet `works`, and the
+  menu's 4K 3:2 gets no run record from the card. A status read's report settles both; it is asked for on the issue.
+- **5.7K 3:2 from the menu did not record** in the one try made: the record button did not seem to start a recording, and the card
+  held a 5760x3840 HEVC file of 33.6 MB with no pictures in it. Over USB the kit's 5.7K records on an A7C II. Not known: whether
+  the size was chosen on stills, the File Format, the card's speed.
+- **The design on that card** was `ogmenu_c2_v1`. Section 34's second version, with the kit's hot-pixel step, came after it and has
+  not run on a camera.
+
+### 32.8 An A7R V on 25p: clips not on the card after File Format changes (2026-12-22, issue 16)
+
+The tester of issue 16 ran the RAM-only try again with app 0.3.1 (five modules put in place) and used the Open Gate item. By
+their account: recording seemed to work in XAVC HS 4K, XAVC S 4K and XAVC S-I 4K; "occasionally, Open Gate had to be manually
+reactivated"; then the camera kept running with the power switch on OFF, the computer no longer saw it on USB, it showed
+"Access..." and took no keys, and only the battery ended it. On the card afterwards there was one clip: H.264, 3840x2560, 25p,
+4.3 seconds. No dump could be taken. No loader was installed.
+
+- **What it fits (a reading of the design, not shown on a camera).** The A7R V's 25p family takes one File Format, XAVC S 4K
+  (`ILCE-7RM5-4.00.toml`: `formats = [7]`), and the clip that was kept reads as that format. A File Format change makes the camera
+  load its coprocessor tables again, so levels 16 and 5 are stock while level 19, the recording side, still holds the 3:2 size:
+  the half state `menu.c` describes for the power switch. The block puts that right only when the item's getter runs, that is
+  when the item is looked at: with a format the state does not take it goes to Off, which is the "reactivated". A recording
+  started before that has a recording side set for 2560 rows and a sensor giving 16:9.
+- **What is not known.** Whether those recordings are the ones that left no file; what stopped the card writes and the switch-off;
+  whether SteadyShot (Standard was tried) or another module had a part. The tester's next run is the item alone, one format.
+- **The rule, now in the item's words, the guide and the 0.3.1 notes:** set the item to Off before changing File Format or the
+  frame rate; choose the size again after.
+- **What the block should do.** Not leave level 19 in a gate's state across a format change at all. The getter's repair needs
+  someone to open the page. A change at the place Sony's own code takes a new File Format would put the state to Off before the
+  camera loads its tables; where that place is on each body is not traced yet.
 
 ## 33. After the first reports: the A7R V's De-Squeeze menu and the A6700's getter (2026-12-21; neither has run on a camera from a card)
 
@@ -3047,3 +3086,55 @@ never the coprocessor's program. Bringing it to the A7 IV means either reading t
 widening that rule, and it replaces a design that works from the card on that body: the owner's to decide. The FX3 and the
 A7S III wait for the restart of 32.6. The bodies whose kits have the step only as an open pull request need that reviewed
 first; the A7CR, FX3A and FX6 have no design.
+
+## 35. The FX6's menu module tested another setting's word (2026-12-23, issue 18; `ogmenu_fx6_v2`, emulated only)
+
+**On the camera.** A tester ran the RAM-only try twice on an FX6V 6.02, at 25p and at 23.98p, each from a cold start, with the app
+built from `master` (33.3's names). Both went the same way: the model query answered busy and the USB descriptor named the body,
+the login, the three stages, the card read, INJECT, and the camera application up for 60 seconds. The one module on the card was
+left out both times: "not for this camera's state: the place holds 0". The tester's word is in the issue; the reports themselves
+are asked for, so there is no result file yet.
+
+**The cause.** The body file's `[appfw.ntsc_pal]` named `0x4ddfc50` as "System Frequency's model word: 0 = 50 Hz, 1 = 60 Hz". It is
+the word of another setting with a 50 Hz row and a 60 Hz row, the flicker-reduction frequency. Maximapple identified it on the
+issue; read again here in the 6.02's own `appFw.so`:
+
+| What | Where |
+|---|---|
+| The model's property table | `0x29c7668`, 0x30-byte entries of six functions; the last (+0x28) reads the property's first word, the one the menu shows |
+| Property `0xa09` | its functions read and write `0x4ddfc50` and `0x4ddfc58`; the function that takes its value (`0x1a68cc8`) accepts 0 and 1 and logs `extern_BKID_APP_EXTERN_REDUCE_FLICKER_FREQUENCY` for anything else; its leaf is `0x752`, not on the Rec Format page |
+| Property `0xa0c` | Rec Format's Frequency, leaf `0x761` (eight rows; row 7 is the body file's row template, 23.98): its read function `0x13e14c0` is `adrp x0; ldr w0, [x0, #0xcb8]; ret`, the word `0x4ddfcb8`, which the block's own setting check already read as `frame_rate` |
+| The property's second word, `0x4ddfcc0` | taken by the function that logs `extern_BKID_APP_EXTERN_SYSTEM_FREQUENCY` (`0x1a6b670`); by Maximapple's reading it turns the eight values into property `0x1d1b` |
+| NTSC or PAL | no word of its own was found on this body: Sony's function (`0x1a4f460`) works it out each time from a word with values 1 to 8 (1, 3, 5, 7 one way; 2, 4, 6, 8 the other: its two masks, read here), by Maximapple's reading property `0x1d1b` |
+
+**Why nothing caught it.** The builder checked every place the block uses against the camera's files; the condition's place it
+took from the body file as written. The block's cases and Sony's menu code do not read that place. The loader's emulation puts a
+module's condition bytes at its place itself, so that the module applies (`loader/emu/model.py`): it shows that a condition is
+read as written, never that it is written about the right word. So a wrong word passed every emulation, twice (1.8 and 1.9).
+
+**What 0.3.0 and 0.3.1 do on an FX6.** The module follows the flicker setting: left out while that word is 0. Were it 1, the
+module would go in at any frequency; the block's own setting check (the Frequency word = 7, with five other words) still refuses
+a state at any rate but 23.98p, so no state can be taken at a rate it is not made for. The fault is that the item is not offered.
+
+**The second module.** `place = 0x4ddfcb8`, value 7: the Frequency word at 23.98, the one rate the state takes (the kit's sensor
+step changes the 23.98p mode; its 25p has never run, so there is no second module). The block is byte for byte the first
+module's; the module's first record alone differs, and its name. What follows from it: the item is offered when the camera
+starts with Frequency on 23.98, and at any other frequency the loader reports the module as left out.
+
+**The builder's check** (`ogmenu.py` `when_checked`, for a body whose states take several setting words): the condition's place
+is the setting word the body file names (`frame_rate`); the leaf it names is a child of the item's page; the property table's
+entry for that leaf's property gives a read function of the form above, and that function reads the place; the condition's value
+is the one value every state takes for that word. Five controls, each refused: the first module's place, the flicker setting's
+leaf, the pair's second word, a value the state does not take, the table one entry off.
+
+| Check | Result |
+|---|---|
+| The block's cases (`emu_block.py`) | 70, none failed |
+| Sony's own menu code of the FX6 with the block | 36 of 36 |
+| The loader's interpreter on the FX6's card | ALL PASS |
+| The loader's whole emulation with the module on the card | ALL PASS, 119 checks (the RAM-only try and the installed loader; this body's count, as in its first record) |
+| Every other body's modules | byte for byte as committed |
+
+**Not shown.** Nothing of the FX6's menu has run on a camera: not the block, not this condition. Whether the model's Frequency word
+already holds the menu's value when the gate applies its card at a start is not known from a camera either. If it does not, the
+module is left out and the log shows what the word held, which is how the first module's fault was seen.

@@ -19,7 +19,7 @@
   "build": "c7eea91836190e4e4a6981936925bf90"
  },
  "inputs": {
-  "design": "ogmenu_fx6_v1",
+  "design": "ogmenu_fx6_v2",
   "design_build": null,
   "from": "catalogue/features/open-gate-menu/src/ogmenu.py: menu.c with ILME-FX6-6.02.toml and the kit's step tables",
   "core_api_min": 2,
@@ -39,15 +39,15 @@
   ],
   "modules": [
    {
-    "name": "ogmenu_fx6_v1",
+    "name": "ogmenu_fx6_v2",
     "kind": "app-code",
     "ops": [
      {
       "op": "when",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x4ddfc50",
-      "bytes": "01000000",
+      "addr": "0x4ddfcb8",
+      "bytes": "07000000",
       "choice": "video"
      },
      {
@@ -210,15 +210,15 @@
   ],
   "modules": [
    {
-    "name": "ogmenu_fx6_v1",
+    "name": "ogmenu_fx6_v2",
     "kind": "app-code",
     "ops": [
      {
       "op": "when",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x4ddfc50",
-      "bytes": "01000000",
+      "addr": "0x4ddfcb8",
+      "bytes": "07000000",
       "choice": "video"
      },
      {
