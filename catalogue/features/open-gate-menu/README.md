@@ -58,7 +58,9 @@ Sony's full-sensor defect table and the stock modes are left alone. A body file 
 
 The FX30 is the first body: its kit's step has run on testers' FX30s over USB (that kit's issues 46 and 49). From the menu it
 has not run on a camera, so the FX30's item is `emulated` again; its first version, without the step, worked from the card
-(issue 21). The other bodies follow one at a time: those whose kits have the step first.
+(issue 21). The A7C II is the second (`ogmenu_c2_v2`): both of its open-gate states take its kit's step. That step has not run
+on an A7C II at all, over USB or from the menu, so there the first camera to choose a size also tries the step. The other
+bodies follow one at a time: those whose kits have the step first.
 
 **The FX3: entering Movie with a size chosen restarts the camera (issue 22).** A tester's FX3 7.02 on PAL, with the loader
 installed and XAVC S 4K at 25p: 4K 3:2 chosen in a still mode was taken, and entering Movie then flashed pink, went black and

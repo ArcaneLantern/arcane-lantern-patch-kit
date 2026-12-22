@@ -3019,8 +3019,24 @@ way is the case to fear; the block takes a choice only in stills or in movie sta
 from the code, not shown on a camera. The FX30's item is `emulated` again until a tester reports the second version: whether
 the camera stays up, and whether the hot pixels are gone.
 
-**The other bodies.** The A7C II's state takes the step the same way in a trial build (162 block cases per family, 2,515 looks);
-it is not in the catalogue yet. Still open, and the owner's to decide: whether a body whose kit step has never run on a camera
-gets it in its only open-gate state, or as a state of its own beside the plain one until a camera has shown it. The FX3 and the
+**The A7C II (`ogmenu_c2_v2`, `ogmenu_pal_c2_v2`), 2026-12-23.** Both open-gate states (4K 3:2, 5.7K 3:2) take
+`ddxbase_cave_c2_v1` and `ddxbase_commit_c2_v1` from the A7C II kit's own tables (its pull request 13, Maximapple). In that kit
+the step is emulated only: it has not run on an A7C II over USB either, so the first camera to choose a size from the menu
+also tries the step. It goes into the one open-gate state and not into a row of its own: a second row for every size would
+double the menu, and Off is always there.
+
+| Check | Result |
+|---|---|
+| Block cases, per family | 162 pass: the first version's 155 and 7 of the hooks (this body's steps share 64-byte lines, so the order is held by the hooks' cases and not by the sequence of writes); 2,515 looks, no branch without its routine |
+| Sony's own menu code of the A7C II with the block, per family | 133 of 133 |
+| The loader's interpreter on the A7C II's card (Big 6, the De-Squeeze menu, the Log and gamut rows, the menu) | ALL PASS |
+| The loader's whole emulation with the module on the card | ALL PASS, 120 checks: the card held Big 6, the De-Squeeze menu, the Log and gamut rows' two modules, the menu's two and five test modules; nine applied, as the reference says; the memory the gates left equals the reference byte for byte; the loader's build is the same |
+
+The block is 31,872 bytes (the first version 31,040); its code block stays eight pages.
+
+**The other bodies.** The A7 IV's kit has the step as two design files and four ready libraries, with no table the builder
+reads; the maintainers' own table generator refuses it, because it lets a design of that kind touch named data tables only,
+never the coprocessor's program. Bringing it to the A7 IV means either reading the kit's design files in the builder or
+widening that rule, and it replaces a design that works from the card on that body: the owner's to decide. The FX3 and the
 A7S III wait for the restart of 32.6. The bodies whose kits have the step only as an open pull request need that reviewed
 first; the A7CR, FX3A and FX6 have no design.

@@ -156,6 +156,9 @@ kit's dead and hot pixel step, ddxbase_fx30_v1 by Maximapple
 routine and its two branches, byte for byte. Maximapple keeps the
 copyright in that step, licensed under GPL-3.0-only as it was contributed.
 The block's code, its write order and its checks are Arcane Lantern's own.
+The A7C II's state (ogmenu_c2_v2) carries the A7C II kit's step the same
+way: ddxbase_a7cii_v1 by Maximapple (a7cii-open-gate-test, pull request
+13), on the same terms.
 
 The Windows driver install in crates/engine/src/usb/winsetup.rs follows
 libwdi by Pete Batard (https://github.com/pbatard/libwdi), LGPL-3.0, the

@@ -9,7 +9,7 @@
 model = "ILCE-7CM2"
 firmware = "2.01"
 magic = 0x3143474f                      # the block's first word ("OGC1")
-design = { ntsc = "ogmenu_c2_v1", pal = "ogmenu_pal_c2_v1" }   # the module of each family
+design = { ntsc = "ogmenu_c2_v2", pal = "ogmenu_pal_c2_v2" }   # the module of each family (v2: the kit's hot-pixel step, below)
 
 [appfw]
 data_delta = 0x10000
@@ -129,20 +129,28 @@ symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: 
 dmm = "dmmwb4688_c2_v1"
 screen = "lcdfill_c2_v2"
 
+# v2 adds the kit's dead and hot pixel step to both open-gate states (ddxbase_a7cii_v1 by Maximapple, a7cii-open-gate-test pull request
+# 13: the cave ddxbase_cave_c2_v1, then the commit ddxbase_commit_c2_v1). In that kit it is emulated only: it has not run on an A7C II,
+# over USB or from the menu. `order` keeps the kit's order with the cave before the commit; `hooks` names the pair (ILME-FX30-6.01.toml
+# says what that holds the builder and the emulator to).
 [families.ntsc]
 mode = 0x8c0
+order = ["ogfile2560_hs_s_c2_v2", "ogfile57r300m1_c2_v4", "outsz2560_c2_v1", "og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1", "ogsq_c2_v1", "og57n_c2_v1"]
+hooks = [["ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_c2_v1", l16 = "outsz2560_c2_v1", l19 = "ogfile2560_hs_s_c2_v2", formats = [6, 7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_c2_v1", l16 = "og57cp_c2_v3", l19 = "ogfile57r300m1_c2_v4", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_c2_v1", l16 = ["outsz2560_c2_v1", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile2560_hs_s_c2_v2", formats = [6, 7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_c2_v1", l16 = ["og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile57r300m1_c2_v4", formats = [6, 7] },
 ]
 
 [families.pal]
 mode = 0x880
+order = ["ogfile2560_hs_s_c2_v2", "ogfile57r300m1_c2_v4", "outsz2560_c2_v1", "og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1", "ogsq880_c2_v1", "og57n880_c2_v1"]
+hooks = [["ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq880_c2_v1", l16 = "outsz2560_c2_v1", l19 = "ogfile2560_hs_s_c2_v2", formats = [7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_c2_v1", l16 = "og57cp_c2_v3", l19 = "ogfile57r300m1_c2_v4", formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq880_c2_v1", l16 = ["outsz2560_c2_v1", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile2560_hs_s_c2_v2", formats = [7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_c2_v1", l16 = ["og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile57r300m1_c2_v4", formats = [7] },
 ]
 
 [[free]]                                # a byte the camera sets itself (the scaler unit count): its other value is accepted in these states
