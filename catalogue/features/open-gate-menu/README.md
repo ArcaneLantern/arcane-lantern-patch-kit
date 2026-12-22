@@ -53,13 +53,16 @@ cause is not found. Until it is, leave the item Off on an FX3; the FX3A has the 
 faults the same report shows: the item took 4K 3:2 at 59.94p, a rate its state is not made for (it looks at the File Format,
 not at the frame rate), and it never says why it refuses a choice.
 
-**SteadyShot Active is a first lead, and a rule the item left out.** On these bodies the coprocessor picks a second set of
-drive modes when one word of its state is 2 (`0x28c0` and `0x2820` beside `0x8c0` and `0x820`; read in the FX3 7.02's own
-program, first pointed out by Maximapple on issue 22). The kits know that set as SteadyShot Active: the ZV-E1 kit names
-`0x2820` so (from a contributor's notes), the FX30 kit tells its users to keep SteadyShot on Off or Standard, and the FX3 and
-A7S III kits ask for "SteadyShot not on Active" when a dump of the 4K state is taken. The item's state writes the first set
-only, as its kit's default apply does, and the item said nothing about SteadyShot. Whether the tester's FX3 was on Active is
-not known yet; it is asked. The item's words now say Off or Standard on these four bodies.
+**SteadyShot: a rule the item left out, and a lead that did not hold.** The FX30's kit tells its users to keep SteadyShot on
+Off or Standard, because Active asks for a larger picture than the open-gate records hold; the FX3 and A7S III kits ask for
+"SteadyShot not on Active" when a dump of the 4K state is taken. The item said nothing about SteadyShot. Its words now say
+Off or Standard on these four bodies.
+
+For a day this was also a lead on the restart. The FX3's coprocessor picks a second set of drive modes (`0x28c0` and `0x2820`
+beside `0x8c0` and `0x820`) when one word of its state is 2 (read in the FX3 7.02's own program, first pointed out by
+Maximapple on issue 22), and one kit's notes name that set SteadyShot Active. It did not hold: the tester's camera was on
+Standard at both restarts, Maximapple found nothing in the FX3's program that sets that word, and the A7R V kit's notes read
+the same set as the raw modes. What the second set is for on the FX3 is not known, and the restart's cause is open.
 
 **The getter's short memory (the A6700's second version, `ogmenu_a67_v2`).** Sony's menu asks the item for its value each time
 it draws the page. Each answer set the block up to read the camera: it opened `/dev/mem`, took a transfer buffer and read the
