@@ -150,6 +150,13 @@ alexdknv reported that an FX6 names itself ILME-FX6V (issue 18), and
 Maximapple found the three names in the FX6 update's stored settings. The
 code is Arcane Lantern's own.
 
+The Open Gate menu's state on the FX30 (ogmenu_fx30_v2) carries the FX30
+kit's dead and hot pixel step, ddxbase_fx30_v1 by Maximapple
+(fx30-open-gate-test, pull request 35), from that kit's own tables: its
+routine and its two branches, byte for byte. Maximapple keeps the
+copyright in that step, licensed under GPL-3.0-only as it was contributed.
+The block's code, its write order and its checks are Arcane Lantern's own.
+
 The Windows driver install in crates/engine/src/usb/winsetup.rs follows
 libwdi by Pete Batard (https://github.com/pbatard/libwdi), LGPL-3.0, the
 library inside Zadig: its catalog attributes and its signing steps. On a

@@ -79,6 +79,11 @@ class Body:
         self.fmtw = b["appfw"].get("format_words")                                      # setting words (the FX6's) in place of File Format
         self.no_mode = "system_mode" not in b["appfw"]                                  # no stills mode: always movie
         self.keep_ms = b["appfw"].get("get_cache_ms", 0)                                # the getter's short memory (0: none)
+        # the family's hooks (ogmenu.py Family.hooks): the bytes of each code step and of its hook step, and what every run of every case
+        # showed of them (Emu.hook_check): how many coprocessor writes were looked at, and each moment a hook stood without its code
+        self.hook_keys = [([k for k in F.order if F.rank[k] == F.step_order.index(code)], [k for k in F.order if F.rank[k] == F.step_order.index(hook)],
+                           code, hook) for code, hook in F.hooks]
+        self.hook_writes, self.hook_bad = 0, []
         self.libmpr = self.files.data["libmpr.so"]
         self.cpapp = find_file(firmware, "cpapp-b.bin")
         self.avcam = find_file(firmware, "av-cam.bin")
@@ -397,7 +402,19 @@ class Emu:
                     self.fail["cp_done"] = 1
                     return self.ret(1)
             self.cp.write(dst, bytes(mu.mem_read(va, n)))
+            self.hook_check()
         self.ret(0)
+
+    def hook_check(self):
+        """After every write to the coprocessor: no byte of a hook step is other than stock unless every byte of its code step is in
+        place (as one of the states has it). What is seen is kept on the body (X.hook_writes, X.hook_bad) for one case at the end."""
+        X, F = self.X, self.X.F
+        for code_keys, hook_keys, code, hook in X.hook_keys:
+            X.hook_writes += 1
+            hooked = any(self.at(k) != F.stock[k] for k in hook_keys)
+            whole = any(all(self.at(k) == F.val[s][k] for k in code_keys) for s in range(1, len(F.states)))
+            if hooked and not whole:
+                X.hook_bad.append("%s in place without the whole of %s (write %d of a run)" % (hook, code, self.n("xfer")))
 
     def h_mktext(self, mu, a, s, _):
         self.calls.append(("mktext", self.cstr(self.r(1)), self.r(2)))
@@ -657,6 +674,8 @@ def cases(X):
         dmm_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad)
     else:
         no_dmm_cases(X, mk, case, names, n, A0, fmt_ok)
+    if F.step_order:
+        order_cases(X, mk, case, names, n, A0, fmt_ok)
     if X.keep_ms:
         keep_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad)
     else:
@@ -665,6 +684,70 @@ def cases(X):
         case("no short memory on this body: three gets, three whole reads, the clock never asked, the word at +0x3ec left zero",
              v == [n - 1] * 3 and e.whole_reads() == 3 and not e.n("clock") and e.data()["seen"] == 0)
     return out, fails
+
+
+def order_cases(X, mk, case, names, n, A0, fmt_ok):
+    """A family that keeps its kit's step order (the body file's `order`, menu.c RANKED) on a body with stills and movie: the writes
+    toward a gate in that order and toward Off in the reverse. And its hooks (`hooks`: a code step, then the step whose words send the
+    camera's own code into it): whatever fails, the hook is never in place without the whole of its code. That is looked at after
+    every coprocessor write of every run of every case of this family (Emu.hook_check); the last case here says what was seen."""
+    F = X.F
+    big = n - 1
+    steps = F.step_order
+    # the steps that change between Off and the last state, by where they write: a coprocessor line, or libmpr.so as a whole. The
+    # sequence of writes can be held to the order only where each such place is one step's (on a body whose steps share 64-byte lines,
+    # as a fine window on its sensor tables does, a line is written in two phases: there the hooks' cases below are the check)
+    rank_of = {}
+    for key in F.order:
+        if F.val[0][key] == F.val[big][key]:
+            continue
+        area, a = key
+        where = ("lm",) if area == A_LM else ("av",) if area == A_AV else ("cp", ((X.recs[area] + a) if REC_AREAS(area) else a) & ~63)
+        rank_of.setdefault(where, set()).add(F.rank[key])
+    if all(len(v) == 1 for v in rank_of.values()):
+        rank_of = {k: min(v) for k, v in rank_of.items()}
+        # the writes that change the camera, by their step: libmpr.so through /proc/self/mem, coprocessor lines; the av-cam window is
+        # written through its mapping, which the model does not see as a call, so its step is not in the sequence
+        seqr = lambda e: [rank_of.get(("lm",) if c[0] == "pwrite" else ("cp", c[2])) for c in e.calls if c[0] == "pwrite" or (c[0] == "xfer" and c[1] == 1)]
+        known = lambda sq: [r for r in sq if r is not None]              # the screen's words and the raw write buffer's are no step of the order
+        e = mk(state=0, fmt=fmt_ok(big))
+        r = e.call("og_commit", A0 + big)
+        sq = known(seqr(e))
+        case("order: Off -> %s: the steps' writes in the kit's order (%s), each step whole before the next"
+             % (names[big], ", ".join(s for s in steps if steps.index(s) in set(sq))), r == 1 and sq == sorted(sq) and len(set(sq)) >= 2)
+        e = mk(state=big, fmt=fmt_ok(big))
+        r = e.call("og_commit", A0)
+        sq = known(seqr(e))
+        case("order: %s -> Off: the steps' writes in the reverse order (the kit's put back)" % names[big],
+             r == 1 and sq == sorted(sq, reverse=True) and len(set(sq)) >= 2)
+    line = lambda keys: sorted({k[1] & ~63 for k in keys if k[0] == A_CP})
+    stock = lambda e, keys: all(e.at(k) == F.stock[k] for k in keys)
+    for code_keys, hook_keys, code, hook in X.hook_keys:
+        for which, at in (("first", line(hook_keys)[0]), ("last", line(hook_keys)[-1])):
+            e = mk(state=0, fmt=fmt_ok(big), fail={"cp_write_at": at, "cp_persist": 1})
+            r, d = e.call("og_commit", A0 + big), e.data()
+            case("hooks: Off -> %s, the write of %s's %s line fails every time: refused, %s put back to stock after it, every level Off, released"
+                 % (names[big], hook, which, code),
+                 r == 0 and d["err"] != 0 and stock(e, hook_keys) and stock(e, code_keys) and e.levels() == {l: 0 for l in L} and e.released())
+        for which, at in (("first", line(code_keys)[0]), ("last", line(code_keys)[-1])):
+            e = mk(state=0, fmt=fmt_ok(big), fail={"cp_write_at": at})
+            r, d = e.call("og_commit", A0 + big), e.data()
+            case("hooks: Off -> %s, the write of %s's %s line fails once: refused, nothing of %s ever written, everything put back"
+                 % (names[big], code, which, hook),
+                 r == 0 and d["err"] != 0 and stock(e, hook_keys) and stock(e, code_keys) and e.levels() == {l: 0 for l in L}
+                 and not [c for c in e.calls if c[0] == "xfer" and c[1] == 1 and c[2] in line(hook_keys)])
+        e = mk(state=big, fmt=fmt_ok(big), fail={"cp_write_at": line(code_keys)[0], "cp_persist": 1})
+        r, d = e.call("og_commit", A0), e.data()
+        case("hooks: %s -> Off, the write that takes %s out fails every time: %s is out by then (it goes first), and what was written is put back"
+             % (names[big], code, hook), r == 0 and d["err"] != 0 and not X.hook_bad)
+        e = mk(levels={L19: big, L16: 0, L5: 0}, sysmode=2, fmt=fmt_ok(big), screen="stock")
+        v = e.call("og_get")
+        case("hooks: after the power switch (level 19 still %s, the coprocessor stock) the getter puts the state back: %s before %s again"
+             % (names[big], code, hook), v == big and e.levels() == {l: big for l in L} and not stock(e, hook_keys))
+    if X.hook_keys:
+        case("hooks: in every run of every case of this family, after each of %d looks at a coprocessor write, no hook stood without the "
+             "whole of its code (%s)" % (X.hook_writes, "; ".join("%s then %s" % (c, h) for _a, _b, c, h in X.hook_keys)),
+             X.hook_writes > 0 and not X.hook_bad)
 
 
 def keep_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):

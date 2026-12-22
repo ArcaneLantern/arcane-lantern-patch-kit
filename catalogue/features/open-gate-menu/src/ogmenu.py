@@ -191,6 +191,15 @@ class Family:
         named = {x for _n, _l, ds in self.states for v in ds.values() for x in v}
         need(not self.step_order or (set(self.step_order) == named and len(self.step_order) == len(named)),
              "%s: order names every step of the states once" % fam)
+        # hooks: pairs [code step, hook step] of `order`. The hook step's words send the camera's own code into the bytes the code step
+        # writes (the kits' ddxbase: a routine in a free place of the coprocessor's program, then the branches into it). So the code
+        # must be whole before any of the hook is written, and stay whole until all of the hook is put back. The order gives that
+        # (menu.c RANKED: toward a gate the table's order; toward Off, and when a write fails, the reverse); emu_block.py holds every
+        # run of every case to it.
+        self.hooks = [tuple(h) for h in f.get("hooks", ())]
+        for h in self.hooks:
+            need(len(h) == 2 and all(x in self.step_order for x in h) and self.step_order.index(h[0]) < self.step_order.index(h[1]),
+                 "%s: hooks names pairs [code step, hook step] of `order`, the code first" % fam)
         self.stock, self.val, self.level, self.rank = {}, [{} for _ in self.states], {}, {}
         guards = {}
         self.av_window = None

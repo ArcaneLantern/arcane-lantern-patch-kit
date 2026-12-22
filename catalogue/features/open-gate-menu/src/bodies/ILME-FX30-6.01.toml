@@ -15,7 +15,7 @@
 model = "ILME-FX30"
 firmware = "6.01"
 magic = 0x3033474f                      # the block's first word ("OG30")
-design = { ntsc = "ogmenu_fx30_v1", pal = "ogmenu_pal_fx30_v1" }   # the module of each family
+design = { ntsc = "ogmenu_fx30_v2", pal = "ogmenu_pal_fx30_v2" }   # the module of each family (v2: the kit's hot-pixel step, below)
 
 [appfw]
 data_delta = 0x10000
@@ -97,18 +97,30 @@ screen = "lcd32dsq_fx30_v1"             # the FX30 kit's rear-screen step (S16):
 # the stored records of the five 4K drive modes that share the window, in the camera's timing variant (60 Hz, 50 Hz); the block writes all
 # five, as the kit does. After a power switch the FX30 drops the image processor's part of the kit's patch (the kit's note); the kit's 5.7K
 # state has not run on a camera: not a row here.
+#
+# v2 adds the kit's dead and hot pixel step to the state (ddxbase_fx30_v1 by Maximapple, fx30-open-gate-test pull request 35; over USB it
+# ran on testers' FX30s, that kit's issues 46 and 49). In open gate the camera's stored defect-pixel entries, made for the 16:9 rows, are
+# read as full-sensor places, so its pixel correction misses; the step sends the open-gate modes to Sony's own full-sensor defect table and
+# leaves the stock modes alone. It is two kit steps at level 16: a routine in a free place of the coprocessor's program (cave), then the
+# two branches into it (commit). `order` keeps the kit's order with the cave before the commit, and the reverse toward Off; `hooks` names
+# the pair, so the builder checks the order and the emulator holds every run to it: a branch is never in place without the whole routine.
+# v1 (without the step) worked from the card on a tester's FX30 (issue 21); v2 has not run on a camera from the menu.
 [families.ntsc]
 mode = 0x8c0
 more = [0x820, 0x880, 0x890, 0x8d0]
+order = ["ogfile2560_hs_s_fx30_v2", "outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1", "ogsq_fx30_v2"]
+hooks = [["ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = "outsz2560_fx30_v1", l19 = "ogfile2560_hs_s_fx30_v2", formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = ["outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"], l19 = "ogfile2560_hs_s_fx30_v2", formats = [7] },
 ]
 
 [families.pal]
 mode = 0x8c0
 more = [0x820, 0x880, 0x890, 0x8d0]
+order = ["ogfile2560_hs_s_fx30_v2", "outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1", "ogsq_fx30_v2"]
+hooks = [["ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = "outsz2560_fx30_v1", l19 = "ogfile2560_hs_s_fx30_v2", formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = ["outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"], l19 = "ogfile2560_hs_s_fx30_v2", formats = [7] },
 ]

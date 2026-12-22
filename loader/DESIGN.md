@@ -2969,3 +2969,58 @@ went on, as it does without a model. The catalogue's FX6 was made from an update
 - **Not known:** what an FX6 answers to the model query when it is not busy, and whether an FX6 sold as ILME-FX6T behaves as
   the others; the loader's own check on the camera (its build for the body, `/version.txt`) is unchanged and still decides
   there. The FX6 tester is asked to try again.
+
+## 34. The kits' hot-pixel step in the Open Gate menu (started 2026-12-22, the FX30 first; not run on a camera from the menu)
+
+**Why.** Testers of the USB kits apply `ddxbase` with every open gate: without it their footage shows dead and hot pixels all
+over, and one said they would not install the loader until the menu could carry it. The Open Gate menu's states were each
+kit's default apply, which leaves that optional step out.
+
+**What the step is** (Maximapple's design; merged in the FX3, FX30, A7S III, A7 IV and A7C II kits, open pull requests on five
+more). The camera's stored defect-pixel entries for the 4K movie modes are made for the 16:9 rows. With the taller open-gate
+read-out the camera reads them as full-sensor places, so its own pixel correction lands in the wrong rows. The step puts a short
+Thumb-2 routine into a free, all-zero place of the coprocessor's program (the cave) and then points the camera's own code at it
+(the commit: one branch on the FX3, two on the FX30). The routine sends the modes whose rows do not match to Sony's own
+full-sensor defect table and lets every other mode through. Over USB it has run on testers' FX30s (that kit's issues 46 and 49)
+and on a ZV-E1; on the other bodies it is emulated only.
+
+**What a card may do with it.** A card of the loader writes the coprocessor only inside a body's windows, and only the A7 IV has
+any. On every body, though, the Open Gate menu's block writes the coprocessor itself, as its kit's steps do. So the step goes
+into the block's state, not into a module of its own.
+
+**The rule that matters, and how it is held.** A branch into the routine must never be in place while the routine is not whole.
+- The body file names the two kit steps in the state's level 16 after the output size, keeps the kit's order with `order` (the
+  cave before the commit), and names the pair with `hooks = [[cave, commit]]`. The builder refuses an order with the commit
+  first.
+- The block already writes a family with `order` in that order toward a gate and in the reverse toward Off, and puts back what
+  it wrote last first when a write fails (`menu.c` RANKED, made for the FX6). Nothing in `menu.c` changed for this.
+- The block's emulator now looks after every write to the coprocessor, in every run of every case of a family with hooks,
+  whether any byte of the commit is other than stock while a byte of the cave is not in place. New cases fail the commit's and
+  the cave's first and last lines, take the cave out with its write failing, and put the state back after the power switch.
+- A control: the same FX30 state with the commit before the cave (the pair not named, so the builder takes it) is caught at
+  two moments of one apply.
+
+**The FX30 (`ogmenu_fx30_v2`, `ogmenu_pal_fx30_v2`).** The state is the first version's with `ddxbase_fx30_cave_v1` and
+`ddxbase_fx30_commit_v1` from the FX30 kit's own tables.
+
+| Check | Result |
+|---|---|
+| Block cases, per family | 116 pass: the first version's 107 (now written in the kit's order) and 9 new; 4,287 looks at a coprocessor write, no branch without its routine |
+| Sony's own menu code of the FX30 with the block, per family | 107 of 107 |
+| The loader's interpreter on the FX30's card (`loader/tests/test_records.py`) | ALL PASS |
+| The loader's whole emulation with the module on the card | ALL PASS, 120 checks: the NTSC module applied after its WHEN record read the NTSC state, the PAL module skipped; the memory the RAM-only gate and the installed gate left equals the reference byte for byte; the loader's build is the same, its expected list unchanged |
+| Every other body's modules, built again | byte for byte the catalogue's (12 bodies) |
+
+The block is 23,744 bytes (the first version 22,480); its code block stays six pages.
+
+**What is not known.** The kit applies the step over USB with the picture stopped; the block writes while the picture runs. By the
+kit's notes the branches sit in the code that loads a mode's defect table, so a write that lands while a mode change is under
+way is the case to fear; the block takes a choice only in stills or in movie standby, never while recording. That reasoning is read
+from the code, not shown on a camera. The FX30's item is `emulated` again until a tester reports the second version: whether
+the camera stays up, and whether the hot pixels are gone.
+
+**The other bodies.** The A7C II's state takes the step the same way in a trial build (162 block cases per family, 2,515 looks);
+it is not in the catalogue yet. Still open, and the owner's to decide: whether a body whose kit step has never run on a camera
+gets it in its only open-gate state, or as a state of its own beside the plain one until a camera has shown it. The FX3 and the
+A7S III wait for the restart of 32.6. The bodies whose kits have the step only as an open pull request need that reviewed
+first; the A7CR, FX3A and FX6 have no design.

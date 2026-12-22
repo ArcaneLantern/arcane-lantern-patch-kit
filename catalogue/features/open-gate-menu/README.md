@@ -43,6 +43,23 @@ stopped), in the kit's order, and puts them back in the reverse order. No menu y
 state that has not failed on a camera), the A7C (no open-gate state) and the A7 III (no start-up loader). `loader/DESIGN.md`
 section 29 has the details.
 
+**The kits' hot-pixel step in the state (the FX30's second version, `ogmenu_fx30_v2`).** In open gate the camera's stored
+defect-pixel entries, made for the 16:9 rows, are read as full-sensor places, so its own pixel correction misses and footage
+shows dead and hot pixels. Several USB kits have an optional step for it, `ddxbase` by Maximapple: a short routine in a free
+place of the coprocessor's program, then the branches that send the camera's own code into it; the open-gate modes then use
+Sony's full-sensor defect table and the stock modes are left alone. A body file can now put those two kit steps into a state:
+
+- the state's level 16 names them after the output size (`l16 = [output size, cave, commit]`);
+- `order` keeps the kit's order, the routine before the branches, and the block writes in that order toward a gate and in the
+  reverse toward Off and when a write fails (`menu.c` RANKED, as on the FX6);
+- `hooks = [[cave, commit]]` names the pair: the builder refuses an order that has the branches first, and the block's emulator
+  looks after every coprocessor write of every case that no branch is in place without the whole routine (4,287 looks per
+  family on the FX30; a control with the order turned round is caught).
+
+The FX30 is the first body: its kit's step has run on testers' FX30s over USB (that kit's issues 46 and 49). From the menu it
+has not run on a camera, so the FX30's item is `emulated` again; its first version, without the step, worked from the card
+(issue 21). The other bodies follow one at a time: those whose kits have the step first.
+
 **The FX3: entering Movie with a size chosen restarts the camera (issue 22).** A tester's FX3 7.02 on PAL, with the loader
 installed and XAVC S 4K at 25p: 4K 3:2 chosen in a still mode was taken, and entering Movie then flashed pink, went black and
 the camera restarted, twice of two. After the restart the camera is stock again and the loader is still installed. The item's
