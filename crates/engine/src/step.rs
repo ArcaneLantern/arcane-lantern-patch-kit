@@ -227,8 +227,20 @@ pub(crate) fn step(s: &mut Service, opts: &StepOptions, r: &mut StepReport) -> R
         }
     };
 
-    // 4. Always delete the library again.
-    r.library_gone = Some(remove_library(s, r)?);
+    // 4. Always delete the library again, without masking an earlier write error if cleanup fails too.
+    match remove_library(s, r) {
+        Ok(gone) => r.library_gone = Some(gone),
+        Err(cleanup_err) => {
+            r.library_gone = Some(false);
+            r.say(format!("Cleanup failed: {cleanup_err}"));
+            if let Some(e) = write_error {
+                return Err(Error::Stopped(format!(
+                    "the write got no answer ({e}) and the library could not be removed ({cleanup_err}); the result is not read"
+                )));
+            }
+            return Err(cleanup_err);
+        }
+    }
     if let Some(e) = write_error {
         return Err(Error::Stopped(format!(
             "the write got no answer ({e}); the result is not read"

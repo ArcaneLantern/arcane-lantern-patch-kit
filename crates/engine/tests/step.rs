@@ -208,6 +208,57 @@ fn a_camera_that_goes_away_mid_step_is_reported() {
 }
 
 #[test]
+fn mid_write_disconnect_preserves_write_error_and_marks_library_not_gone() {
+    let c = camera();
+    struct DisconnectOnWrite {
+        inner: SimCamera,
+        disconnected: bool,
+    }
+    impl alpk_engine::Transport for DisconnectOnWrite {
+        fn vendor_out(&mut self, req: u8, val: u16, idx: u16) -> Result<(), Error> {
+            self.inner.vendor_out(req, val, idx)
+        }
+        fn product_id(&self) -> u16 {
+            self.inner.product_id()
+        }
+        fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+            if self.disconnected {
+                return Err(Error::Transport("USB disconnected during cleanup".into()));
+            }
+            let cat = guard::CATEGORY.to_le_bytes();
+            let cmd = guard::SET_FILE2.to_le_bytes();
+            if data.len() >= 16 && data[12..14] == cat && data[14..16] == cmd {
+                self.disconnected = true;
+                return Err(Error::Transport("USB disconnected during write".into()));
+            }
+            self.inner.write(data)
+        }
+        fn read(&mut self, max_len: usize) -> Result<Vec<u8>, Error> {
+            if self.disconnected {
+                return Err(Error::Transport("USB disconnected during read".into()));
+            }
+            self.inner.read(max_len)
+        }
+    }
+    let mut t = DisconnectOnWrite {
+        inner: c,
+        disconnected: false,
+    };
+    let r = run_session(&mut t, &TestKeys::made_up(), lib(), &StepOptions::default());
+    assert!(t.disconnected, "test must trigger disconnect on write");
+    assert_eq!(r.library_gone, Some(false));
+    let msg = stopped(&r);
+    assert!(
+        msg.contains("USB disconnected during write"),
+        "must preserve original write error: {msg}"
+    );
+    assert!(
+        msg.contains("could not be removed"),
+        "must also report cleanup failure: {msg}"
+    );
+}
+
+#[test]
 fn wrong_keys_stop_at_the_login() {
     let mut c = camera();
     let mut keys = TestKeys::made_up();
