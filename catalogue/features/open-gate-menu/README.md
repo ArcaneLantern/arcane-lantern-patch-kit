@@ -4,7 +4,7 @@ Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-
 
 An Open Gate item in the camera's own movie menu: choose Off or an open-gate state (4K 3:2; 5.7K 3:2 where the body has it) on the camera itself.
 
-**How to use it:** Movie Settings in the camera's menu now has Open Gate (on the FX6 it is under Project › Rec Format). Choose the size in stills (photo) mode, then switch to movie: the picture follows when movie mode is entered. If you choose it while already in movie mode, switch to stills and back before you record, or the clip may not open. Check clips on a computer: nothing here changes how the camera plays 3:2 clips. The FX6 has no stills mode and takes the choice as it is made.
+**How to use it:** Movie Settings in the camera's menu now has Open Gate (on the FX6 it is under Project › Rec Format). Choose the size in stills (photo) mode, then switch to movie: the picture follows when movie mode is entered. If you choose it while already in movie mode, switch to stills and back before you record, or the clip may not open. Check clips on a computer: nothing here changes how the camera plays 3:2 clips. The FX6 has no stills mode and takes the choice as it is made. On an FX3, leave it Off for now: on a tester's FX3, entering Movie with a size chosen restarted the camera (issue 22).
 
 **What it changes (the A7 IV):** An Open Gate item in Movie Settings (Off, 4K 3:2, 5.7K 3:2). The card holds two modules, one for NTSC and one for PAL: the camera applies the one for its own setting (each starts with a WHEN record on the camera's NTSC/PAL state). The item's block keeps the chosen state, puts it back after the power switch, and puts the raw write buffer's words itself when a state is chosen on stills.
 
@@ -24,8 +24,8 @@ every place the block uses in that body's camera application, each checked again
 the body's kit (its default apply's steps, as a state with its own status). `src/menu.c` is one source for every body; a body's
 layout says how its menu code keeps leaves and rows. Each body's modules pass its block cases (`src/emu_block.py`), Sony's own
 menu code of that body run in an emulator with the block (Arcane Lantern's research tools), and the start-up loader's emulation
-with the menu on its card (`loader/emu/`). None has run on a camera but the A7 IV, where it works from the card (NTSC; the owner's report, 17 December 2026, loader 1.9);
-every other body is `test`.
+with the menu on its card (`loader/emu/`). It works from the card on the A7 IV (NTSC; the owner's report, 17 December 2026, loader 1.9) and on an FX30 (NTSC; a tester's
+report, 22 December 2026, issue 21). **On an FX3 it fails** (below). Every other body is `test`.
 
 | Body | Where the item is | States | Families |
 |---|---|---|---|
@@ -42,6 +42,16 @@ The FX6 has no stills mode: its block writes the kit's steps while the picture r
 stopped), in the kit's order, and puts them back in the reverse order. No menu yet on the A1, A1 II and A9 III (no open-gate
 state that has not failed on a camera), the A7C (no open-gate state) and the A7 III (no start-up loader). `loader/DESIGN.md`
 section 29 has the details.
+
+**The FX3: entering Movie with a size chosen restarts the camera (issue 22).** A tester's FX3 7.02 on PAL, with the loader
+installed and XAVC S 4K at 25p: 4K 3:2 chosen in a still mode was taken, and entering Movie then flashed pink, went black and
+the camera restarted, twice of two. After the restart the camera is stock again and the loader is still installed. The item's
+state on the FX3 is its USB kit's default apply byte for byte, and that kit has seen the same: a glitchy live view when Movie is
+entered from a still mode, and on a PAL FX3 a restart on two of four entries; applying over USB with the camera left in Movie
+gave a good clip there, once. So the item repeats the kit's weak path on this body, and its words told people to take it. The
+cause is not found. Until it is, leave the item Off on an FX3; the FX3A has the same design and has not been tried. Two more
+faults the same report shows: the item took 4K 3:2 at 59.94p, a rate its state is not made for (it looks at the File Format,
+not at the frame rate), and it never says why it refuses a choice.
 
 **The getter's short memory (the A6700's second version, `ogmenu_a67_v2`).** Sony's menu asks the item for its value each time
 it draws the page. Each answer set the block up to read the camera: it opened `/dev/mem`, took a transfer buffer and read the

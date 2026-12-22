@@ -2831,6 +2831,35 @@ report, and sent the lines of a status read made after the first power-on start.
   the same rules as the core reads a try's report). `import-report` already took such a report: tried on this issue's text
   with that block, it writes the FX30's record.
 
+### 32.6 An FX3 installed, and the Open Gate menu's fault there (2026-12-22, a tester's problem report)
+
+Issue 22, from the tester of issue 6 (FX3 7.02, PAL), with the app's logs and readings from a read-only library of their own (the
+block's data page as `menu.c` lays it out, `/proc/uptime`); the maintainers have not read or run that library. Kept by hand as
+`loader/bodies/ILME-FX3/7.02/RESULT_camera_1.9_c1f47589_2026-12-22.txt`.
+
+- **The loader.** A RAM-only try (process 531; the PAL module applied), the install through the app's rule (the card driver's
+  three nodes; the facts read back; the load line last), then a power-on start after a battery pull at which the installed gate
+  applied the card and cleared its note, and the same again after each of two restarts. An install of 18 December was found
+  gone on the 22nd though Remove was never used; the camera had restarted twice that day, so Rule B is the likely cause, by the
+  tester's reading (no report of it was kept). The Plans tab's loader cell for the FX3 is `works`.
+- **The Open Gate menu.** XAVC S 4K at 25p; 4K 3:2 chosen in a still mode: the commit was taken (levels 1/1/1, 268 spans, the
+  screen's words). Entering Movie then flashed pink, went black and the camera restarted: uptime 908 s before, 140 s after, the
+  block's page all zero again. Twice of two; a first time the camera was found restarted without the tester having seen it. The
+  feature's record on the FX3 is `fails` from the card, on the owner's word.
+- **Not the loader's.** After a restart the loader was still installed, its counters empty, and it applied the card again. A
+  restart more than a minute after the loader acted is not counted by Rule B.
+- **What it matches.** The item's state on the FX3 is its kit's default apply byte for byte (`ogsq_fx3_v2`, `outsz2560_fx3_v1`,
+  `ogfile2560_hs_s_fx3_v3`, the screen step). That kit's notes say the live view may be glitchy when Movie is entered from a
+  still mode, and its PAL 25p report saw a restart on two of four such entries; an apply over USB with the camera left in Movie
+  gave a good clip, once. The tester compared the PAL sensor values the menu writes with that report's design: 17 of 18 cells the
+  same, the 18th differing in one frame-length field. So the values are not the first suspect; when they meet the camera is.
+- **Open.** What the FX3 does on the way from a still mode into Movie with the state in place, which the A7 IV takes; whether
+  the FX3A (the same design) and the FX30 on PAL do the same; why the item took 4K 3:2 at 59.94p on 18 December (it looks at the
+  File Format, not at the frame rate); that the item never says why it refuses. Until the first is answered the item's own
+  words, the guide and the release notes say to leave it Off on an FX3.
+- **The app.** The Setup screen keeps "worked, marked, report link" in the interface's own storage, so another build of the app
+  does not see a try the core has kept (the tester ran the try again for that reason). Noted, not changed here.
+
 ## 33. After the first reports: the A7R V's De-Squeeze menu and the A6700's getter (2026-12-21; neither has run on a camera from a card)
 
 Two things from the first public round (32.4): a contributor's pull request proposed catalogue files for 47 body and feature pairs
