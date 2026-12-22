@@ -503,10 +503,21 @@ fn outcome(job: Job, plan: &[PlanItem], r: PlanReport) -> LoaderOutcome {
 }
 
 /// One prepared job in a session on a camera already in service mode.
+#[cfg(test)]
 pub fn run_prepared(
     t: &mut dyn Transport,
     keys: &dyn KeySource,
     p: &Prepared,
+    emit: &dyn Fn(LoaderEvent),
+) -> LoaderOutcome {
+    run_prepared_with_cancel(t, keys, p, None, emit)
+}
+
+fn run_prepared_with_cancel(
+    t: &mut dyn Transport,
+    keys: &dyn KeySource,
+    p: &Prepared,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
     emit: &dyn Fn(LoaderEvent),
 ) -> LoaderOutcome {
     let opts = StepOptions {
@@ -522,7 +533,15 @@ pub fn run_prepared(
     let mut judged = 0;
     let mut judge_step = |n: usize, item: &PlanItem, r: &StepReport| {
         judged = n;
-        let v = judge(p.job, &item.name, r);
+        let mut v = judge(p.job, &item.name, r);
+        if matches!(v, Verdict::Done(_))
+            && n < count
+            && cancel.is_some_and(|c| c.load(std::sync::atomic::Ordering::SeqCst))
+        {
+            v = Verdict::Stop(
+                "Stopped after this step, as asked. Nothing after it was sent.".into(),
+            );
+        }
         let (state, said) = match &v {
             Verdict::Done(t) => ("done", t.clone()),
             Verdict::Soft(t) | Verdict::Stop(t) => ("failed", t.clone()),
@@ -814,6 +833,10 @@ pub struct LoaderRequest {
     pub app_pid: Option<u32>,
 }
 
+/// Shared cancellation flag toggled by `loader_cancel` and checked between plan steps.
+#[derive(Clone, Default)]
+pub struct CancelFlag(pub std::sync::Arc<std::sync::atomic::AtomicBool>);
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FetchRequest {
@@ -869,6 +892,7 @@ fn ready(app: &tauri::AppHandle, card_key: Option<&str>) -> Result<Ready, Refusa
 fn job_on_camera(
     app: &tauri::AppHandle,
     request: &LoaderRequest,
+    cancel: &std::sync::atomic::AtomicBool,
     emit: &dyn Fn(LoaderEvent),
 ) -> Result<LoaderOutcome, Refusal> {
     let r = ready(app, request.card_key.as_deref())?;
@@ -916,7 +940,7 @@ fn job_on_camera(
         p.job.writes(),
         emit,
     )?;
-    Ok(run_prepared(t.as_mut(), &r.keys, &p, emit))
+    Ok(run_prepared_with_cancel(t.as_mut(), &r.keys, &p, Some(cancel), emit))
 }
 
 fn fetch_on_camera(
@@ -982,18 +1006,27 @@ fn fetch_on_camera(
     Ok(o)
 }
 
+/// Ask the running loader job to stop after the step currently talking to the camera finishes.
+#[tauri::command]
+pub fn loader_cancel(cancel: tauri::State<'_, CancelFlag>) {
+    cancel.0.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// One of the loader's jobs on the connected camera. The interface asks the person first for every job that writes.
 #[tauri::command]
 pub async fn loader_run(
     app: tauri::AppHandle,
+    cancel: tauri::State<'_, CancelFlag>,
     request: LoaderRequest,
     on_event: tauri::ipc::Channel<LoaderEvent>,
 ) -> Result<LoaderOutcome, String> {
+    let flag = cancel.0.clone();
+    flag.store(false, std::sync::atomic::Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
         let emit = |e: LoaderEvent| {
             let _ = on_event.send(e);
         };
-        job_on_camera(&app, &request, &emit).unwrap_or_else(Into::into)
+        job_on_camera(&app, &request, &flag, &emit).unwrap_or_else(Into::into)
     })
     .await
     .map_err(|e| format!("The loader step stopped: {e}"))
@@ -1781,6 +1814,19 @@ mod tests {
             "must warn deletion failed: {}",
             o.message
         );
+    }
+
+    #[test]
+    fn run_prepared_with_cancel_stops_before_next_step() {
+        let p = prepare(Job::Try, MODEL, FW, Some(KEY), None, &installable(), &index(false), &Made).unwrap();
+        let mut c = SimCamera::new(0x0336, HashKind::Sha256);
+        c.result_text = report("DONE: part 1 of 2 is on the RAM disk\n");
+        let cancel = std::sync::atomic::AtomicBool::new(true);
+        let o = run_prepared_with_cancel(&mut c, &TestKeys::made_up(), &p, Some(&cancel), &|_| {});
+        assert!(!o.ok);
+        assert_eq!(o.done, 0);
+        assert_eq!(o.steps.len(), 1, "must stop after step 1 without sending step 2");
+        assert!(o.message.contains("Stopped after this step"), "{}", o.message);
     }
 
     #[test]

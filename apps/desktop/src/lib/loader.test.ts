@@ -180,4 +180,21 @@ describe("the loader runner", () => {
     expect(got).toBeNull();
     expect(seen.at(-1)).toMatchObject({ kind: "done", ok: false, code: "STOPPED" });
   });
+
+  it("invokes loader_cancel on abort for multi-step jobs, not fetch", async () => {
+    for (const job of ["try", "fetch"] as const) {
+      const calls: string[] = [];
+      const ac = new AbortController();
+      const core: NonNullable<Parameters<typeof loaderRunner>[2]> = {
+        invoke: async <T,>(cmd: string): Promise<T> => {
+          calls.push(cmd);
+          if (cmd !== "loader_cancel") ac.abort();
+          return OUTCOME as T;
+        },
+        channel: () => ({ onmessage: () => {} }),
+      };
+      await loaderRunner({ job, model: "ILCE-7M4", firmware: "6.02" }, undefined, core)({ onEvent: () => {}, signal: ac.signal });
+      expect(calls).toEqual(job === "fetch" ? ["loader_fetch"] : ["loader_run", "loader_cancel"]);
+    }
+  });
 });

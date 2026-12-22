@@ -78,6 +78,7 @@ pub fn run() {
     }
 
     let builder = tauri::Builder::default()
+        .manage(loader::CancelFlag::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
 
@@ -104,7 +105,8 @@ pub fn run() {
             card::card_make,
             card::card_read,
             loader::loader_run,
-            loader::loader_fetch
+            loader::loader_fetch,
+            loader::loader_cancel
         ])
         .run(tauri::generate_context!())
         .expect("Arcane Lantern Patch Kit could not start");

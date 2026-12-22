@@ -207,8 +207,15 @@ export function loaderRunner(req: LoaderRequest, onOutcome?: (o: LoaderOutcome) 
   return async ({ onEvent, signal }: { onEvent: (e: RunEvent) => void; signal: AbortSignal }): Promise<void> => {
     const stamp = () => new Date().toTimeString().slice(0, 8);
     const log = (line: string) => onEvent({ kind: "log", line: `${stamp()}  ${line}` });
-    signal.addEventListener("abort", () => log("Stop asked: the session on the camera ends first; nothing after it is sent."), { once: true });
     const { invoke, channel } = core ?? TAURI_CORE;
+    signal.addEventListener(
+      "abort",
+      () => {
+        log("Stop asked: the session on the camera ends first; nothing after it is sent.");
+        if (req.job !== "fetch") void invoke("loader_cancel", {}).catch(() => {});
+      },
+      { once: true },
+    );
     const ch = channel();
     ch.onmessage = (e: LoaderEvent) => (e.kind === "log" ? log(e.line) : onEvent({ kind: "step", index: e.index, state: e.state }));
     try {
