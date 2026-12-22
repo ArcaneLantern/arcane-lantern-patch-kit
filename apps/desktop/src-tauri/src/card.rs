@@ -128,8 +128,19 @@ impl KeyStore {
     }
 
     fn keep_sequence(&self, n: u64) -> Result<(), String> {
-        std::fs::write(self.dir.join("sequence"), format!("{n}\n"))
-            .map_err(|e| format!("the card's number could not be kept: {e}"))
+        std::fs::create_dir_all(&self.dir)
+            .map_err(|e| format!("the card's number could not be kept: {e}"))?;
+        let tmp = self.dir.join("sequence.tmp");
+        let path = self.dir.join("sequence");
+        let data = format!("{n}\n");
+        let res = std::fs::File::create(&tmp)
+            .and_then(|mut f| f.write_all(data.as_bytes()).and_then(|_| f.sync_all()))
+            .and_then(|_| std::fs::rename(&tmp, &path));
+        if let Err(e) = res {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("the card's number could not be kept: {e}"));
+        }
+        Ok(())
     }
 }
 
@@ -563,19 +574,27 @@ pub fn make_card(
         ));
     }
     let tmp = dir.join("ALANTERN.TMP");
-    std::fs::write(&tmp, &data)
-        .and_then(|_| std::fs::rename(&tmp, &path))
+    std::fs::File::create(&tmp)
+        .and_then(|mut f| f.write_all(&data).and_then(|_| f.sync_all()))
         .map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
             format!("{CARD_FILE} could not be written to {}: {e}", dir.display())
         })?;
-    if std::fs::read(&path).ok().as_deref() != Some(&data[..]) {
+    if std::fs::read(&tmp).ok().as_deref() != Some(&data[..]) {
+        let _ = std::fs::remove_file(&tmp);
         return Err(format!(
-            "{CARD_FILE} on {} does not read back as written",
+            "{CARD_FILE} temp file on {} does not read back as written; existing {CARD_FILE} was left alone",
             dir.display()
         ));
     }
-    store.keep_sequence(sequence)?;
+    store.keep_sequence(sequence).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e
+    })?;
+    std::fs::rename(&tmp, &path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("{CARD_FILE} could not be moved into place on {}: {e}", dir.display())
+    })?;
     let modules = body.modules;
     Ok(CardMade {
         path: path.display().to_string(),

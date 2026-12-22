@@ -399,7 +399,7 @@ function BuildTab({ prefilled, preExt }: { prefilled: boolean; preExt?: string }
               />
               {dest === "card" && (
                 <div className="space-y-2">
-                  <Note tone="info">Writes ALANTERN.NEW, reads it back, then renames it, so a pulled card never holds half a file.</Note>
+                  <Note tone="info">Writes ALANTERN.TMP, syncs and reads it back, then renames it to ALANTERN.BIN, so a pulled card never holds half a file.</Note>
                   <Note tone="warn">Formatting the card in the camera erases ALANTERN.BIN. Tip: keep a small card with just this file in slot 2.</Note>
                 </div>
               )}
