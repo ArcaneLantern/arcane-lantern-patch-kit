@@ -144,6 +144,12 @@ A6700). The idea is Maximapple's, from their branch feat/ogmenu-cache-get,
 after a tester reported a slow menu on an A6700. The code is Arcane
 Lantern's own.
 
+The catalogue lists every name a firmware's own files give a body
+(firmware.toml `names`; first the FX6's: ILME-FX6, ILME-FX6T, ILME-FX6V).
+alexdknv reported that an FX6 names itself ILME-FX6V (issue 18), and
+Maximapple found the three names in the FX6 update's stored settings. The
+code is Arcane Lantern's own.
+
 The Windows driver install in crates/engine/src/usb/winsetup.rs follows
 libwdi by Pete Batard (https://github.com/pbatard/libwdi), LGPL-3.0, the
 library inside Zadig: its catalog attributes and its signing steps. On a

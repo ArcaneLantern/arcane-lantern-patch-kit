@@ -26,6 +26,8 @@ New to it? [The guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit
 - **macOS says why it stops** instead of "could not open interface for exclusive access".
 - **Problem reports get a first automatic look** on GitHub too: a demo run, a loader no longer offered, or a try that in fact worked.
 - **A6700: a second build of the Open Gate menu item.** With the first one, Movie Settings was slow to scroll on a tester's A6700 (issue 4): each time the page was drawn, the item read the camera's state again. The new build keeps its answer for a second. It passes the emulations and has not run on a camera yet.
+- **FX6: the app takes a camera that names itself ILME-FX6V.** 0.3.0 refused it before the first step (issue 18). The FX6's firmware serves three product names (ILME-FX6, ILME-FX6V, ILME-FX6T), and the catalogue now lists the names a firmware's own files give a body.
+- **A report of an installed loader's start can be read.** A status read gives back the installed loader's own report of its last start; a report made from it now says it came from the card and lists each module, so a feature can get its result from it. Until now such a report could not be recorded (issue 21 was written down by hand).
 - **A7R V: the De-Squeeze menu is in the catalogue**, from the A7R V kit's design by lynchseattle, which worked on an A7R V through the USB kit. From the start-up loader's card it has only been emulated.
 - New pages: the [guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit/blob/desktop-v0.3.1/docs/GUIDE.md), and [CONTRIBUTING.md](https://github.com/ArcaneLantern/arcane-lantern-patch-kit/blob/desktop-v0.3.1/CONTRIBUTING.md) for pull requests.
 
@@ -38,13 +40,13 @@ New to it? [The guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit
 
 ## What has run on a camera
 
-- **The start-up loader 1.9 runs installed on one camera, an A7 IV (firmware 6.02)**, from the app: it removed 1.8 and ran a RAM-only try and its report, then installed 1.9. At the next start, the installed loader put the card in place: 10 of its 11 items applied, and the PAL Open Gate menu was left out on this NTSC camera.
-- **Its RAM-only try has run on five testers' cameras**, by their own reports of 18 to 21 December (issues 6, 9, 10, 11 and 14): an **FX3** on 7.02, two **FX30**s on 6.01 and two more **A7 IV**s, one of them on PAL. Two more logs show it on an A6700 and a ZV-E1; they came in as problem reports, so they are not kept as results. **No install has been reported on any body but the A7 IV.**
-- **On the other 13 bodies** (A7S III, A7C II, A7CR, A7R V, A1, A1 II, A9 III, A6700, FX3A, FX2, FX6, ZV-E1, ZV-E10 II), loader 1.9 has passed the whole emulation on that body's own firmware files, the RAM-only try and the installed loader both, and has no recorded result from a camera. Your try and your report are how a body moves on.
+- **The start-up loader 1.9 runs installed on two cameras.** A tester's **FX30 (6.01)** is the first body other than the A7 IV: by their report of 22 December (issue 21), the loader was installed after their own RAM-only try, started by itself after a battery pull with the card in slot 1, put the Open Gate menu in place and stayed up; a 3840x2560 clip at 23.98p was recorded. A start with no card, Remove and long clips were not tried there. The other is an **A7 IV (firmware 6.02)**, from the app: it removed 1.8 and ran a RAM-only try and its report, then installed 1.9. At the next start, the installed loader put the card in place: 10 of its 11 items applied, and the PAL Open Gate menu was left out on this NTSC camera.
+- **Its RAM-only try has run on seven testers' cameras**, by their own reports of 18 to 22 December (issues 6, 9, 10, 11, 14, 16, 17, 19 and 20): an **FX3** on 7.02, three **FX30**s on 6.01, two more **A7 IV**s, one of them on PAL, and an **A7R V** on 4.00, on PAL. Two more logs show it on an A6700 and a ZV-E1; they came in as problem reports, so they are not kept as results. **No install has been reported on any body but the A7 IV and that one FX30.**
+- **On the other 12 bodies** (A7S III, A7C II, A7CR, A1, A1 II, A9 III, A6700, FX3A, FX2, FX6, ZV-E1, ZV-E10 II), loader 1.9 has passed the whole emulation on that body's own firmware files, the RAM-only try and the installed loader both, and has no recorded result from a camera. Your try and your report are how a body moves on.
 - **On the A7 IV, all nine features work from the card** with loader 1.9: Big 6 Home Screen on a movie custom key, the De-Squeeze menu, HEVC at 25p, the Log and gamut rows (Log R, Log A4, Wide Gamut R, Wide Gamut A4), spatial noise reduction off, the raw buffer for open gate, the Open Gate menu (NTSC), rear screen 3:2 and the preview cycle.
 - **Big 6 Home Screen on a movie custom key** also works on the A7S III, A7C II, A7CR and A7R V, through their USB kits.
 - **On the other bodies, everything else is `test` or `emulated`** from the start-up loader's card:
-  - the Open Gate menu (12 more bodies);
+  - the Open Gate menu (11 more bodies; on the **FX30** it works from the card, by the report above);
   - the Log and gamut rows (10 more);
   - the preview cycle (5 more);
   - the De-Squeeze menu (5 more);
@@ -60,6 +62,7 @@ New to it? [The guide](https://github.com/ArcaneLantern/arcane-lantern-patch-kit
 ## Known in this version
 
 - **A6700: Movie Settings was slow with the Open Gate item on the card** (issue 4). This version carries a second build of the item for the A6700, meant to cure it. Nobody has tried it on a camera yet: if you have an A6700, a report of whether the page still drags is what settles it.
+- **Open gate from the menu can show hot or dead pixels.** The camera's own pixel correction is set up for the 16:9 picture. Several USB kits have an optional step for it (`ddxbase`); the Open Gate menu on the card does not carry it yet. It is being brought in, body by body.
 - **Open Gate chosen in movie mode does not take until movie mode is entered again.** Choose the size in stills mode. A clip recorded in between may not open.
 - **Nothing on the card changes how the camera plays 3:2 clips.** Check them on a computer.
 

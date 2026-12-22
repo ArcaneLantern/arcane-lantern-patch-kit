@@ -75,6 +75,10 @@ The rules it is built to are in [loader/RULES.md](../loader/RULES.md); how it wo
 
 **Open Gate: the picture stays 16:9, or the clip does not open.** Choose the size in stills (photo) mode, then switch to movie. If you chose it while already in movie mode, switch to stills and back before recording. Check clips on a computer: nothing on the card changes how the camera plays 3:2 clips.
 
+**Open gate from the menu shows hot or dead pixels.** The camera's own pixel correction is set up for the 16:9 picture, and in open gate it misses. Several of the USB kits have an optional step for it (`ddxbase`). The Open Gate menu on the card does not carry that step yet: it is being brought in, body by body, and until then footage from the menu's open gate can show such pixels.
+
+**The app refused my FX6 as an ILME-FX6V.** Version 0.3.0 did. The FX6's firmware serves three product names (ILME-FX6, ILME-FX6V, ILME-FX6T) and a camera gives the one it was sold as; from 0.3.1 the app takes each of them for the FX6.
+
 **Does the app update itself?** No. New versions are on the releases page.
 
 **Does my report count?** A report of a try in RAM counts for the loader on your camera. A feature on your camera gets its own result from a report of the feature itself, from an installed loader's card or from the camera's USB kit. The README's [Reporting](../README.md#reporting) says how reports are read.

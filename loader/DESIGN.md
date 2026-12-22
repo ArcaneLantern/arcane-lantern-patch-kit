@@ -2771,7 +2771,7 @@ card. On the fifteen other bodies both points stay open until the first install 
 ArcaneLantern Boot 1.9 is installed on the owner's A7 IV with the app's card key, card sequence 5 on the camera. Uninstall it
 before any firmware update, settings reset or service command.
 
-### 32.4 The RAM-only try on testers' cameras (2026-12-18 to 2026-12-21)
+### 32.4 The RAM-only try on testers' cameras (2026-12-18 to 2026-12-22)
 
 The repository went public on 2026-12-18. The first reports of the RAM-only try from cameras other than the owner's came in as
 issues, each made by the app (`alreport/2`) from the camera's own report. Each was read by a maintainer and kept with
@@ -2785,11 +2785,15 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
 | 10 | FX30 6.01 (another camera) | the guards hold; INJECT done; the NTSC module applied, the PAL one skipped; stayed up 60 seconds | works |
 | 11 | A7 IV 6.02 (a tester's) | the coprocessor writer, 6 jobs (37 reads of lines, 7 lines written); 5 applied, 1 skipped, of 6; stayed up 60 seconds; the gate stays for the battery session | works |
 | 14 | A7 IV 6.02 (another tester's, on PAL) | the coprocessor writer, 6 jobs (36 reads of lines, 6 lines written); the PAL menu module applied, the NTSC one skipped; 5 applied, 1 skipped, of 6; stayed up 60 seconds | works |
+| 16 | A7R V 4.00 (on PAL) | the app's report: 4 put in place, 1 skipped (the NTSC menu module), of 5: Big 6, the Log and gamut rows' two modules, the PAL Open Gate menu; no gate lines in the issue | works |
+| 17 | A7 IV 6.02 (the camera of issue 14 again) | a card of nine modules: the coprocessor writer, 6 jobs (37 reads of lines, 7 lines written); 8 applied, 1 skipped, of 9; stayed up 60 seconds | works |
+| 19 | FX30 6.01 (the camera of issue 10 again, app 0.3.1) | looked, landed; the NTSC module applied, the PAL one skipped; stayed up 60 seconds | works |
+| 20 | FX30 6.01 (a third camera) | looked, landed; the NTSC module applied, the PAL one skipped; stayed up 60 seconds | works |
 
 - **What this shows.** On the FX3 and the FX30 the starter, the gate, the inject and the interpreter ran on a camera as they ran
   in the emulation, with a card of one menu module; on two more A7 IVs the coprocessor writer ran too, and on one of them the PAL menu module was put in place, which the owner's NTSC camera never takes. All five were on Windows.
-- **What it does not show.** No install, no power-on start from an installed loader and no switch-on has been reported on any
-  body but the A7 IV. In every report the model and firmware were picked in the app; the loader's own files for that body took
+- **What it does not show.** No install, no power-on start from an installed loader and no switch-on had been reported on any
+  body but the A7 IV when this was written (21 December; the first one since is 32.5). In every report the model and firmware were picked in the app; the loader's own files for that body took
   on the camera, which is the check that counts. The Plans tab's loader cell is `test` on the FX3 and the FX30 until an
   install and a start are reported there.
 - **Not kept.** Three more reports whose logs end the same way came in as problem reports (an A6700 2.00, a ZV-E1 2.02, and the
@@ -2798,6 +2802,34 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
 - **What the reports showed about the app.** The sentence "applied 9 of 10 module(s) (1 for another state of the camera)" was
   read as a failure by two people; the try's report was read before the gate's 60 seconds were over by one; and macOS could not
   claim the camera's Mass Storage interface at all (its own disk driver holds it). Those are the app's faults, not the loader's.
+
+### 32.5 The first install on another body: an FX30 (2026-12-22, a tester's report)
+
+Issue 21: the tester of issue 20 installed 1.9 on their FX30 6.01 through the app's rule, after their own RAM-only try and its
+report, and sent the lines of a status read made after the first power-on start. Kept as
+`loader/bodies/ILME-FX30/6.01/RESULT_camera_1.9_c1f47589_2026-12-22_2.txt`, written by hand from the issue (below: why).
+
+| What | The installed gate's own lines, read back by the status read |
+|---|---|
+| The facts the install wrote | `/etc/alboot/facts`, 59 bytes: process 534 and the card driver's nodes `mmca-char`, `mmcb-char`, `mmcc-char`: the three names the emulation's sandbox gives this body |
+| The start, after a battery pull, a card in slot 1 | Sony's check over and `/etc` read-write; the camera application is process 534 (`im.elf`, parent 1), the id the RAM-only try gave; counters 0, 0, 0; boot mode NORM; the bundle sound and for this camera (sequence 2, 2 modules); try note taken; `ogmenu-fx30-v1` applied (11 written), the PAL module skipped; the camera application stayed up 60 seconds, the try notes cleared; the loader stays installed |
+| The tester's word | Open Gate shows in Movie Settings, set to 4K 3:2; an 11 second clip at 3840x2560, 23.98p, decodes on a computer |
+
+- **What this shows.** The install library took a second body's facts on the camera itself, the process id was the same at two
+  starts there as on the A7 IV (32.1 asked whether it would be), and the installed gate read the facts, waited out Sony's
+  check, applied the card and cleared its note on an FX30 as in that body's emulation.
+- **Not tried there:** a start with no card (Rule A on this body's markers, the open point of 32.1), Remove, a switch-off and
+  switch-on, a PAL start, long clips. The tester says so.
+- **The Plans tab.** The FX30's loader cell is `works`: the criterion written in 32.4 (an install and a start reported). The
+  A7R V's is `test`, as the FX3's and FX30's became with their first RAM-only try (issue 16).
+- **The Open Gate menu on the FX30** has its first camera run from the card (`ogmenu_fx30_v1`, the tester's clip), kept as a
+  run record on the owner's word.
+- **Why by hand.** The app's report of a status read named no route and no items, so `import-report` refused it ("none of the
+  report's features is in the catalogue"). From 0.3.1 a status read whose lines hold an installed gate's own report of its
+  last start makes a report from the card: each module the gate names, with its feature, design and camera file from the
+  catalogue, what the gate did with it, and the loader as installed (`apps/desktop/src/lib/setup.ts` `startOfLog`, read by
+  the same rules as the core reads a try's report). `import-report` already took such a report: tried on this issue's text
+  with that block, it writes the FX30's record.
 
 ## 33. After the first reports: the A7R V's De-Squeeze menu and the A6700's getter (2026-12-21; neither has run on a camera from a card)
 
@@ -2880,3 +2912,23 @@ Each body without the switch gained one block case: three gets are three whole r
 **Status.** `ogmenu_a67_v2` has an emulator run record; the first version's record no longer counts (a record is of one design).
 Nothing of the menu has run from a card on an A6700. The tester of issue 4 is asked to try it from RAM and report whether the
 page still drags.
+
+### 33.3 The names a firmware's own files give a body: an FX6 that says ILME-FX6V (issue 18)
+
+A tester's FX6 answered busy to the model query and named itself `ILME-FX6V` in its USB descriptor. The app's check before a
+job that writes wanted `ILME-FX6`, the catalogue's model, and refused the RAM-only try before step 1; the read-only status read
+went on, as it does without a model. The catalogue's FX6 was made from an update that serves three product names.
+
+- **Where the names are.** The FX6 6.02 update holds stored settings for five products in its `0110_backup` folder: `CHAPLIN`
+  (ILME-FX6), `CHAPLINV` and `CHAPLINV_HIBIKI2` (ILME-FX6V), `CHAPLINT` and `CHAPLINT_HIBIKI2` (ILME-FX6T). Each file names
+  its model. Maximapple found them (issue 18); read again here from the maintainers' own extracted update.
+- **Catalogue data, not a pair in the app.** `catalogue.py firmware` now reads every name of the model's kind in the update's
+  stored-settings files and writes them as `names` in `firmware.toml` when they are more than the model itself;
+  `check --firmware-root` holds the list to the update, and refuses an update whose settings do not name the model at all. On
+  the other fifteen bodies the files give the model only, so their `firmware.toml` did not change.
+- **The app.** The core's check before a job takes the model or any of that firmware's names, in the model query's answer and
+  in the descriptor, and logs which; any other name is refused as before (`ILME-FX6VK`, another body's, another case). The
+  interface's match of a found camera to a body takes the same names.
+- **Not known:** what an FX6 answers to the model query when it is not busy, and whether an FX6 sold as ILME-FX6T behaves as
+  the others; the loader's own check on the camera (its build for the body, `/version.txt`) is unchanged and still decides
+  there. The FX6 tester is asked to try again.
