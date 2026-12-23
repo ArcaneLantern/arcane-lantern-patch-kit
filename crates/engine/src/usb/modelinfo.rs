@@ -135,16 +135,42 @@ fn phase(
 ) -> Result<Option<Vec<u8>>, Error> {
     let block = command_block();
     loop {
-        let data = if read {
+        let (data, stalled) = if read {
             t.write(&cbw(&block, BUFFER as u32, true))?;
-            t.read(BUFFER)?
+            match t.read(BUFFER) {
+                Ok(data) => (data, None),
+                Err(e @ Error::Transport(_)) => {
+                    // A bulk-only mass-storage device may STALL the data-in phase (e.g. while busy).
+                    // On Windows/libusb0 this surfaces as ERROR_GEN_FAILURE: clear the halt before
+                    // reading the CSW and REQUEST SENSE, as PMCA-RE's sendReadCommand does.
+                    if t.clear_halt(true).is_err() {
+                        return Err(e);
+                    }
+                    (Vec::new(), Some(e))
+                }
+                Err(e) => return Err(e),
+            }
         } else {
             t.write(&cbw(&block, BUFFER as u32, false))?;
-            t.write(&request())?;
-            Vec::new()
+            let stalled = match t.write(&request()) {
+                Ok(()) => None,
+                Err(e @ Error::Transport(_)) => {
+                    if t.clear_halt(false).is_err() {
+                        return Err(e);
+                    }
+                    Some(e)
+                }
+                Err(e) => return Err(e),
+            };
+            (Vec::new(), stalled)
         };
         match status_or_sense(t)? {
-            None => return Ok(Some(data)),
+            None => {
+                if let Some(e) = stalled {
+                    return Err(e);
+                }
+                return Ok(Some(data));
+            }
             Some(SENSE_BUSY) => {
                 if Instant::now() >= until {
                     say("The camera is still busy; not asked again".into());
@@ -251,5 +277,111 @@ mod tests {
     fn key_names_only() {
         let p = b"<plist><dict><key>A</key><string>x</string><key> B </key><integer>1</integer></dict></plist>";
         assert_eq!(plist_key_names(p), vec!["A", "B"]);
+    }
+
+    #[test]
+    fn stalled_read_clears_halt_checks_busy_sense_and_retries() {
+        struct StallOnce {
+            reads: std::collections::VecDeque<Result<Vec<u8>, Error>>,
+            cleared: Vec<bool>,
+        }
+        impl Transport for StallOnce {
+            fn write(&mut self, _data: &[u8]) -> Result<(), Error> {
+                Ok(())
+            }
+            fn read(&mut self, _max_len: usize) -> Result<Vec<u8>, Error> {
+                self.reads.pop_front().expect("unexpected read")
+            }
+            fn vendor_out(&mut self, _r: u8, _v: u16, _i: u16) -> Result<(), Error> {
+                Ok(())
+            }
+            fn product_id(&self) -> u16 {
+                0x0E72
+            }
+            fn clear_halt(&mut self, read: bool) -> Result<(), Error> {
+                self.cleared.push(read);
+                Ok(())
+            }
+        }
+
+        let mut csw_fail = vec![0u8; 13];
+        csw_fail[..4].copy_from_slice(b"USBS");
+        csw_fail[12] = 1;
+        let mut sense_busy = vec![0u8; 18];
+        sense_busy[2] = 0x09;
+        sense_busy[12] = 0x81;
+        sense_busy[13] = 0x81;
+        let mut csw_ok = vec![0u8; 13];
+        csw_ok[..4].copy_from_slice(b"USBS");
+        let answer = b"model-bytes".to_vec();
+
+        let mut t = StallOnce {
+            reads: [
+                Err(Error::Transport("bulk read: ERROR_GEN_FAILURE".into())),
+                Ok(csw_fail),
+                Ok(sense_busy),
+                Ok(csw_ok.clone()),
+                Ok(answer.clone()),
+                Ok(csw_ok),
+            ]
+            .into(),
+            cleared: Vec::new(),
+        };
+        let mut log = Vec::new();
+        let got = phase(
+            &mut t,
+            true,
+            &mut |line| log.push(line),
+            Instant::now() + Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(got, Some(answer));
+        assert_eq!(t.cleared, vec![true]);
+        assert!(log.iter().any(|l| l.contains("busy")));
+    }
+
+    #[test]
+    fn stalled_read_with_ok_status_returns_original_error() {
+        struct StallOk {
+            reads: std::collections::VecDeque<Result<Vec<u8>, Error>>,
+            cleared: Vec<bool>,
+        }
+        impl Transport for StallOk {
+            fn write(&mut self, _data: &[u8]) -> Result<(), Error> {
+                Ok(())
+            }
+            fn read(&mut self, _max_len: usize) -> Result<Vec<u8>, Error> {
+                self.reads.pop_front().expect("unexpected read")
+            }
+            fn vendor_out(&mut self, _r: u8, _v: u16, _i: u16) -> Result<(), Error> {
+                Ok(())
+            }
+            fn product_id(&self) -> u16 {
+                0x0E72
+            }
+            fn clear_halt(&mut self, read: bool) -> Result<(), Error> {
+                self.cleared.push(read);
+                Ok(())
+            }
+        }
+        let mut csw_ok = vec![0u8; 13];
+        csw_ok[..4].copy_from_slice(b"USBS");
+        let mut t = StallOk {
+            reads: [
+                Err(Error::Transport("bulk read: real failure".into())),
+                Ok(csw_ok),
+            ]
+            .into(),
+            cleared: Vec::new(),
+        };
+        let err = phase(
+            &mut t,
+            true,
+            &mut |_| {},
+            Instant::now() + Duration::from_secs(2),
+        )
+        .unwrap_err();
+        assert_eq!(t.cleared, vec![true]);
+        assert!(err.text().contains("real failure"));
     }
 }

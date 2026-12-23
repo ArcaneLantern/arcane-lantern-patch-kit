@@ -160,6 +160,20 @@ impl Transport for NativeTransport {
         self.pid
     }
 
+    fn clear_halt(&mut self, read: bool) -> Result<(), Error> {
+        if read {
+            self.ep_in
+                .clear_halt()
+                .wait()
+                .map_err(|e| usb("clearing the bulk-in endpoint", e))
+        } else {
+            self.ep_out
+                .clear_halt()
+                .wait()
+                .map_err(|e| usb("clearing the bulk-out endpoint", e))
+        }
+    }
+
     /// The mass-storage reset only (the class request with fixed bytes, then a cleared halt on both bulk endpoints):
     /// nusb makes no port reset on Windows, and this connection keeps no device handle for one elsewhere, so a camera
     /// that still does not answer is unplugged and plugged in again by hand.
