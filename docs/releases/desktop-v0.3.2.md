@@ -1,12 +1,13 @@
 Arcane Lantern Patch Kit 0.3.2, in the same two editions as 0.3.1: **Arcane Lantern Setup** (only the start-up loader's steps; start with this one) and the full **Arcane Lantern Patch Kit**.
 
-This version is about the Open Gate menu. **Its new parts have not run on a camera from the card yet.** They have passed the emulations on each body's own firmware files, and some of them ran on cameras through the USB kits; the list says which. The start-up loader is the same 1.9.
+This version is about the camera's own menus: more in the Open Gate menu, and a new Noise Reduction menu. **The new parts have not run on a camera from the card yet.** They have passed the emulations on each body's own firmware files, and some of them ran on cameras through the USB kits; the list says which. The start-up loader is the same 1.9.
 
 ## New
 
 - **5.7K clips play in the camera, on the FX2, A7 IV and A7C II.** Keep the Open Gate item on 5.7K and the dial on stills, then press play. The two steps are yanispap's, from the FX2's USB kit, where a 5.7K clip played to its end on one FX2. The A7 IV and A7C II have them at their own places.
 - **4K 3:2 clips play in the camera, on the FX30, A7C II, A7CR, A6700, ZV-E1 and A7S III**, while the item is on 4K 3:2. Over USB this ran on an FX30 and a ZV-E1. The A7 IV and FX2 need no help for these clips.
 - **Fewer hot and dead pixels in open gate**, on the A7 IV, A7C II, A7R V, A7S III, A6700, FX30, ZV-E1 and ZV-E10 II: the USB kits' `ddxbase` step by Maximapple is part of the menu's open gate. Over USB it ran on FX30s and a ZV-E1.
+- **A Noise Reduction menu, on 13 bodies.** One item turns all movie noise reduction off and on; four more switch its parts (temporal, luminance, color, high ISO). Nothing is saved in the camera: a battery pull brings everything back to On. It can also clear what an earlier USB noise reduction step left behind: choose On, then switch the camera off with the power switch. Asked for by SerialDestructor; Maximapple made the first such menu, for the ZV-E1. This one has not run on any camera, over USB either.
 - **HEVC at 25p on 12 more bodies**, **the SD card speed-class gate** (16 bodies), **the Focus Magnifier during Bright Monitoring** (11 bodies) and **a battery percentage for third-party batteries** (15 bodies): all by Maximapple, the A7R V's HEVC by lynchseattle.
 
 ## Fixed

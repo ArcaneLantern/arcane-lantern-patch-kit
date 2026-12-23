@@ -179,6 +179,9 @@ def main(argv):
     lines.append("NOTE  appFw.so's zero tail after its code: %s-%s, %d bytes; %s" % (t["from"], t["to"], t["bytes"], "it runs to the end of its page: the loader "
                  "lends it, and emu-code-v1 writes 16 bytes there" if t["lent"] else "the next segment's bytes start inside its page: the loader does not lend "
                  "it (core/appmem.c), so a module's code for this body goes in the code slot; emu-code-v1 writes no tail here"))
+    if not info["slot_own_page"]:
+        lines.append("NOTE  this body's features take every page the loader lends of the code slot: emu-slots-v1 is at %#x, after the last of "
+                     "their code in the same page (cards.py slot_place)" % info["slot_at"][0])
     plan = {}
     for n, b in cs.items():
         plan[n] = {"ALANTERN.BIN": "card_%s.bin" % n} if b is not None else {}

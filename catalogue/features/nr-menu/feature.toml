@@ -1,0 +1,19 @@
+id = "nr-menu"
+name = "Noise Reduction menu"
+version = "1.0.0"
+category = "menu"
+summary = "A Noise Reduction item in the camera's own movie menu: turn all of the movie noise reduction off and on, or each of its four parts."
+use = "Movie Settings now ends with Noise Reduction (FX6: Shooting › Noise Suppression). Off turns all movie noise reduction off; On brings it back. NR: Temporal, Luminance, Color and High ISO switch one part each, and Noise Reduction then reads Custom. It changes movies and the live view, not photos; High ISO only matters at high ISO. If the picture does not change at once, switch to stills and back to movie. You cannot change it while recording. The power switch keeps your choice; a battery pull brings everything back to On. If an earlier USB step left a part off, choose On to clear it. A7 IV: do not put Spatial noise reduction off on the same card."
+class = "code"
+when = ["session"]
+routes = ["card", "ram"]
+
+[format]
+name = "alcat/1"
+build = "376f944dc9aa76e2fe57eb9ad677fbb3"
+
+[credit]
+by = "Arcane Lantern"
+url = "https://github.com/ArcaneLantern"
+licence = "GPL-3.0-only"
+terms = "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"

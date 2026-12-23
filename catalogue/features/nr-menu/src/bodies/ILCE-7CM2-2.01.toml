@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Noise Reduction menu's places in the A7C II 2.01 (ILCE-7CM2). The menu's own places are the Open Gate menu's
+# (../../../open-gate-menu/src/bodies/ILCE-7CM2-2.01.toml). What each key is: ILCE-7M4-6.02.toml.
+
+model = "ILCE-7CM2"
+firmware = "2.01"
+magic = 0x3143524e                      # "NRC1"
+design = "nrsw_c2_v1"
+
+[switch.temporal]                       # cmp r2, #3 -> movs r2, #1
+at = 0x4be6be
+old = "032a"
+new = "0122"
+
+[switch.luminance]                      # cbz r1 -> movs r1, #1
+at = 0x38c22e
+old = "f1b1"
+new = "0121"
+
+[switch.color]                          # ldrb r2, [r1, r2] -> movs r2, #0
+at = 0x38c5f0
+old = "8a5c"
+new = "0022"
+
+[switch.high_iso]                       # ldrh r1, [r2, r1] -> uxtb r1, r1 (the gain is then 132)
+at = 0x4e52dc
+old = "515a"
+new = "c9b2"
+
+[item]
+data_index = 0x708
+option0 = 5610
+sep_alias = 5621
+on_text = 0x200a024
+off_text = 0x200a00f
+
+[hook]
+record = 0x59fa120
+at = 0x20
+old = 0x1bf20e0
+
+[mode_change]
+slot = 0x5b38988
+old = 0x33aa0d0
+sub = 0x285f068
+outer = 0x285f0e0

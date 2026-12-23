@@ -1,0 +1,438 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+
+"""nrmenu.py: build the Noise Reduction menu's block (nr.c) for one body, and make it a card module.
+
+    python catalogue/features/nr-menu/src/nrmenu.py build bodies/ILCE-7M4-6.02.toml --firmware DIR --out inputs.json
+    python catalogue/features/nr-menu/src/nrmenu.py pool  bodies/ILCE-7M4-6.02.toml --firmware DIR --out pool.h
+
+A body file here holds the noise reduction's places and the places of the hooks; the menu's own places (Movie Settings' page record, the
+containers, a row's template) come from the Open Gate menu's body file for the same camera, through its builder (../../open-gate-menu/src/
+ogmenu.py), so both features stand on one set of checked places. --firmware is the body's extracted update: appFw.so, libObj.so, and the
+coprocessor's program cpapp-b.bin, which the camera loads into its coprocessor's RAM at CP_BASE.
+
+THE FOUR SWITCHES, each one instruction of the coprocessor's program (Thumb-2), checked here against the camera's own file:
+  temporal    `cmp r2, #3` becomes `movs r2, #1`, right after the byte Sony tests there was loaded: 1 is Sony's own "off" for it.
+  luminance   the test of the movie job's own on/off word becomes `movs r1, #1`: Sony's path for "off" (the word is 0 or 2 otherwise).
+  color       `ldrb r2, [r1, r2]` (the row's enable byte) becomes `movs r2, #0`: Sony's value for a row that is off.
+  high_iso    the gain the second pass looks its tables up with is cut to its low byte (`uxtb`), which lies before the tables' first
+              point, so the pass works as at the lowest ISO, where its strengths are 0.
+The changed bytes were run through the camera's own code on all bodies (the coprocessor's jobs, emulated): the same registers and block
+as with Sony's own "off" value. None has run on a camera when this is written: see the README.
+"""
+
+import argparse
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+OG = REPO / "catalogue" / "features" / "open-gate-menu" / "src"
+for p in (REPO / "catalogue" / "tools", REPO / "loader" / "tools", OG):
+    sys.path.insert(0, str(p))
+import catalib  # noqa: E402
+import ogmenu  # noqa: E402
+from ogmenu import Refused, need  # noqa: E402,F401
+
+CP_BASE = 0x108000                                     # where cpapp-b.bin lies in the coprocessor's RAM
+PARTS = ("temporal", "luminance", "color", "high_iso")
+TITLES = ("Noise Reduction", "NR: Temporal", "NR: Luminance", "NR: Color", "NR: High ISO")
+ROWS = (3, 2, 2, 2, 2)                                 # On, Off, Custom; On, Off
+TINY = ["-mcmodel=tiny", "-fomit-frame-pointer"]       # the block is within a page: one instruction per address
+IMAGE_AT = 0x100                                       # the items' records in the block's first data page
+FEATURE = "catalogue/features/nr-menu/src/nrmenu.py"
+
+
+def load_body(path):
+    """The body file here, with the Open Gate menu's body file for the same camera under "menu" (its item replaced by ours)."""
+    b = catalib.load_toml(path)
+    m = ogmenu.load_body(OG / "bodies" / Path(path).name)
+    need((b["model"], b["firmware"]) == (m["model"], m["firmware"]), "the two body files are not of one camera")
+    b["menu"] = m
+    if "page" in b:                                      # the items go to another page of Sony's than the Open Gate item, with its own hook
+        a, pg = m["appfw"], b["page"]
+        need(ogmenu.LAYOUTS[a["layout"]].get("subpage"), "[page] is for a menu of sub-pages")
+        a.update({k: pg[k] for k in ("page", "page_count0", "kids0", "last_kid", "page_menu_id")})
+        a["item"]["group"], a["hook"] = pg["group"], {"leaf": b["hook"]["record"], "at": b["hook"]["at"], "old": b["hook"]["old"]}
+    return b
+
+
+class Files(ogmenu.Files):
+    """The Open Gate builder's files, and the coprocessor's program."""
+
+    def __init__(self, body, firmware):
+        super().__init__(body, firmware)
+        fwt = catalib.load_toml(REPO / "catalogue" / "cameras" / body["model"] / body["firmware"] / "firmware.toml")
+        f = fwt["files"].get("cpapp-b.bin")
+        need(f, "firmware.toml names no cpapp-b.bin")
+        self.cp = (Path(firmware) / f["update_path"]).read_bytes()
+
+    def cp_at(self, va, n):
+        need(CP_BASE <= va and va + n <= CP_BASE + len(self.cp), "a place outside the coprocessor's program: %#x" % va)
+        return self.cp[va - CP_BASE:va - CP_BASE + n]
+
+
+def switches(body, files):
+    """[(line, place in the line, off bytes, the line's stock bytes)] of the four parts, checked against cpapp-b.bin."""
+    out = []
+    for name in PARTS:
+        s = body["switch"][name]
+        old, new, at = bytes.fromhex(s["old"]), bytes.fromhex(s["new"]), s["at"]
+        need(len(old) == len(new) and 2 <= len(old) <= 6 and not len(old) % 2 and not at % 2 and old != new, "%s: whole Thumb instructions" % name)
+        need(files.cp_at(at, len(old)) == old, "%s: cpapp-b.bin does not hold %s at %#x" % (name, s["old"], at))
+        line = at & ~63
+        need(at + len(old) <= line + 64, "%s: the change crosses a 64-byte line" % name)
+        out.append((line, at - line, new, files.cp_at(line, 64)))
+        check_switch(name, old, new, files, at)
+    need(len({o[0] for o in out}) == 4, "two switches in one line")
+    return out
+
+
+def check_switch(name, old, new, files, at):
+    """The instruction before and after is the one the part's rule names (module text), on every body."""
+    h = struct.unpack("<%dH" % (len(old) // 2), old)
+    n = struct.unpack("<%dH" % (len(new) // 2), new)
+    if name == "temporal":
+        need(h == (0x2A03,) and n == (0x2201,), "temporal: cmp r2, #3 to movs r2, #1")
+        need(files.cp_at(at - 4, 4) == bytes.fromhex("92f8ad20"), "temporal: ldrb.w r2, [r2, #0xad] comes just before")
+    elif name == "luminance":
+        need(n == (0x2101,) and (h == (0x2902,) or (h[0] & 0xFD07) == 0xB101 and files.cp_at(at + 2, 2) == b"\x02\x29"),
+             "luminance: cmp r1, #2 (or the cbz r1 just before it) to movs r1, #1")
+    elif name == "color":
+        need(h == (0x5C8A,) and n == (0x2200,), "color: ldrb r2, [r1, r2] to movs r2, #0")
+    elif len(h) == 1:
+        need(h == (0x5A51,) and n == (0xB2C9,), "high_iso: ldrh r1, [r2, r1] to uxtb r1, r1")
+    else:                                              # with the constant before it: movw r1, #offset; ldrh r1, [r2, r1]
+        need(len(h) == 3 and h[2] == 0x5A51 and h[0] & 0xFBF0 == 0xF240 and h[1] >> 8 & 0x8F == 1, "high_iso: movw r1, #offset; ldrh r1, [r2, r1]")
+        need(n[0] & 0xFBF0 == 0xF240 and n[1] >> 8 & 0x8F == 1 and n[2] == 0xB2C9, "high_iso: to movw r1, #gain; uxtb r1, r1")
+
+
+def lefts(body):
+    """[(address, count, part, the camera's value, the earlier step's)]; each within one line. None on a body no kit had such a step for."""
+    out = []
+    for x in body.get("left", []):
+        need(x["part"] in PARTS and 1 <= x["count"] <= 10 and (x["address"] & 63) + x["count"] <= 64, "a [[left]] entry within one line")
+        need(0 <= x["stock"] < 256 and 0 <= x["value"] < 256 and x["stock"] != x["value"], "a [[left]] entry's two values")
+        out.append((x["address"], x["count"], PARTS.index(x["part"]), x["stock"], x["value"]))
+    need(len(out) <= 8, "at most 8 [[left]] entries")
+    return out
+
+
+class Image:
+    """The five items' records as they will lie in the block's first data page (from IMAGE_AT on), and what the block fills in: fix entries
+    (page offset, kind, value): "page" the page's address + an offset, "block" the block's + a symbol, "label" a label's number."""
+
+    def __init__(self):
+        self.b, self.fix = bytearray(), []
+
+    def add(self, data):
+        at = IMAGE_AT + len(self.b)
+        self.b += data + bytes(-len(data) % 8)
+        return at
+
+    def put(self, at, fmt, *v):
+        struct.pack_into(fmt, self.b, at - IMAGE_AT, *v)
+
+
+def menu_of(body, files):
+    """What the block needs of the menu: (the #define lines, the Image, the install list's bytes and length, the options' numbers)."""
+    m = body["menu"]
+    a, it = m["appfw"], body["item"]
+    lay = ogmenu.LAYOUTS[a["layout"]]
+    sub, take, sh = bool(lay.get("subpage")), bool(lay.get("takeover")), lay["shift"]
+    desc, rows = (ogmenu.fx6_images if sub else ogmenu.item_images)(m, files, len(a["takeover"]["rows"]) if take else 2)
+    rb = lay["row_bytes"]
+    d, r = bytearray(desc), bytearray(rows[rb:2 * rb])                  # row 1: no text of Sony's in it
+    if not sub:
+        # the key events: those of Movie Settings' own items, which stand for "no key" there (the Open Gate item's are its custom key's)
+        kids = [files_ptr(files, a["page"] + 0x78 + sh + 16 * k) for k in range(8)]
+        ev = {files.at(k + 0x18, 8) for k in kids}
+        need(len(ev) == 1 and len(set(struct.unpack("<II", next(iter(ev))))) == 1, "Movie Settings' first items have no one pair of empty key events")
+        d[0x18:0x20] = next(iter(ev))
+    n = sum(ROWS)
+    if take:
+        host = hosts(body, files, a["takeover"], lay)
+        leaf_no = [h["leaf"] for h in host]
+        opts = [h["option0"] + k for h, c in zip(host, ROWS) for k in range(c)]
+    else:
+        leaf_no, opts = list(range(it["data_index"], it["data_index"] + 5)), list(range(it["option0"], it["option0"] + n))
+    need(a["item"]["data_index"] not in leaf_no, "the items' numbers are the Open Gate item's")
+    need(not set(opts) & set(range(a["item"]["option0"], a["item"]["option0"] + (8 if not take else len(a["takeover"]["rows"])))), "the options are the Open Gate item's")
+    on, off = it.get("on_text"), it.get("off_text", a["off_text"])
+    need(all(t is None or t >> 24 == 2 for t in (on, off)), "on_text, off_text: texts of Sony's")
+    # the labels' order: the five titles, Custom, On
+    im = Image()
+    page = lambda at, to: im.fix.append((at, 0, to))
+    block = lambda at, name: im.fix.append((at, 1, name))
+    label = lambda at, k: im.fix.append((at, 2, k))
+    descs = [im.add(bytes(d)) for _ in ROWS]
+    rows_at = [im.add(bytes(r)) for _ in range(n)]
+    help_at, rows_ptr, fn = (0x04, lay["rows_at"], 0x68) if sub else (0x0C, 0x58 + sh, 0x70 + sh)
+    j = 0
+    for i, c in enumerate(ROWS):
+        label(descs[i], i)
+        label(descs[i] + help_at, i)
+        im.put(descs[i] + lay["leaf_count_at"], "<I", c)
+        page(descs[i] + rows_ptr, rows_at[j])
+        fns = ((0x00, "nr_one"), (0x08, "nr_get%d" % i), (0x10, "nr_set%d" % i)) + \
+              (((0x18, "nr_get%d" % i), (0x20, "nr_get%d" % i), (0x60, "nr_zero")) if sub else ((0x18, "nr_commit"), (0x38, "nr_zero")))
+        for o, name in fns:
+            block(descs[i] + fn + o, name)
+        for k in range(c):
+            w = rows_at[j]
+            im.put(w, "<I", opts[j])
+            if lay["alias"]:
+                im.put(w + 4, "<I", opts[j])
+            im.put(w + lay.get("value_at", 0x34), "<I", k)
+            for o in (lay["text_at"], lay["help_at"]):
+                if k == 1 or (k == 0 and on):
+                    im.put(w + o, "<I", off if k else on)
+                else:
+                    label(w + o, 5 if k else 6)
+            if lay["row_ptrs"]:
+                block(w + lay["cond_at"], "nr_one")
+                block(w + lay["inhibit_at"], "nr_zero")
+            j += 1
+    # install()'s list
+    ins = b""
+    if take:
+        tk = a["takeover"]
+        need(tk["group_table"] < files.seg0_end, "the page table is in the first segment")
+        ins += b"".join(struct.pack("<4I", tk["group_table"] + 4 * h["leaf"], h["group"], a["item"]["group"], 0) for h in host)
+        j = 0
+        for i, h in enumerate(host):
+            for k in range(ROWS[i]):
+                ins += struct.pack("<4I", tk["option_array"] + 8 * opts[j], h["rows"] + rb * k, rows_at[j], 0)
+                j += 1
+        ins += b"".join(struct.pack("<4I", tk["leaf_array"] + 8 * h["leaf"], h["leaf_va"], descs[i], 0) for i, h in enumerate(host))
+    else:
+        same = [(o, o) for o in opts]
+        item_of = [no for no, c in zip(leaf_no, ROWS) for _ in range(c)]
+        lists = {"leaf": list(zip(leaf_no, descs)), "opt": list(zip(opts, rows_at)), "om": list(zip(opts, item_of)), "oa": same,
+                 "al": same + [(it.get("sep_alias"), a["item"].get("sep_option"))], "dm": [(x, x) for x in leaf_no], "md": [(x, x) for x in leaf_no],
+                 "dg": [(x, a["item"]["group"]) for x in leaf_no]}
+        if lay["alias"]:
+            need(it["sep_alias"] not in opts, "the separator's alias is one of the options")
+        for name in (k for k in ogmenu.CONTAINERS if k in a["containers"]):
+            wide = name in ("leaf", "opt")
+            at = im.add(b"".join(struct.pack("<iIQ", k, 0, 0) if wide else struct.pack("<ii", k, v) for k, v in lists[name]))
+            if wide:
+                for k, (_no, to) in enumerate(lists[name]):
+                    page(at + 16 * k + 8, to)
+            ins += struct.pack("<IIHHHH", a["inserters"][name], a["containers"][name], at, len(lists[name]), wide, 0)
+    kids_at = im.add(b"".join(struct.pack("<QQQ" if sub else "<QQ", no, *([0] * (2 if sub else 1))) for no in leaf_no))
+    for i in range(5):
+        page(kids_at + (24 if sub else 16) * i + 8, descs[i])
+    need(kids_at + (24 * (a["page_count0"] + 8) if sub else 0) <= 0x1000 and IMAGE_AT + len(im.b) <= 0x1000, "the items do not fit the data page")
+    out = ["#define HAVE_TAKEOVER %d" % take, "#define HAVE_SUBPAGE %d" % sub, "#define PAGE_VA 0x%xUL" % a["page"], "#define PAGE_COUNT0 %dU" % a["page_count0"],
+           "#define PAGE_COUNT_OFF 0x%xUL" % a["page_count_off"], "#define PAGE_MAX %dU" % (a["page_count0"] + 8),
+           "#define PAGE_KIDS_AT 0x%xUL" % (0x10 if sub else 0x70 + sh), "#define KIDS_AT 0x%xUL" % kids_at,
+           "#define IMAGE_AT 0x%xUL" % IMAGE_AT, "#define IMAGE_LEN 0x%xUL" % len(im.b), "#define NFIX %du" % len(im.fix), "#define NINS %du" % (len(ins) // 16)]
+    if sub:
+        c, kid = a["cache"], lambda i: (files.u32(a["kids0"] + 24 * i), files_ptr(files, a["kids0"] + 24 * i + 8))
+        need("page" in body and files.u32(a["page"]) == a["page_menu_id"] and files_ptr(files, a["page"] + 0x10) == a["kids0"], "the page is not the body file's")
+        need(kid(0)[1] == body["hook"]["record"] and kid(a["page_count0"] - 1)[0] == a["last_kid"], "the page's first or last child is not the body file's")
+        need(leaf_no[-1] < c["leaves"] and opts[-1] < c["rows"], "the items' numbers are past the caches' ends")
+        out += ["#define LC_GOT 0x%xUL" % c["leaf_got"], "#define LC_VA 0x%xUL" % c["leaf"], "#define RC_GOT 0x%xUL" % c["row_got"],
+                "#define RC_VA 0x%xUL" % c["row"], "#define LEAF_NO0 %dU" % leaf_no[0]]
+    else:
+        out += ["#define PAGE_VIS_AT 0x%xUL        /* the page's own visibility function, called once before the items are added */" % (a["page"] + 0x20)]
+        need(not any(files.at(a["page"] + 0x70 + sh + 16 * a["page_count0"], 16 * 8)), "Movie Settings' next child slots are not free")
+    return out, im, ins, opts
+
+
+def files_ptr(files, va):
+    """The relocation of appFw.so at `va` (a pointer in a record)."""
+    if not hasattr(files, "_rel"):
+        files._rel = ogmenu.rela(files.app)
+    need(va in files._rel, "no pointer at %#x" % va)
+    return files._rel[va]
+
+
+def hosts(body, files, tk, lay):
+    """The FX3's branch: five leaves the body never shows, whose numbers and rows' numbers the items take: checked in the two plain arrays."""
+    out, seen = [], set()
+    need(len(body["host"]) == 5, "five [[host]] entries")
+    for h, n in zip(body["host"], ROWS):
+        no, leaf = h["leaf"], files_ptr(files, tk["leaf_array"] + 8 * h["leaf"])
+        need(no not in seen, "a hidden leaf twice")
+        seen.add(no)
+        need(not any(files.at(leaf + lay["leaf_cols_at"], lay["leaf_columns"])) and files.u32(leaf + lay["leaf_count_at"]) >= n,
+             "leaf %d is shown on a body of this branch, or has too few rows" % no)
+        rows = files_ptr(files, leaf + 0x58 + lay["shift"])
+        for k in range(n):
+            need(files_ptr(files, tk["option_array"] + 8 * (h["option0"] + k)) == rows + lay["row_bytes"] * k and
+                 files.u32(rows + lay["row_bytes"] * k) == h["option0"] + k, "leaf %d: row %d is not option %d" % (no, k, h["option0"] + k))
+        out.append({"leaf": no, "option0": h["option0"], "group": files.u32(tk["group_table"] + 4 * no), "leaf_va": leaf, "rows": rows})
+    return out
+
+
+def pool(body, files):
+    """(pool.h, a function of the block's symbols that gives the constant data pages)."""
+    m = body["menu"]
+    a, lo, cp = m["appfw"], m["libobj"], m["coprocessor"]
+    place = lambda line, at, old, new, part: struct.pack("<I4B10s10s", line, at, len(new), part, 0, old, new)
+    so, mo = files.data[lo.get("lib", "libObj.so")], files.data[lo.get("mktext_lib", lo.get("lib", "libObj.so"))]
+    if "mktext_symbol" in lo:
+        v, d_, _t = files.symbol(lo["mktext_lib"], lo["mktext_symbol"])
+        need(d_ and v == lo["mktext"], "%s does not define the text maker at %#x" % (lo["mktext_lib"], lo["mktext"]))
+    menu, im, ins, opts = menu_of(body, files)
+    sw, lf, run, rfr = switches(body, files), lefts(body), body["mode_change"], a["rec_frame_rate"]["items"]
+    names = list(TITLES) + ["Custom"] + ([] if body["item"].get("on_text") else ["On"])
+    # the constant pages: the block reads them, nothing writes them after the loader
+    text = lambda t: t.encode("ascii") + b"\0"
+    parts = [("S_ALLOC", text("_Z9dmm_allocjPj")), ("S_FREE", text("_Z8dmm_freej")), ("S_XFER", text("sen_dma_transfer")),
+             ("S_INST", text("_ZN2ux6resmgr15ResourceManager15sys_getInstanceEv")), ("S_MEM", text("/dev/mem")), ("S_SELF", text("/proc/self/mem")),
+             *([("S_MKTEXT", text(lo["mktext_symbol"]))] if "mktext_symbol" in lo else []), ("K_RFR", b"".join(struct.pack("<II", *x) for x in rfr)), ("K_OPTS", struct.pack("<%dI" % len(opts), *opts)),
+             ("K_GTEXT", so[lo["inst"]:lo["inst"] + 28] + mo[lo["mktext"]:lo["mktext"] + 32]), ("K_LABELS", b"".join(map(text, names))),
+             ("K_INS", ins), ("K_LINES", b"".join(st for _ln, _at, _new, st in sw)),
+             # the coprocessor's places: the four parts' instructions, then what an earlier step may have left
+             ("K_PLACES", b"".join(place(ln, at, st[at:at + len(new)], new, p) for p, (ln, at, new, st) in enumerate(sw)) +
+                          b"".join(place(ad & ~63, ad & 63, bytes([was]) * n, bytes([left]) * n, p) for ad, n, p, was, left in lf)), ("K_IMAGE", bytes(im.b)), ("K_FIX", bytes(8 * len(im.fix)))]
+    off, konst = {}, bytearray()
+    for name, data in parts:
+        off[name] = len(konst)
+        konst += data + bytes(-len(data) % 8)
+
+    def constants(sym):
+        out = bytearray(konst)
+        out[off["K_FIX"]:] = b"".join(struct.pack("<HHI", at, kind, sym[v] if kind == 1 else v) for at, kind, v in im.fix)
+        need(len(out) == len(konst), "the fix list's length")
+        return bytes(out)
+    pool_h = ["/* Generated by %s for the %s %s. Do not edit. */" % (FEATURE, body["model"], body["firmware"]),
+           "#define MAGIC 0x%08xu" % body["magic"], "#define APPFW_DLSYM 0x%xUL" % a["dlsym"],
+           "#define APPFW_SYSTEM_MODE 0x%xUL" % a["system_mode"] if "system_mode" in a else "#define NO_SYSMODE 1",
+           "#define RUN_OLD 0x%xUL             /* the mode change routine, and the two getters of the mode it leaves */" % run["old"],
+           "#define MODE_SUB 0x%xUL" % run["sub"], "#define MODE_OUTER 0x%xUL" % run["outer"],
+           "#define NRFR %du" % len(rfr), "#define NLABELS %du" % len(names),
+           "#define BUF_PHYS_LO 0x%xUL" % cp["buffer_phys"][0], "#define BUF_PHYS_HI 0x%xUL" % cp["buffer_phys"][1],
+           "#define LIBOBJ_INST 0x%xUL" % lo["inst"], "#define LIBOBJ_MKTEXT 0x%xUL" % lo["mktext"], "#define LIBOBJ_IMPL 0x%xUL" % lo["impl"],
+           "#define HAVE_MKTEXT_SYM %d" % ("mktext_symbol" in lo),
+           "#define NPLACE %du" % (4 + len(lf)),
+           *menu, "/* the constant data pages, from H.data + 0x1000 (K_LINES: the parts' lines as in the camera's own cpapp-b.bin) */", *("#define %s 0x%xUL" % x for x in off.items())]
+    return "\n".join(pool_h) + "\n", constants
+
+
+def compile_block(pool_text):
+    """nr.c with this pool.h: (text bytes, {symbol: address})."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / "nr.c").write_bytes((HERE / "nr.c").read_bytes())
+        (td / "pool.h").write_bytes(pool_text.encode("ascii"))
+        (td / "link.ld").write_text(ogmenu.LINK.replace("ENTRY(og_get)", "ENTRY(nr_hook)"), encoding="ascii")
+        obj, elf = td / "nr.o", td / "nr.elf"
+        for cmd in (ogmenu.zig() + ogmenu.CFLAGS + TINY + ["-c", str(td / "nr.c"), "-o", str(obj)],
+                    ogmenu.zig() + ["-target", "aarch64-linux-gnu", "-nostdlib", "-static", "-Wl,-T," + str(td / "link.ld"), str(obj), "-o", str(elf)]):
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            need(r.returncode == 0, "the block does not compile:\n" + r.stderr[-3000:])
+        return ogmenu.elf_text(elf.read_bytes())
+
+
+def block_image(body, code):
+    img = bytearray(code)
+    img += bytes((-len(img)) % 16)
+    need(struct.unpack_from("<II", img, 0) == (body["magic"], 1) and not any(img[8:24]), "the header is not first")
+    return bytes(img)
+
+
+def dialog_jump(m, files):
+    """(address, its instruction, ours), or None. Sony explains a row that can not be chosen with a dialog; the handler of Enter on it knows
+    the entries of Sony's own that can open it, and for any other it runs into an assert, which stops the camera. The Open Gate module turns
+    the last branch to that assert to the handler's page-return path. This module must not write the same place, so it puts a jump to that
+    path on the assert's first instruction: with either of the two, or both, an unknown entry returns to its page. Every branch to the
+    assert in the program is one of this handler's own (looked through on all bodies), and the path sets all it uses itself."""
+    d = m["appfw"].get("dialog")
+    if not d:
+        return None
+    at, old = d["target_old"], files.u32(d["target_old"])
+    need(files.at(d["site"], 4) == ogmenu.b_cond(d["site"], at, 1) and old & 0x9F000000 == 0x90000000, "the dialog's assert is not where the body file has it")
+    return at, struct.pack("<I", old), struct.pack("<I", 0x14000000 | (d["target_new"] - at) >> 2 & 0x3FFFFFF)
+
+
+def module_header(body, files, image, sym):
+    """What pb2mod.module takes: the Open Gate module's guards on Movie Settings' record, the dialog's jump where the body needs it, the
+    block, and two pointers: the hook's and the mode change routine's."""
+    m = body["menu"]
+    lay = ogmenu.LAYOUTS[m["appfw"]["layout"]]
+    H = ogmenu.module_header({**m, "appfw": {k: v for k, v in m["appfw"].items() if k != "dialog"}}, files, image, {"og_page_vis": 0})
+    dlg = dialog_jump(m, files)
+    if dlg:
+        at, old, new = dlg
+        H["s0"] += [{"off": at - 16, "kind": 0, "stock": files.at(at - 16, 16), "changed": b""}, {"off": at, "kind": 1, "stock": old, "changed": new},
+                    {"off": at + 4, "kind": 0, "stock": files.at(at + 4, 16), "changed": b""}]
+    hk, run, e = body["hook"], body["mode_change"], catalib.Elf(files.app)
+    rel = ogmenu.relocated(files.app)
+    # the hook's record before the pointer: the 16-byte halves, or what of them is no pointer
+    clean = lambda o, n: not rel & set(range(hk["record"] + o, hk["record"] + o + n))
+    parts = [x for o in (0x00, 0x10) for x in ([(o, 16)] if clean(o, 16) else [(q, 8) for q in (o, o + 8) if clean(q, 8)])]
+    guards = [{"off": hk["record"] + o, "kind": 0, "stock": files.at(hk["record"] + o, n), "changed": b""} for o, n in parts]
+    need(sum(n for _o, n in parts) >= 16, "the hook's record holds too little that can be checked")
+    ptr = []
+    for va, old, new in ((hk["record"] + hk["at"], hk["old"], sym["nr_hook"]), (run["slot"], run["old"], sym["nr_run"])):
+        need(e.relative(va) == old, "the pointer at %#x is not the one the body file names" % va)
+        ptr.append({"va": va, "old": old, "new": new})
+    if lay.get("subpage"):                               # the page is the items' own: its hook, whose record is guarded already
+        need(ptr[0]["va"] == H["ptr"][0]["va"] != ogmenu.load_body(OG / "bodies" / ("%s-%s.toml" % (m["model"], m["firmware"])))["appfw"]["hook"]["leaf"] + hk["at"],
+             "the hook is not the page's, or is the Open Gate menu's own")
+    else:
+        need(ptr[0]["va"] != H["ptr"][0]["va"], "the hook is the Open Gate menu's own")
+        need(hk["old"] == m["appfw"]["page_vis_old"], "the hook's function is not Sony's \"always\"")
+        # of Movie Settings' record what this module goes by: its number, title and flags. The columns after them say on which products
+        # Sony shows the page; they are the Open Gate module's own last guard
+        pg = m["appfw"]["page"]
+        H["ds"] = [x for x in H["ds"] if x["off"] in (pg, pg + 0x10)] + guards
+        need([(x["off"], len(x["stock"])) for x in H["ds"][:2]] == [(pg, 16), (pg + 0x10, 16)], "the page's guards")
+    H["ptr"] = ptr
+    return H
+
+
+def build(body_path, firmware):
+    """The feature's inputs (catalogue/tools/records.py) for one body: one module, for NTSC and PAL alike."""
+    import import_design
+    import pb2mod
+    import records
+    body = load_body(body_path)
+    files = Files(body["menu"], firmware)
+    text, constants = pool(body, files)
+    code, sym = compile_block(text)
+    image, konst = block_image(body, code), constants(sym)
+    m = pb2mod.module(module_header(body, files, image, sym), body["design"], "code")
+    # the constant data pages, before anything of Sony's points at the block
+    k = next(i for i, o in enumerate(m["ops"]) if o["op"] == "ptr" and o["file"] == "appFw.so")
+    m["ops"][k:k] = [{"op": "write", "space": "app", "file": ".data", "addr": hex(0x1000 + o), "old": bytes(len(konst[o:o + 4096])).hex(),
+                      "new": konst[o:o + 4096].hex()} for o in range(0, len(konst), 4096)]
+    modules, allocs = import_design.convert({"targets": [{"modules": [m]}]}, records.Stock(files.app))
+    # core interface 3: the first whose data slot has room for this block's three pages beside the other menus' (platform/core_api.json)
+    inputs = {"design": body["design"], "design_build": body.get("design_build"),
+              "from": "%s: nr.c with %s and the Open Gate menu's body file" % (FEATURE, Path(body_path).name),
+              "core_api_min": 3, "allocs": allocs, "modules": modules, "note": body.get("note", "")}
+    records.check_inputs(inputs)
+    return inputs, ["%s: block %d B, constants %d B" % (body["design"], len(image), len(konst))]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="nrmenu.py", description=__doc__.split("\n\n")[0])
+    ap.add_argument("cmd", choices=("pool", "build"))
+    ap.add_argument("body")
+    ap.add_argument("--firmware", required=True, help="the body's extracted update (the folder that holds 0700_part_image)")
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "pool":
+            body = load_body(a.body)
+            catalib.write_text(a.out, pool(body, Files(body["menu"], a.firmware))[0])
+        else:
+            inputs, report = build(a.body, a.firmware)
+            catalib.write_text(a.out, catalib.dumps(inputs))
+            print("\n".join(report))
+    except Refused as e:
+        print("refused: %s" % e, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -237,3 +237,10 @@ change of one instruction in its place, which the FX2's state here uses
 (zve10ii-open-gate-test, pull request 15).
 Maximapple also found that the menu item did not follow Sony's rule for XAVC
 S 4K while the camera records (this repository, issue 27).
+
+The Noise Reduction menu (catalogue/features/nr-menu/ and its camera files) is
+Arcane Lantern's own code. SerialDestructor asked for noise reduction control
+in movies. Maximapple made the first menu of this kind, for the ZV-E1
+(zve1-open-gate-test, pull request 59), and a list of off switches for 16
+bodies; both were read while this one was made. It uses other places and holds
+none of that code.

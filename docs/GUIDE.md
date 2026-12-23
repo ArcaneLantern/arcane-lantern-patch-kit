@@ -93,6 +93,10 @@ One FX2, one FX30 and one ZV-E1 have played such clips with these steps, applied
 
 **Open gate from the menu shows hot or dead pixels.** The camera's own pixel correction is set up for the 16:9 picture, and in open gate it misses. The kits' step for it (`ddxbase`) is now part of the menu's open gate on the A7 IV, A7C II, A7R V, A7S III, A6700, FX30, ZV-E1 and ZV-E10 II. It has worked over USB on FX30s and a ZV-E1; from the menu it has not run on a camera yet. The FX2, FX3, FX3A, FX6 and A7CR do not have it: their open-gate footage can still show such pixels.
 
+**Can I turn the movie noise reduction off, and on again?** Yes, with the Noise Reduction menu on the card (13 bodies: every one with an Open Gate menu). Its items are at the end of Movie Settings, on the FX6 at the end of Noise Suppression. The first switches everything; the others switch one part each. Nothing is saved: the power switch keeps your choice, a battery pull brings everything back to On. It has not run on a camera yet.
+
+**Noise reduction stays off after a USB kit's step, even with the battery out.** The kits' temporal, spatial and color steps set values the camera saves when you switch it off. Put them back with the kit's own put-back step, or choose On in the Noise Reduction menu. Then switch the camera off with the power switch, so that it saves the value it came with.
+
 **The app refused my FX6 as an ILME-FX6V.** Version 0.3.0 did. The FX6's firmware serves three product names (ILME-FX6, ILME-FX6V, ILME-FX6T) and a camera gives the one it was sold as; from 0.3.1 the app takes each of them for the FX6.
 
 **Does the app update itself?** No. New versions are on the releases page.
