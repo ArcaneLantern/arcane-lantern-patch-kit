@@ -407,6 +407,23 @@ impl Transport for Libusb0Transport {
         self.pid
     }
 
+    fn clear_halt(&mut self, read: bool) -> Result<(), Error> {
+        let handle = self.live()?;
+        let clear = self
+            .api
+            .clear_halt
+            .ok_or_else(|| Error::Transport("libusb0.dll has no usb_clear_halt".into()))?;
+        let ep = if read { self.ep_in } else { self.ep_out };
+        // SAFETY: the handle is open; `ep` is one of its own endpoint addresses.
+        if unsafe { clear(handle, ep as c_uint) } < 0 {
+            return Err(Error::Transport(format!(
+                "clearing endpoint 0x{ep:02x}: {}",
+                last_error(self.api)
+            )));
+        }
+        Ok(())
+    }
+
     /// The mass-storage reset: the class request (fixed bytes), then `usb_clear_halt` on both bulk endpoints. The port
     /// reset: `usb_reset` (libusb-win32 resets the port the camera is on, and the camera enumerates again as at a
     /// replug), the old handle closed, then the camera found and opened again within [`REAPPEAR`].
