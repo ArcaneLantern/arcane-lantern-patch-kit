@@ -176,3 +176,64 @@ libusb-win32 (LGPL-3.0); it is not part of this repository.
 Some interface components in apps/desktop/src/components/ui follow the
 component patterns of shadcn/ui (https://ui.shadcn.com), MIT licence,
 Copyright (c) 2023 shadcn. Files that do so say so in their header.
+
+Eleven HEVC at 25p camera files (catalogue/cameras/, hevc-25p.json of
+ILCE-1/4.00, ILCE-1M2/4.00, ILCE-6700/2.00, ILCE-7CR/2.01, ILCE-7SM3/5.01,
+ILCE-9M3/4.00, ILME-FX3/7.02, ILME-FX30/6.01, ILME-FX3A/2.02, ZV-E1/2.02 and
+ZV-E10M2/1.02) are Maximapple's own readings of each body's appFw.so (this
+repository, pull request 7), porting the two places yanispap found on the FX2.
+Maximapple keeps the copyright in those ports, licensed under GPL-3.0-only as
+they were contributed. Arcane Lantern shortened the guards of three of them
+(ILCE-7SM3, ILME-FX3, ZV-E10M2). The ILCE-7RM5/4.00 file is lynchseattle's
+design hevc25p_a7r5_v1 (a7rv-open-gate-test, pull request 9), under the same
+terms.
+
+The SD card speed-class gate bypass feature (catalogue/features/cardspeed-off/
+and its 16 camera files) is by Maximapple, licensed under GPL-3.0-only as it
+was contributed (this repository, pull request 8). It patches appFw.so's
+inhibit_map and Slot 1/2 GetMovieRecStatus wrappers from Maximapple's reading
+of each firmware's appFw.so; it is separate from the libmpr.so card-speed
+steps in the public kits (fx30-open-gate-test, zve1-open-gate-test pull
+request 32) and from Erlla/sony-a7m4-custom-firmware
+methods/14-bypass-media-speed-check (GPL-3.0).
+
+The Focus Magnifier during Bright Monitoring feature
+(catalogue/features/brightmag/ and its 11 camera files) is by Maximapple,
+licensed under GPL-3.0-only as it was contributed (this repository, pull
+request 8; companion kit pull requests: zve1-open-gate-test 52,
+fx3-open-gate-test 33, fx30-open-gate-test 44, a7iv-open-gate-test 28,
+a7siii-open-gate-test 22).
+
+The third-party battery percentage display feature
+(catalogue/features/third-party-battery-pct/ and its 15 camera files) ports
+the percentage-display mechanism of Erlla/sony-a7m4-custom-firmware
+(https://github.com/Erlla/sony-a7m4-custom-firmware,
+methods/04-third-party-battery, GPL-3.0) across 15 BIONZ XR firmwares by
+Maximapple, licensed under GPL-3.0-only as it was contributed (this
+repository, pull request 8; companion kit pull requests: zve1-open-gate-test
+55, a7iv-open-gate-test 27, a7siii-open-gate-test 23, fx30-open-gate-test 43).
+Caution-popup suppression is left out of this feature.
+
+The Open Gate menu (catalogue/features/open-gate-menu/ and its camera files)
+holds steps of the public kits by these contributors. Each keeps the
+copyright in their steps, licensed under GPL-3.0-only as they were
+contributed:
+- yanispap: the two steps that let 5.7K clips play in the camera, play57 and
+  play57end (fx2-open-gate-test, pull request 37), here on the FX2 and ported
+  by Arcane Lantern to the A7 IV and A7C II.
+- Maximapple: the dead and hot pixel step ddxbase and its places on each body
+  (fx30-open-gate-test 35, a7iv-open-gate-test, a7cii-open-gate-test 13,
+  zve1-open-gate-test 49, a7siii-open-gate-test 14, a6700-open-gate-test 26,
+  a7rv-open-gate-test 7, zve10ii-open-gate-test 12), and the ports of the
+  playback step avdec32 to the ZV-E1 (zve1-open-gate-test 43) and the A7S III
+  (a7siii-open-gate-test 16).
+- jeromykovatana: the FX3's playback step avdec32_fx3_v2 (fx3-open-gate-test,
+  pull request 22), which those two ports follow. Before it, Athiril found the
+  cause of the playback limit for 3:2 clips on the FX3 and Seibeltron made the
+  first step that plays them there (avdec32_fx3_v1, pull request 12).
+jeromykovatana also found the setting the kits' 5.7K step leaves in the camera
+and why it restarts one (fx30-open-gate-test, issue 31), and proposed the
+change of one instruction in its place, which the FX2's state here uses
+(zve10ii-open-gate-test, pull request 15).
+Maximapple also found that the menu item did not follow Sony's rule for XAVC
+S 4K while the camera records (this repository, issue 27).

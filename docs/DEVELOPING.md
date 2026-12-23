@@ -72,7 +72,7 @@ The app's **Developer mode** (Settings) is for your own unsigned extensions and 
 
 - **Real and tested on the computer:**
   - the extension format and its tool;
-  - the catalogue and its recipes (nine features over sixteen bodies, among them Big 6, the De-Squeeze and Open Gate menus, the log and gamut rows and HEVC at 25p), and the app's list of cameras made from it (all 18 bodies; firmware facts read for 15);
+  - the catalogue and its recipes (twelve features over sixteen bodies, among them Big 6, the De-Squeeze and Open Gate menus, the log and gamut rows and HEVC at 25p), and the app's list of cameras made from it (all 18 bodies; firmware facts read for 15);
   - the engine's protocol, guard, step, several steps in one session, the simulated camera, and `alpk-dev check`;
   - the card file in Rust (`crates/bundle`), equal to the loader's tool on every test case;
   - the catalogue file the app ships (`alcatalogue/1`, made by `catalogue.py compile`, signed and checked by `alext catalogue-sign` / `catalogue-verify`); the Support screen's Catalogue tab and the SD loader screen read it;
