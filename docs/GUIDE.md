@@ -73,15 +73,25 @@ The rules it is built to are in [loader/RULES.md](../loader/RULES.md); how it wo
 
 **It says a module was left out.** A card carries some things twice, once for NTSC and once for PAL (the Open Gate menu is one), and the camera takes the one for its own setting. The other is left out on purpose. Older versions worded this as "applied 9 of 10".
 
-**Open Gate: the picture stays 16:9, or the clip does not open.** Choose the size in stills (photo) mode, then switch to movie. If you chose it while already in movie mode, switch to stills and back before recording. Check clips on a computer: nothing on the card changes how the camera plays 3:2 clips.
+**Open Gate: the picture stays 16:9, or the clip does not open.** Choose the size in stills (photo) mode, then switch to movie. If you chose it while already in movie mode, switch to stills and back before recording. Check the clip on a computer first; playing it in the camera is the next question.
+
+**Can I play open-gate clips in the camera?** It depends on the body and the size. The Open Gate menu now carries the kits' playback steps, and they are in place only while the size is chosen:
+
+- **5.7K clips (FX2, A7 IV, A7C II):** keep the item on 5.7K and the dial on stills, then press play. Record 5.7K in 10-bit. An 8-bit (4:2:0) 5.7K clip on the card can freeze playback until the battery is taken out. Never use Recover Image DB on a card with 5.7K clips.
+- **4K 3:2 clips (FX30, A7C II, A7CR, A6700, ZV-E1, A7S III):** keep the item on 4K 3:2. The A7 IV and FX2 play them without help.
+- **FX3 and FX3A: do not play them in the camera.** After "Unable to display", a second try froze testers' cameras until the battery was out.
+
+One FX2, one FX30 and one ZV-E1 have played such clips with these steps, applied over USB. From the menu it has not run on a camera yet, and on the other bodies it is emulated only. If a clip says "Unable to display", do not try it again: check it on a computer, and tell us.
 
 **Open Gate: I changed File Format and the item reads Off, or a clip is missing.** Do not change File Format or the frame rate while a size is chosen: set the item to Off first, change, then choose the size again. A format change makes the camera load its own sensor tables again, while the recording side keeps the 3:2 size until the item is looked at again. A recording made in between may leave no file: a tester's A7R V lost clips this way, as far as we can tell (issue 16). If the camera will not switch off afterwards, take the battery out.
 
-**FX6: there is no Open Gate item under Rec Format.** Known (issue 18): on the FX6 this version's module looks at the wrong setting to decide whether it is for the camera's frequency, so the loader leaves it out. Nothing on the camera is changed by that. The corrected module comes with the next version, and is for 23.98p.
+**After using 5.7K, S&Q in HD at 240 fps restarts my camera.** Seen on a tester's FX30 after its USB kit's 5.7K. That kit's step, and our Open Gate item up to 0.3.1 on the A7 IV, A7C II and FX2, set a value the camera saves when you switch it off, so taking the battery out does not clear it. The newer Open Gate item no longer sets it, and it clears one that was left: choose any size, set the item back to Off, then switch the camera off with the power switch and wait a few seconds. The item does this on the FX30, A6700 and ZV-E10 II too, after their USB kits' 5.7K. Putting the value back and switching off with the power switch cured the tester's FX30 over USB; from the menu it is emulated only so far.
+
+**FX6: there is no Open Gate item under Rec Format.** The item is offered when the camera starts with Rec Format's Frequency on 23.98, the one rate the state is made for: set 23.98 and start the camera again. In 0.3.0 and 0.3.1 it was never offered, because the module looked at the wrong setting (issue 18).
 
 **FX3: the camera restarts when I enter Movie with Open Gate chosen.** Known, on a tester's FX3 on PAL (issue 22); the cause is not found yet. Leave the Open Gate item Off on an FX3 for now. Separately, keep SteadyShot on Off or Standard with Open Gate on the FX3, FX3A, FX30 and A7S III: the state is not made for Active (the FX30's kit says so). That is not the cause of the restart: the tester's camera was on Standard. The restart puts the camera back to stock; two in a row inside a minute make an installed loader remove itself, which is what it is for.
 
-**Open gate from the menu shows hot or dead pixels.** The camera's own pixel correction is set up for the 16:9 picture, and in open gate it misses. Several of the USB kits have an optional step for it (`ddxbase`). The Open Gate menu on the card does not carry that step yet: it is being brought in, body by body, and until then footage from the menu's open gate can show such pixels.
+**Open gate from the menu shows hot or dead pixels.** The camera's own pixel correction is set up for the 16:9 picture, and in open gate it misses. The kits' step for it (`ddxbase`) is now part of the menu's open gate on the A7 IV, A7C II, A7R V, A7S III, A6700, FX30, ZV-E1 and ZV-E10 II. It has worked over USB on FX30s and a ZV-E1; from the menu it has not run on a camera yet. The FX2, FX3, FX3A, FX6 and A7CR do not have it: their open-gate footage can still show such pixels.
 
 **The app refused my FX6 as an ILME-FX6V.** Version 0.3.0 did. The FX6's firmware serves three product names (ILME-FX6, ILME-FX6V, ILME-FX6T) and a camera gives the one it was sold as; from 0.3.1 the app takes each of them for the FX6.
 
@@ -89,4 +99,4 @@ The rules it is built to are in [loader/RULES.md](../loader/RULES.md); how it wo
 
 **Does my report count?** A report of a try in RAM counts for the loader on your camera. A feature on your camera gets its own result from a report of the feature itself, from an installed loader's card or from the camera's USB kit. The README's [Reporting](../README.md#reporting) says how reports are read.
 
-**Something is wrong with the camera after a try.** Take the battery out for 10 seconds. A try lives in the camera's memory only.
+**Something is wrong with the camera after a try.** Take the battery out for 10 seconds. A try lives in the camera's memory only. (One exception, in versions up to 0.3.1 and only if you chose 5.7K or 6.9K: see the question about S&Q at 240 fps above.)

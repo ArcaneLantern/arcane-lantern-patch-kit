@@ -9,7 +9,7 @@
 model = "ILME-FX2"
 firmware = "1.01"
 magic = 0x3146474f                      # the block's first word ("OGF1")
-design = { ntsc = "ogmenu_fx2_v1", pal = "ogmenu_pal_fx2_v1" }   # the module of each family
+design = { ntsc = "ogmenu_fx2_v2", pal = "ogmenu_pal_fx2_v2" }   # the module of each family
 
 [appfw]
 data_delta = 0x10000
@@ -90,8 +90,8 @@ desc_off = 0x400                        # descriptor and rows in the block's dat
 rows_off = 0x500
 desc_len = 0xc0
 
-[appfw.rec_frame_rate]                  # Sony's own Rec Frame Rate items (two variants): in movie mode the item waits while the listed one is greyed
-items = [[0x1ec7344, 0x1f2053c], [0x1ec7424, 0x1f203b4]]   # [predicate (+0x70), availability (+0xa8)]
+[appfw.rec_frame_rate]                  # Sony's own Rec Frame Rate items, for File Format 5, 6 and 7: in movie mode the item waits while the listed one is greyed
+items = [[0x1ec7344, 0x1f2053c], [0x1ec7424, 0x1f203b4], [0x1ec7504, 0x1f201bc]]   # [predicate (+0x70), availability (+0xa8)]
 
 [appfw.ntsc_pal]                        # the NTSC/PAL Selector's entry in the exclusion manager's state table (parameter 122)
 place = 0x8627ac8
@@ -129,24 +129,31 @@ symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: 
 dmm = "dmmwb4688_fx2_v1"
 screen = "lcd32dsq_fx2_v1"              # the FX2 kit's rear-screen step (S16): the 3:2 fill, the focus frames and De-Squeeze Display's 3:2 ratios
 
+# v2: the 5.7K state's clips play in the camera (play57_fx2_v1, then play57end_fx2_v1, by yanispap: fx2-open-gate-test pull request 37).
+# The first gives a 5760-wide clip the stream type of a 7680-wide one (one word of libmpr.so), so that the player starts the decoder for
+# it; the second lets the player show a picture one display slot late at a clip labelled 4320 lines high (three instructions of
+# av-cam.bin, menu.c A_CODE). Run over USB from the kit on one FX2 1.01 (NTSC, one XAVC HS 4K 4:2:2 10-bit 24p clip, to its end); not from
+# this menu. `order` keeps the kit's order: the encoder's step, the player's on top of it, the output words, the sensor last.
 [families.ntsc]                         # the FX2 kit's og2560 (H5: a 4336x2560 first scaler) and og57
 mode = 0x8c0
+order = ["ogfile2560_hs_s_fx2_v2", "ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogh2560_fx2_v1", "og57n_fx2_v1"]
 states = [
   { name = "Off" },
   { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560_fx2_v1", l16 = "outsz2560_fx2_v1", l19 = "ogfile2560_hs_s_fx2_v2", formats = [6, 7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_fx2_v1", l16 = "og57cp_fx2_v3", l19 = "ogfile57r300m1_fx2_v4", formats = [6, 7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_fx2_v1", l16 = "og57cp_fx2_v4", l19 = ["ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1"], formats = [6, 7] },
 ]
 
 [families.pal]                          # og2560 --pal (P5) and og57 --pal (J5): XAVC S 4K 25p
 mode = 0x880
+order = ["ogfile2560_hs_s_fx2_v2", "ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogh2560880_fx2_v1", "og57n880_fx2_v1"]
 states = [
   { name = "Off" },
   { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560880_fx2_v1", l16 = "outsz2560_fx2_v1", l19 = "ogfile2560_hs_s_fx2_v2", formats = [7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_fx2_v1", l16 = "og57cp_fx2_v3", l19 = "ogfile57r300m1_fx2_v4", formats = [7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_fx2_v1", l16 = "og57cp_fx2_v4", l19 = ["ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1"], formats = [7] },
 ]
 
-[[free]]                                # a byte the camera sets itself (the scaler unit count): its other value is accepted in these states
+[[leftover]]                            # the scaler unit-count byte earlier 5.7K steps set, which the camera saves (menu.c left_ok): 3 is accepted, the next choice puts 0 back
 area = "coprocessor"
 address = 0x18f62e8
+stock = 0
 value = 3
-states = [0, 1]

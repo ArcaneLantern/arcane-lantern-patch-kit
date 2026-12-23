@@ -15,7 +15,7 @@
 model = "ILME-FX30"
 firmware = "6.01"
 magic = 0x3033474f                      # the block's first word ("OG30")
-design = { ntsc = "ogmenu_fx30_v2", pal = "ogmenu_pal_fx30_v2" }   # the module of each family (v2: the kit's hot-pixel step, below)
+design = { ntsc = "ogmenu_fx30_v3", pal = "ogmenu_pal_fx30_v3" }   # the module of each family (v2: the kit's hot-pixel step; v3: playback, below)
 
 [appfw]
 data_delta = 0x10000
@@ -61,7 +61,7 @@ rows_off = 0x500
 desc_len = 0xa0
 
 [appfw.rec_frame_rate]
-items = [[0x1de4680, 0x1e2f630], [0x1de4760, 0x1e2f4a8]]
+items = [[0x1de4680, 0x1e2f630], [0x1de4760, 0x1e2f4a8], [0x1de4840, 0x1e2f2b0]]
 
 [appfw.ntsc_pal]
 place = 0x820d938
@@ -95,8 +95,7 @@ screen = "lcd32dsq_fx30_v1"             # the FX30 kit's rear-screen step (S16):
 # reported (the kit's issues, 2026-11-26/27, NTSC and PAL): XAVC S 4K at 23.98p and 25p records the whole 3840x2560 picture; XAVC HS 4K
 # 4:2:2 10-bit restarts the camera when recording starts (cause not found), so the rows here apply in XAVC S 4K (7) only. Its level 5 writes
 # the stored records of the five 4K drive modes that share the window, in the camera's timing variant (60 Hz, 50 Hz); the block writes all
-# five, as the kit does. After a power switch the FX30 drops the image processor's part of the kit's patch (the kit's note); the kit's 5.7K
-# state has not run on a camera: not a row here.
+# five, as the kit does. After a power switch the FX30 drops the image processor's part of the kit's patch (the kit's note).
 #
 # v2 adds the kit's dead and hot pixel step to the state (ddxbase_fx30_v1 by Maximapple, fx30-open-gate-test pull request 35; over USB it
 # ran on testers' FX30s, that kit's issues 46 and 49). In open gate the camera's stored defect-pixel entries, made for the 16:9 rows, are
@@ -105,22 +104,37 @@ screen = "lcd32dsq_fx30_v1"             # the FX30 kit's rear-screen step (S16):
 # two branches into it (commit). `order` keeps the kit's order with the cave before the commit, and the reverse toward Off; `hooks` names
 # the pair, so the builder checks the order and the emulator holds every run to it: a branch is never in place without the whole routine.
 # v1 (without the step) worked from the card on a tester's FX30 (issue 21); v2 has not run on a camera from the menu.
+#
+# v3: the item's own clips play in the camera (the kit's avdec8k_fx30_v1: this body's player opens a decoder made for 4096 x 2160; four
+# instructions and one table word of av-cam.bin give it the A7 IV's 8K decode channel). Over USB it ran on a tester's FX30: 3:2 and 16:9
+# clips play, recording works afterwards, HDMI shows the 3:2 picture stretched (fx30-open-gate-test issue 27). And the third Rec Frame
+# Rate item (issue 27, found by Maximapple).
+# The kit's 5.7K state also records on testers' FX30s over USB (fx30-open-gate-test issues 16, 20, 24, 26, 49), but it is not a row here yet: the
+# hidden leaf this item takes over has two rows, so a third choice needs another leaf. The kit's coprocessor step for that state sets a byte
+# the camera saves at a normal switch-off; with it S&Q in HD at 240 fps restarted a tester's camera, also after a battery pull (issue 31, the
+# cause found by jeromykovatana). [[leftover]] clears it.
 [families.ntsc]
 mode = 0x8c0
 more = [0x820, 0x880, 0x890, 0x8d0]
-order = ["ogfile2560_hs_s_fx30_v2", "outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1", "ogsq_fx30_v2"]
+order = ["ogfile2560_hs_s_fx30_v2", "avdec8k_fx30_v1", "outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1", "ogsq_fx30_v2"]
 hooks = [["ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = ["outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"], l19 = "ogfile2560_hs_s_fx30_v2", formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = ["outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"], l19 = ["ogfile2560_hs_s_fx30_v2", "avdec8k_fx30_v1"], formats = [7] },
 ]
 
 [families.pal]
 mode = 0x8c0
 more = [0x820, 0x880, 0x890, 0x8d0]
-order = ["ogfile2560_hs_s_fx30_v2", "outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1", "ogsq_fx30_v2"]
+order = ["ogfile2560_hs_s_fx30_v2", "avdec8k_fx30_v1", "outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1", "ogsq_fx30_v2"]
 hooks = [["ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = ["outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"], l19 = "ogfile2560_hs_s_fx30_v2", formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_fx30_v2", l16 = ["outsz2560_fx30_v1", "ddxbase_fx30_cave_v1", "ddxbase_fx30_commit_v1"], l19 = ["ogfile2560_hs_s_fx30_v2", "avdec8k_fx30_v1"], formats = [7] },
 ]
+
+[[leftover]]                            # the scaler unit-count byte the kit's 5.7K step sets, which the camera saves (menu.c left_ok): 3 is accepted, the next choice puts 0 back
+area = "coprocessor"
+address = 0x155d630
+stock = 0
+value = 3

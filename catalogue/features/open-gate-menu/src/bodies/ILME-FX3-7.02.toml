@@ -15,7 +15,7 @@
 model = "ILME-FX3"
 firmware = "7.02"
 magic = 0x3358474f                      # the block's first word ("OGX3")
-design = { ntsc = "ogmenu_fx3_v1", pal = "ogmenu_pal_fx3_v1" }   # the module of each family
+design = { ntsc = "ogmenu_fx3_v2", pal = "ogmenu_pal_fx3_v2" }   # the module of each family
 
 [appfw]
 data_delta = 0x10000
@@ -61,7 +61,7 @@ rows_off = 0x500
 desc_len = 0xa0
 
 [appfw.rec_frame_rate]
-items = [[0x1de4a8c, 0x1e2fa3c], [0x1de4b6c, 0x1e2f8b4]]
+items = [[0x1de4a8c, 0x1e2fa3c], [0x1de4b6c, 0x1e2f8b4], [0x1de4c4c, 0x1e2f6bc]]
 
 [appfw.ntsc_pal]
 place = 0x8209930
@@ -95,6 +95,8 @@ screen = "lcd32dsq_fx3_v1"              # the FX3 kit's rear-screen step (S16): 
 # FX3, 2026-11-24, 3840x2560 at 23.98p; its 25p sensor design ran on a tester's PAL FX3). L5 writes the stored records of both modes
 # (0x8c0: 23.98p / 24p, 0x820: 29.97p / 25p), each in the camera's timing variant (60 Hz, 50 Hz), so each family writes both (mode,
 # mode2). XAVC HS 4K and XAVC S 4K (6, 7) in NTSC; XAVC S 4K only in PAL, as on the other bodies' PAL families.
+#
+# v2: the item also waits while Sony greys Rec Frame Rate for XAVC S 4K (its third item, File Format 7; issue 27, found by Maximapple).
 [families.ntsc]
 mode = 0x8c0
 mode2 = 0x820

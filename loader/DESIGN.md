@@ -3138,3 +3138,114 @@ leaf, the pair's second word, a value the state does not take, the table one ent
 **Not shown.** Nothing of the FX6's menu has run on a camera: not the block, not this condition. Whether the model's Frequency word
 already holds the menu's value when the gate applies its card at a start is not known from a camera either. If it does not, the
 module is left out and the log shows what the word held, which is how the first module's fault was seen.
+
+## 36. Playback of 5.7K and 3:2 clips from the menu, hot pixels on eight bodies, and the contributed features (2026-12-23; emulated only)
+
+**Why.** Choosing 5.7K in the Open Gate menu recorded clips the camera could not play, and owners of an FX2 and a ZV-E10 II reported
+freezes on them, some of which needed the battery out. The FX2 kit then gained two steps by yanispap that let its 5.7K clips play in the
+camera (its pull request 37; one 300-picture 10-bit HEVC clip at 23.98p played to its end on one FX2). This section brings them, the
+kits' steps for 4K 3:2 clips and the hot-pixel step of section 34 into the menu's states. Nothing of it has run on a camera from a card.
+
+**Where the playback steps sit.** In the state, not in a feature of their own: Sony's profile check lets a 5.7K clip in only while the
+5.7K recording step is in memory, so a playback feature on its own would do nothing, and with Off or 4K chosen the clip is refused by
+Sony's own check as before. The step goes in after the recording step toward 5.7K and comes out before it toward Off.
+
+| Step | What it changes | Bodies |
+|---|---|---|
+| `play57` | one word of `libmpr.so`: a 5760-wide clip takes the stream type of a 7680-wide one, so the decoder starts for it | FX2, A7 IV, A7C II |
+| `play57end` | three instructions of av-cam: a picture one display slot late, at a clip labelled 4320 rows high, is shown and not an error | the same |
+| `avdec8k` | four instructions and one table entry of av-cam: the player opens the A7 IV's 8K decode channel in place of one for 4096 x 2160 | A7C II, A7CR, A6700, FX30 |
+| `avdec32` | ten instructions of av-cam, over six or seven pages: that channel takes 2560 rows | ZV-E1, A7S III |
+
+The changed word of `libmpr.so` is on the reading path only: recording with it in place uses none of it.
+
+**The menu's block now writes instructions of the running kernel image (`menu.c`, area `A_CODE`).** Until now it wrote only tables
+there. The method is the FX3 kit's, whose steps ran on an FX3 and an FX2: the page mapped at the kernel's own offset, one aligned 32-bit
+store per instruction, the data cache cleaned, the instruction cache invalidated, the word read back through the kernel's view, and the
+whole rest of the page as guard. A failed write puts the state back as every other area does. It is memory only. The block's emulator has
+the code pages, the order of the cache operations, a lost write at each place, half-written states and one wrong byte as cases. The loader
+is unchanged: its own rule that a card only reads the av-cam image still holds, since these writes are the block's, as the kits' are.
+
+**What was settled in emulation before the build.**
+- *The buffers.* The 5.7K recording state takes the same nine large picture buffers (30,824,400 bytes each; a 5.7K picture needs
+  27,648,000) that the player needs. So 5.7K clips are played with the dial on stills, and the item's text says so.
+- *8-bit 5.7K clips.* A 4:2:0 8-bit 5.7K clip can cost the camera those buffers until the battery is out. No one place refuses it when it
+  is opened, so the item's text warns of it.
+- *The three other steps of the A7CR and A6700 kits* (`pbaspect`, `pbformat`, `pbmpr`) are left out. The aspect routine (84 instructions),
+  the format set-up (254) and the resolution compare (26) are the same, addresses aside, on the FX30 as on the A7C II and A7CR, and the
+  FX30 plays its 3:2 clips with `avdec8k` alone. On the A7 IV, which needs no step at all, the first and the last are the same too and
+  the second differs in nine instructions; on the A6700 one instruction of the last differs.
+
+**The 5.7K state wrote a setting the camera saves.** Found while the FX30's reports were read for its 5.7K state. The kits' 5.7K step, and
+this menu's up to 0.3.1, set the scaler unit-count byte (block + 0x10) of the coprocessor's settings block to 3 for four units. That block is
+saved item 0x30072: the camera core writes it to the camera's storage at a normal switch-off and loads it at each start. So "a battery
+pull undoes it" was not true of that one byte. The rule that reads it (`HsTypeToIndex`) takes the 3 for every mode, and ends in its FATAL
+for one that runs on fewer units: S&Q in HD at 240 fps restarted a tester's FX30 (fx30-open-gate-test issue 31; the cause found by
+jeromykovatana). Shown on that camera on 17 December: its dump had the byte at 3 with every other 5.7K place at stock, days after the
+battery had been out; 0 written over USB and a switch-off by the power switch, and 240 fps worked again. On the owner's A7 IV the byte had read 3 in every dump since the first 5.7K run and was taken for the camera's own;
+it is 0 in all 32 factory profiles. And the block kept it: after a power switch it saw stock tables with a 3, remembered that as the
+camera's value, and put it back at Off.
+
+- *The step now* changes one 16-bit instruction of the rule in place of the byte, so that it answers four units for a movie sequence of
+  size class 2 or 3 (full-frame 4K):
+
+| Body | Instruction | Was | Is |
+|---|---|---|---|
+| A7 IV (`og57cp_v4`, `ogan69cp_v2`) | `0x430d8e` | `cmp r4, #5` | `cmp r0, #1` (r0: a movie or not) |
+| A7C II (`og57cp_c2_v4`) | `0x4c0e0e` | `cmp r4, #3` | `cmp r4, r4` |
+| FX2 (`og57cp_fx2_v4`) | `0x509e44` | `movs r1, #2` | `movs r1, #4` (the ZV-E10 II's form in that kit's pull request 15, by jeromykovatana) |
+
+- *Checked:* each body's own rule run for 2,400 inputs (a movie or not, 15 size classes, 8 rate groups, 5 values of the newer bodies'
+  extra argument, the flag), as in the file, with the byte at 3 and with the instruction. With the byte, 510 inputs of everything but a movie
+  end in the FATAL that did not before. With the instruction none does, and of the rule's answers only the movies' in the two classes change
+  (on the A7 IV ten inputs that are no movie, in the two classes at rate group 5, get an answer where the file's rule ends in the FATAL).
+  The rule is the byte's only reader among the 1,300 to 1,600 places that load the block's address on each body.
+- *What is left behind* is cleared: the body files' `[[leftover]]` names the byte, 3 is accepted where the states' own value 0 stands, and
+  the next choice that is written puts 0 back (with the other bytes, so a failed write puts the 3 back too). Also on the FX30, A6700 and ZV-E10 II,
+  whose kits' 5.7K step sets it.
+- *So it cannot come back:* the block's emulator reads the table of the coprocessor's 16 saved areas from the body's own file and fails a
+  state that writes into one. Of 744 to 1,429 bytes per family none is in one; with the kit's old step in the FX2's state the case fails.
+- *Not settled on a camera:* the coprocessor's instruction cache is not cleared by a write from outside, as with the hot-pixel step, whose
+  changed branches did take effect on cameras. The rule runs once per mode change, so its old copy is gone long before; should it still be
+  there, the 5.7K state would start with two units.
+
+**Issue 27 (found by Maximapple).** The item follows Sony's greyed-out state of Rec Frame Rate, one word per File Format. It read those of
+XAVC HS 8K and XAVC HS 4K and not XAVC S 4K's, so in that format it could be changed during a recording. The body file's list now holds
+all three, on the twelve bodies with Movie Settings.
+
+**The bodies.** Each second or third version was built from its body file and its kit's own tables, and every other family of the
+catalogue builds again byte for byte.
+
+| Body | Design | New in it | Block cases per family | Sony's menu code per family |
+|---|---|---|---|---|
+| A7 IV | `ogmenu_v8` | playback, hot pixels, issue 27, the 5.7K step above | 276 NTSC, 233 PAL | 128 |
+| FX2 | `ogmenu_fx2_v2` | playback, issue 27, the 5.7K step above | 230 | 133 |
+| A7C II | `ogmenu_c2_v3` | playback (4K and 5.7K), issue 27, the 5.7K step above | 281 | 133 |
+| ZV-E1 | `ogmenu_zv_v2` | playback, hot pixels, issue 27 | 314 | 133 |
+| A7S III | `ogmenu_s3_v2` | playback, hot pixels, issue 27 | 306 (NTSC only) | 128 |
+| FX30 | `ogmenu_fx30_v3` | playback, issue 27, clears the left-over byte | 191 | 107 |
+| A6700 | `ogmenu_a67_v3` | playback, hot pixels, issue 27, clears the left-over byte | 231 | 133 |
+| A7R V | `ogmenu_r5_v2` | hot pixels, issue 27 | 112 | 128 |
+| ZV-E10 II | `ogmenu_e10_v2` | hot pixels, issue 27, clears the left-over byte | 152 | 133 |
+| A7CR | `ogmenu_cr_v2` | playback, issue 27 | 169 | 133 |
+| FX3, FX3A | `ogmenu_fx3_v2`, `ogmenu_fx3a_v2` | issue 27 | 105 | 107 |
+| FX6 | `ogmenu_fx6_v2` (section 35) | nothing | 71 | 36 |
+
+None failed. On every body with the hot-pixel step the emulator looked after each coprocessor write (1,928 to 12,149 looks per family)
+and never found a branch in place without its whole routine. The A7 IV's `ogmenu_v7`, which worked on the camera, stays in the history as
+the way back. The FX3 and FX3A take no playback and no hot-pixel step while the restart of 32.6 is open.
+
+**The contributed features (this repository's pull requests 7 and 8).** HEVC at 25p on eleven more bodies, the card speed-class gate, the
+Focus Magnifier during Bright Monitoring and the third-party battery percentage, all by Maximapple; the A7R V's HEVC by lynchseattle.
+Every contributed file was built again here from its places and came out equal, but for the build id. Then:
+- HEVC at 25p was checked by what it does: the camera's own choice code was run for every format, depth and rate, on every body. One
+  answer changes, XAVC S 4K at 4:2:2 10-bit, from set 2 to set 7.
+- The battery feature's places were each looked at: all are flag reads inside the three functions that prepare the percentage for the
+  screen, none in the caution or charging code.
+- Bright Monitoring on the FX3, FX3A and FX30 is held back: the branch it changes there is on the other key's path (its README).
+
+**A fault the whole card showed.** With every feature of a body on one card, the A7S III, FX3 and ZV-E10 II failed the loader's interpreter
+test: the contributed HEVC guards ran 560 to 2,960 bytes past the two functions they protect, over places the card-speed feature
+changes, so whichever came second was refused. On a camera that feature would be refused before it wrote anything, and nothing after it
+on the card would be tried. The guards of those three are now the two whole functions, and `catalogue.py check` compares every write of a body's features with every other feature's guards
+(`shared_bytes`), so such a pair cannot reach a card again.

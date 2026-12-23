@@ -8,7 +8,7 @@
 model = "ILCE-7M4"
 firmware = "6.02"
 magic = 0x374d474f                      # the block's first word ("OGM7")
-design = { ntsc = "ogmenu_v7", pal = "ogmenu_pal_v7" }   # the module of each family (the names the A7 IV's card has carried)
+design = { ntsc = "ogmenu_v8", pal = "ogmenu_pal_v8" }   # the module of each family (v7, without playback and the hot-pixel step, ran on the camera)
 
 [appfw]
 data_delta = 0x10000
@@ -94,8 +94,8 @@ desc_off = 0x400                        # descriptor and rows in the block's dat
 rows_off = 0x500
 desc_len = 0xc0
 
-[appfw.rec_frame_rate]                  # Sony's own Rec Frame Rate items (two variants): in movie mode the item waits while the listed one is greyed
-items = [[0x1c32404, 0x1c834b4], [0x1c324e4, 0x1c8332c]]   # [predicate (+0x70), availability (+0xa8)]
+[appfw.rec_frame_rate]                  # Sony's own Rec Frame Rate items, for File Format 5, 6 and 7: in movie mode the item waits while the listed one is greyed
+items = [[0x1c32404, 0x1c834b4], [0x1c324e4, 0x1c8332c], [0x1c325c4, 0x1c83134]]   # [predicate (+0x70), availability (+0xa8)]
 
 [appfw.ntsc_pal]                        # the NTSC/PAL Selector's entry in the exclusion manager's state table
 place = 0x7face08
@@ -133,25 +133,37 @@ symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: 
 dmm = "dmmwb4688_v1"
 screen = "lcdfill_v2"
 
+# v8 adds two things to v7:
+# 1. The 5.7K state's clips play in the camera (play57_v1, then play57end_v1): the FX2 kit's steps by yanispap (fx2-open-gate-test pull
+#    request 37, which ran on an FX2), found in this camera's files by the functions' own instructions. The first gives a 5760-wide clip the
+#    stream type of a 7680-wide one (one word of libmpr.so), so that the player starts the decoder for it; the second lets the player show
+#    a picture one display slot late at a clip labelled 4320 lines high (three instructions of av-cam.bin, menu.c A_CODE).
+# 2. The kit's dead and hot pixel step in every state (ddxbase_a7iv_v1 by Maximapple, a7iv-open-gate-test: the cave, then the commit).
+# Neither has run on an A7 IV. `order` keeps the kit's order (the encoder's step, the player's on top of it, the output words, the cave
+# before the commit, the sensor last); `hooks` names the pair (ILME-FX30-6.01.toml says what that holds the builder and the emulator to).
 [families.ntsc]
 mode = 0x8c0
+order = ["ogfile2560_hs_s_v2", "ogfile57r300m1_v4", "ogfile69_v1", "play57_v1", "play57end_v1", "outsz2560_v1", "og57cp_v4", "ogan69cp_v2", "ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1", "ogsq_v3", "og57n_v1", "ogan7008_v1"]
+hooks = [["ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_v3", l16 = "outsz2560_v1", l19 = "ogfile2560_hs_s_v2", formats = [6, 7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_v1", l16 = "og57cp_v3", l19 = "ogfile57r300m1_v4", formats = [6, 7] },
-  { name = "6.9K 1.6x", label = "6.9K 1.6x", l5 = "ogan7008_v1", l16 = "ogan69cp_v1", l19 = "ogfile69_v1", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_v3", l16 = ["outsz2560_v1", "ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1"], l19 = "ogfile2560_hs_s_v2", formats = [6, 7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_v1", l16 = ["og57cp_v4", "ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1"], l19 = ["ogfile57r300m1_v4", "play57_v1", "play57end_v1"], formats = [6, 7] },
+  { name = "6.9K 1.6x", label = "6.9K 1.6x", l5 = "ogan7008_v1", l16 = ["ogan69cp_v2", "ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1"], l19 = "ogfile69_v1", formats = [6, 7] },
 ]
 
 [families.pal]
 mode = 0x880
+order = ["ogfile2560_hs_s_v2", "ogfile57r300m1_v4", "play57_v1", "play57end_v1", "outsz2560_v1", "og57cp_v4", "ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1", "ogsq880_v1", "og57n880_v1"]
+hooks = [["ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq880_v1", l16 = "outsz2560_v1", l19 = "ogfile2560_hs_s_v2", formats = [7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_v1", l16 = "og57cp_v3", l19 = "ogfile57r300m1_v4", formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq880_v1", l16 = ["outsz2560_v1", "ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1"], l19 = "ogfile2560_hs_s_v2", formats = [7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_v1", l16 = ["og57cp_v4", "ddxbase_a7iv_cave_v1", "ddxbase_a7iv_commit_v1"], l19 = ["ogfile57r300m1_v4", "play57_v1", "play57end_v1"], formats = [7] },
 ]
 
-[[free]]                                # a byte the camera sets itself: its other value is accepted in these states
+[[leftover]]                            # the scaler unit-count byte earlier 5.7K steps set, which the camera saves (menu.c left_ok): 3 is accepted, the next choice puts 0 back
 area = "coprocessor"
 address = 0x143c9b8
+stock = 0
 value = 3
-states = [0, 1]

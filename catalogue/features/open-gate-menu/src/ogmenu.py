@@ -6,6 +6,7 @@ kit's state tables, the block compiled from menu.c, and the card module (the rec
 
 A state is every byte the kit's proven steps of that state write, read from the tables those steps are built from:
   level 19  av-cam.bin and libmpr.so          expected_mp_<step>.h
+            and, for a step that changes instructions of av-cam.bin (the kits' in-camera playback), expected_ad_<step>.h
   level 16  coprocessor RAM words             expected_words_<step>.h
   level 5   the sensor tables and the stored drive-parameter record of the family's mode   expected_sites_<step>.h
 plus the raw write buffer's words (expected_dmm_<step>.h, included in the block as it is; its memory manager's places from the kit's
@@ -38,6 +39,7 @@ sys.path.insert(0, str(REPO / "loader" / "tools"))
 import catalib  # noqa: E402
 
 A_CP, A_REC, A_AV, A_LM = 0, 1, 2, 3                 # coprocessor address, stored-record offset, av-cam.bin offset, libmpr.so offset
+A_CODE = 16                                           # av-cam.bin's instructions (file offsets): written word by word (menu.c code_write)
 A_REC2 = 4                                            # the second mode's stored record (a family with mode2: both records, as its kit writes them)
 #                                                       # (a family with more modes: A_REC2, A_REC2 + 1, ... the stored records of `more`)
 AREAS = {"coprocessor": A_CP, "record": A_REC, "av-cam": A_AV, "libmpr": A_LM, "record2": A_REC2}
@@ -45,7 +47,7 @@ AREAS = {"coprocessor": A_CP, "record": A_REC, "av-cam": A_AV, "libmpr": A_LM, "
 
 def cp_area(area):
     """Coprocessor memory: its own addresses or a stored record."""
-    return area in (A_CP, A_REC) or area >= A_REC2
+    return area in (A_CP, A_REC) or A_REC2 <= area < A_CODE
 L19, L16, L5 = 0, 1, 2                               # write order; undo in reverse
 LEVEL = {5: L5, 16: L16, 19: L19}
 CONTAINERS = ("leaf", "opt", "om", "oa", "al", "dm", "md", "dg")
@@ -55,6 +57,15 @@ CFLAGS = ["-target", "aarch64-linux-gnu", "-Oz", "-ffreestanding", "-fno-builtin
 LINK = ("ENTRY(og_get)\nSECTIONS {\n  . = 0;\n  .text : { *(.text.0hdr) *(.text*) *(.rodata*) }\n"
         "  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) *(.data*) *(.bss*) *(.got*) }\n}\n")
 _h = lambda s: [int(x, 16) for x in re.findall(r"0x[0-9a-fA-F]+", s)]
+CODE_SUM0 = 0x57F14A2CC573327E                        # the start of the sum over an instruction page (menu.c code_page_ok): any value does
+
+
+def code_sum(page):
+    """The sum menu.c makes over an instruction page (its states' bytes given as 0)."""
+    h = CODE_SUM0
+    for x in page:
+        h = ((h ^ x) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
 
 
 class Refused(Exception):
@@ -88,6 +99,9 @@ class Tables:
 
     def text(self, name):
         return self.path(name).read_text(encoding="utf8")
+
+    def has(self, name):
+        return any((d / name).exists() for d in self.dirs)
 
     def sites5(self, step, fam):
         """Level 5: [(coprocessor address, stock, new)] for the table sites, and {mode id (None: the header names none): the stored record's
@@ -152,6 +166,39 @@ class Tables:
             out[area] = rows
         return out, (first, nbytes)
 
+    def ad19(self, step):
+        """Level 19, a step that changes instructions of av-cam.bin (the kits' levels 29 and 30): {code: [(offset, stock 4 bytes, new)],
+        file: {page: its bytes in the file}, data: [(offset, kind, stock, new)], window: the data page (first, bytes), kva, align}."""
+        t = self.text("expected_ad_%s.h" % step)
+        need('#define AD_DESIGN "%s"' % step in t, "%s: the table names another step" % step)
+        d = {k: int(re.search(r"#define AD_%s (0x[0-9a-f]+)UL" % k, t).group(1), 16) for k in ("KVA", "DATA_PAGE", "ALIGN")}
+        rows = {}
+        for name in ("ad_code", "ad_data"):
+            part = t.split("struct ad_site %s[] = {" % name)[1].split("};")[0]
+            rows[name] = []
+            for m in re.finditer(r"\{ (0x[0-9a-f]+), (\d+), (\d), \{ ([^}]*) \}, \{ ([^}]*) \} \}", part):
+                n = int(m.group(2))
+                rows[name].append((int(m.group(1), 16), int(m.group(3)), bytes(_h(m.group(4))[:n]), bytes(_h(m.group(5))[:n])))
+            need(rows[name] and len(rows[name]) == len(re.findall(r"^\s*\{ 0x", part, re.M)), "%s: not every row of %s read" % (step, name))
+        many = re.search(r"#define AD_NPAGES (\d+)U", t)       # a step over several pages (the 3:2 playback of 4K clips) lists them, each file image
+        if many:
+            los = [int(x, 16) for x in re.findall(r"^\s*\{ (0x[0-9a-f]+), \d+, \d+ \},", t.split("ad_cpages[AD_NPAGES] = {")[1].split("};")[0], re.M)]
+            imgs = [bytes(_h(x)) for x in re.findall(r"\{([^{}]*)\}", t.split("ad_code_files[AD_NPAGES][4096] = {")[1].split("};")[0])]
+            need(len(los) == len(imgs) == int(many.group(1)), "%s: its instruction pages" % step)
+        else:
+            los = [int(re.search(r"#define AD_CODE_PAGE (0x[0-9a-f]+)UL", t).group(1), 16)]
+            imgs = [bytes(_h(t.split("ad_code_file[4096] = {")[1].split("};")[0].split("*/")[-1]))]
+        file = dict(zip(los, imgs))
+        need(len(file) == len(los) and all(len(x) == 4096 and lo % 4096 == 0 for lo, x in file.items()), "%s: its instruction page" % step)
+        for off, kind, so, sn in rows["ad_code"]:
+            lo = off & ~0xFFF
+            need(kind == 1 and len(so) == len(sn) == 4 and off % 4 == 0 and lo in file and file[lo][off - lo:off - lo + 4] == so,
+                 "%s: %#x is not one aligned instruction of its page" % (step, off))
+        need({off & ~0xFFF for off, *_ in rows["ad_code"]} == set(file), "%s: a page without an instruction of the step" % step)
+        need(d["ALIGN"] & (d["ALIGN"] - 1) == 0 and d["ALIGN"] >= 4096 and d["KVA"] % d["ALIGN"] == 0, "%s: the rule for the mapping's address" % step)
+        return {"code": [(o, so, sn) for o, _k, so, sn in rows["ad_code"]], "file": file, "data": rows["ad_data"],
+                "window": (d["DATA_PAGE"], 4096), "kva": d["KVA"], "align": d["ALIGN"]}
+
     def dmm(self, step):
         t = self.text("expected_dmm_%s.h" % step)
         part = t.split("dmm_sites[] = {")[1].split("};")[0]
@@ -201,8 +248,16 @@ class Family:
             need(len(h) == 2 and all(x in self.step_order for x in h) and self.step_order.index(h[0]) < self.step_order.index(h[1]),
                  "%s: hooks names pairs [code step, hook step] of `order`, the code first" % fam)
         self.stock, self.val, self.level, self.rank = {}, [{} for _ in self.states], {}, {}
+        # the instruction pages of av-cam.bin the states' steps change (Tables.ad19): each page's bytes in the file, the kernel address the
+        # file runs at, and the boundary a mapping keeps its offset from. `late`: the tables of such a step, which its kit writes after its
+        # instructions and puts back before them (a decoder row that needs the instructions' larger memory)
+        self.code_file, self.code_kva, self.code_align, self.late = {}, 0, 0, set()
         guards = {}
         self.av_window = None
+
+        def window(win):
+            lo, hi = win[0], win[0] + win[1]
+            self.av_window = (min(lo, self.av_window[0]), max(hi, self.av_window[1])) if self.av_window else (lo, hi)
 
         def put(key, lv, k, old, new, step=None):
             if key in self.val[k]:                          # a step on top of an earlier step of this state ("From-state" in its header)
@@ -247,9 +302,33 @@ class Family:
                     for i, x in enumerate(b):
                         guards.setdefault((A_CP, a + i), set()).add(x)
             for step in ds[19]:
+                if tables.has("expected_ad_%s.h" % step):
+                    need(self.step_order, "%s: a step that changes instructions needs the family's order" % step)
+                    ad = tables.ad19(step)
+                    window(ad["window"])
+                    need(not self.code_file or (self.code_kva, self.code_align) == (ad["kva"], ad["align"]), "%s: another place of av-cam.bin" % step)
+                    self.code_kva, self.code_align = ad["kva"], ad["align"]
+                    for page, file in ad["file"].items():
+                        need(self.code_file.setdefault(page, file) == file, "%s: the page %#x differs between steps" % (step, page))
+                    words = {o: (so, sn) for o, so, sn in ad["code"]}
+                    for o in sorted(words):             # up to three words between two of the step's: in one span with them, unchanged
+                        nxt = min((x for x in words if x > o), default=None)
+                        for x in range(o + 4, nxt, 4) if nxt and nxt - o <= 16 else ():
+                            w = next(f[x - p:x - p + 4] for p, f in ad["file"].items() if p <= x < p + 4096)
+                            words[x] = (w, w)
+                    for o in sorted(words):
+                        for i in range(4):
+                            put((A_CODE, o + i), L19, k, words[o][0][i], words[o][1][i], step)
+                    for off, kind, so, sn in ad["data"]:
+                        for i in range(len(so)):
+                            if kind == 1:
+                                put((A_AV, off + i), L19, k, so[i], sn[i], step)
+                                self.late.add((A_AV, off + i))
+                            else:
+                                guards.setdefault((A_AV, off + i), set()).add(so[i])
+                    continue
                 mp, win = tables.mp19(step)
-                lo, hi = win[0], win[0] + win[1]
-                self.av_window = (min(lo, self.av_window[0]), max(hi, self.av_window[1])) if self.av_window else (lo, hi)
+                window(win)
                 for area, rows in mp.items():
                     for off, kind, so, sn in rows:
                         for i in range(len(so)):
@@ -257,6 +336,15 @@ class Family:
                                 put((area, off + i), L19, k, so[i], sn[i], step)
                             else:
                                 guards.setdefault((area, off + i), set()).add(so[i])
+        # a byte an earlier form of a step set and the camera saved (menu.c left_ok): in every state with the camera's own value; the value
+        # left behind is accepted in its place, and the next choice that is written puts the camera's own back
+        self.leftover = {}
+        for x in body.get("leftover", []):
+            key = (AREAS[x["area"]], x["address"])
+            need(key not in self.stock and key[0] == A_CP and x["value"] != x["stock"], "a left-over byte is a coprocessor byte no state writes")
+            self.stock[key], self.level[key], self.leftover[key] = x["stock"], L16, x["value"]
+            if self.step_order:
+                self.rank[key] = min(self.step_order.index(s) for _n, _l, ds in self.states[1:] for s in ds[16])
         for k in range(len(self.states)):                   # a byte a state does not write holds its stock value in that state
             for key, s in self.stock.items():
                 self.val[k].setdefault(key, s)
@@ -274,26 +362,27 @@ class Family:
         need(not {(A_CP, a + i) for a, _s, _n in self.screen for i in range(4)} & set(self.stock), "a screen word is a state's site")
         self._spans()
         self._encode()
-        free = {(AREAS[x["area"]], x["address"]): (x["value"], tuple(x["states"])) for x in body.get("free", [])}
-        self.free = [(self.index[k], alt, sum(1 << s for s in sts if s < len(self.states))) for k, (alt, sts) in free.items() if k in self.index]
+        self.left = [(self.index[k], v) for k, v in self.leftover.items()]
 
     def _spans(self):
         """Runs of consecutive keys of one area and level, in write order (level 19, 16, 5; within a level by area, address). A
         coprocessor span stays within 4,000 bytes of its first 64-byte line (one transfer of the block's 4 KB buffer)."""
         # with the kit's step order (step_order): the spans in that order instead (menu.c RANKED), a span never across two steps
-        first = (lambda k: self.rank[k]) if self.step_order else (lambda k: self.level[k])
+        # (within a step that changes instructions: these first, then its tables)
+        first = (lambda k: (self.rank[k], k in self.late)) if self.step_order else (lambda k: self.level[k])
         keys = sorted(self.stock, key=lambda k: (first(k), k[0], k[1]))
         spans = []
         for key in keys:
             area, a = key
             lv = self.level[key]
             if spans and spans[-1][0] == area and spans[-1][3] == lv and spans[-1][1] + spans[-1][2] == a and \
-                    (not self.step_order or self.rank[(area, spans[-1][1])] == self.rank[key]) and \
+                    (not self.step_order or first((area, spans[-1][1])) == first(key)) and (area != A_CODE or a % 4096) and \
                     (not cp_area(area) or (a + 1) - (spans[-1][1] & ~63) <= 4000) and spans[-1][2] < 0xFFFF:
                 spans[-1][2] += 1
             else:
                 spans.append([area, a, 1, lv])
         self.spans = [tuple(s) for s in spans]
+        need(all(s[1] % 4 == 0 and s[2] % 4 == 0 for s in self.spans if s[0] == A_CODE), "a span of instructions is not whole words")
         self.order = [(s[0], s[1] + i) for s in self.spans for i in range(s[2])]
         self.index = {k: i for i, k in enumerate(self.order)}
         self.img = [bytes(self.val[k][key] for key in self.order) for k in range(len(self.states))]
@@ -305,6 +394,11 @@ class Family:
                 gspans.append([area, a, 1])
         self.gspans = [tuple(s) for s in gspans]
         self.gbytes = bytes(self.guards[(area, a + i)] for area, a, n in self.gspans for i in range(n))
+        # each page is mapped at the kernel address's offset from a boundary, all in one reservation (menu.c code_open): no two at one place
+        need(len({(self.code_kva + p) % (self.code_align or 1) for p in self.code_file}) == len(self.code_file), "two instruction pages at one offset")
+        self.code_sums = {}                                 # each instruction page: the sum of its bytes in the file, the states' own as 0
+        for page, file in sorted(self.code_file.items()):
+            self.code_sums[page] = code_sum(bytes(0 if (A_CODE, page + i) in self.stock else x for i, x in enumerate(file)))
 
     def _encode(self):
         """Each state as runs differing from a base (stock or an earlier state; the cheapest): u32 offset, u16 length, bytes."""
@@ -705,6 +799,11 @@ def pool(body, F, files, tables, title="Open Gate"):
            '#define LM_SYM "%s"' % body["libmpr"]["symbol"], "#define LM_SYMVAL 0x%xUL" % lm_symbol(body, files),
            "#define NST %du" % n, "#define NSPAN %du" % len(F.spans), "#define IMGLEN %du" % len(F.order), "#define NGSPAN %du" % len(F.gspans),
            "#define NLABELS %du" % len(lab),
+           "#define HAVE_CODE %d" % bool(F.code_file),
+           *(["#define NCODE %du                  /* the pages of av-cam.bin whose instructions a state changes, and the sum of each */" % len(F.code_file),
+              "#define CODE_KVA 0x%xUL" % F.code_kva, "#define CODE_ALIGN 0x%xUL" % F.code_align, "#define CODE_SUM0 0x%xUL" % CODE_SUM0,
+              "static const u32 CODE_AT[NCODE] = { %s };" % ", ".join("0x%xU" % p for p in F.code_sums),
+              "static const u64 CODE_SUM[NCODE] = { %s };" % ", ".join("0x%xUL" % s for s in F.code_sums.values())] if F.code_file else []),
            "/* states: %s */" % "; ".join("%d %s" % (k, s[0]) for k, s in enumerate(F.states)),
            "static const struct span SPANS[NSPAN] = {\n%s\n};" % "\n".join("    { 0x%x, %d, %d, %d }," % (ad, ln, ar, lv) for ar, ad, ln, lv in F.spans),
            "static const u8 IMG0[IMGLEN] = { %s };" % hx8(F.img[0]),
@@ -725,9 +824,9 @@ def pool(body, F, files, tables, title="Open Gate"):
     if "mktext_symbol" in lo:                                           # the maker found by its own export (menu.c MKTEXT_SYM)
         out += ['#define MKTEXT_SYM "%s"' % lo["mktext_symbol"], "#define MKTEXT_VAL 0x%xUL" % lo["mktext"]]
     rfr = a["rec_frame_rate"]["items"]
-    need(len(rfr) == 2, "two Rec Frame Rate variants expected")
-    out += ["/* Sony's own Rec Frame Rate items: predicate (+0x70) and availability (+0xa8), on the A6700's branch 0x10 earlier */"]
-    out += ["#define RFR_%s_%s 0x%xUL" % (v, w, rfr[i][j]) for i, v in enumerate("AB") for j, w in enumerate(("COND", "AVAIL"))]
+    need(2 <= len(rfr) <= 6 and all(len(x) == 2 for x in rfr), "appfw.rec_frame_rate.items: Sony's Rec Frame Rate items, a predicate and an availability each")
+    out += ["/* Sony's own Rec Frame Rate items: predicate (+0x70) and availability (+0xa8), on the A6700's branch 0x10 earlier */",
+            "#define RFR_ITEMS(X) %s" % " ".join("X(0x%xUL, 0x%xUL)" % tuple(x) for x in rfr)]
     out += ["#define BUF_PHYS_LO 0x%xUL" % cp["buffer_phys"][0], "#define BUF_PHYS_HI 0x%xUL" % cp["buffer_phys"][1]]
     out += ["/* the rear-screen step's words (stock 16:9 letterbox, 3:2 fill) and their guards */",
             "#define NSCR %du" % len(F.screen), "#define NSGUARD %du" % len(F.screen_guards),
@@ -798,11 +897,10 @@ def pool(body, F, files, tables, title="Open Gate"):
     out += fns + ["#define ROW_BYTES %dU" % lay["row_bytes"], "#define ROW_TEXT_AT 0x%xU" % lay["text_at"], "#define ROW_HELP_AT 0x%xU" % lay["help_at"],
             "static const u8 TPL_DESC[DESCLEN] = { %s };" % hx8(desc), "static const u8 TPL_ROWS[NST * ROW_BYTES] = { %s };" % hx8(rows)]
     need(it["rows_off"] + n * lay["row_bytes"] <= 0x1000 - 0x40 and it["desc_off"] + it["desc_len"] <= it["rows_off"], "the item does not fit its data page")
-    out += ["/* bytes the camera sets itself: accepted with their alternative value in the states of the mask (bit k = state k) */",
-            "#define NFREE %du" % len(F.free),
-            "static const u32 FREEOFF[NFREE] = { %s };" % ", ".join(str(o) for o, _a, _m in F.free),
-            "static const u8 FREEALT[NFREE] = { %s };" % ", ".join(str(x) for _o, x, _m in F.free),
-            "static const u32 FREEMASK[NFREE] = { %s };" % ", ".join(str(m) for _o, _a, m in F.free)]
+    out += ["/* bytes an earlier form of a step left behind: their places in the states' bytes, and the value accepted there */",
+            "#define NLEFT %du" % len(F.left),
+            "static const u32 LEFTOFF[NLEFT] = { %s };" % ", ".join(str(o) for o, _v in F.left),
+            "static const u8 LEFTVAL[NLEFT] = { %s };" % ", ".join(str(v) for _o, v in F.left)]
     return "\n".join(out) + "\n", lab, av_lo, av_len
 
 

@@ -9,7 +9,7 @@
 model = "ILCE-7CM2"
 firmware = "2.01"
 magic = 0x3143474f                      # the block's first word ("OGC1")
-design = { ntsc = "ogmenu_c2_v2", pal = "ogmenu_pal_c2_v2" }   # the module of each family (v2: the kit's hot-pixel step, below)
+design = { ntsc = "ogmenu_c2_v3", pal = "ogmenu_pal_c2_v3" }   # the module of each family (v2: the kit's hot-pixel step; v3: playback, below)
 
 [appfw]
 data_delta = 0x10000
@@ -91,7 +91,7 @@ rows_off = 0x500
 desc_len = 0xc0
 
 [appfw.rec_frame_rate]                  # Sony's own Rec Frame Rate items (two variants): in movie mode the item waits while the listed one is greyed
-items = [[0x1b887d0, 0x1be0b98], [0x1b888b0, 0x1be0a10]]   # [predicate (+0x70), availability (+0xa8)]
+items = [[0x1b887d0, 0x1be0b98], [0x1b888b0, 0x1be0a10], [0x1b88990, 0x1be0818]]   # [predicate (+0x70), availability (+0xa8)]
 
 [appfw.ntsc_pal]                        # the NTSC/PAL Selector's entry in the exclusion manager's state table (parameter 115)
 place = 0x7e34b98
@@ -133,28 +133,33 @@ screen = "lcdfill_c2_v2"
 # 13: the cave ddxbase_cave_c2_v1, then the commit ddxbase_commit_c2_v1). In that kit it is emulated only: it has not run on an A7C II,
 # over USB or from the menu. `order` keeps the kit's order with the cave before the commit; `hooks` names the pair (ILME-FX30-6.01.toml
 # says what that holds the builder and the emulator to).
+# v3: the item's own clips play in the camera. This body's player opens a decoder made for 4096 x 2160, so both states take the kits'
+# decoder step first (avdec8k: the A7 IV's own 8K decode channel; the same words ran on an FX30, fx30-open-gate-test issue 27, and an FX3).
+# The 5.7K state then takes the FX2's two playback steps (play57, play57end, by yanispap: fx2-open-gate-test pull request 37). None of the
+# three has run on an A7C II. The A7CR kit's step for 3:2 pictures (pbaspect) is left out on purpose: with it a clip started as 7680 x
+# 4320, as the 5.7K clips are here, is refused; the FX30's 4K 3:2 clips play without it.
 [families.ntsc]
 mode = 0x8c0
-order = ["ogfile2560_hs_s_c2_v2", "ogfile57r300m1_c2_v4", "outsz2560_c2_v1", "og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1", "ogsq_c2_v1", "og57n_c2_v1"]
+order = ["ogfile2560_hs_s_c2_v2", "ogfile57r300m1_c2_v4", "avdec8k_c2_v1", "play57_c2_v1", "play57end_c2_v1", "outsz2560_c2_v1", "og57cp_c2_v4", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1", "ogsq_c2_v1", "og57n_c2_v1"]
 hooks = [["ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_c2_v1", l16 = ["outsz2560_c2_v1", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile2560_hs_s_c2_v2", formats = [6, 7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_c2_v1", l16 = ["og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile57r300m1_c2_v4", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_c2_v1", l16 = ["outsz2560_c2_v1", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = ["ogfile2560_hs_s_c2_v2", "avdec8k_c2_v1"], formats = [6, 7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_c2_v1", l16 = ["og57cp_c2_v4", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = ["ogfile57r300m1_c2_v4", "avdec8k_c2_v1", "play57_c2_v1", "play57end_c2_v1"], formats = [6, 7] },
 ]
 
 [families.pal]
 mode = 0x880
-order = ["ogfile2560_hs_s_c2_v2", "ogfile57r300m1_c2_v4", "outsz2560_c2_v1", "og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1", "ogsq880_c2_v1", "og57n880_c2_v1"]
+order = ["ogfile2560_hs_s_c2_v2", "ogfile57r300m1_c2_v4", "avdec8k_c2_v1", "play57_c2_v1", "play57end_c2_v1", "outsz2560_c2_v1", "og57cp_c2_v4", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1", "ogsq880_c2_v1", "og57n880_c2_v1"]
 hooks = [["ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq880_c2_v1", l16 = ["outsz2560_c2_v1", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile2560_hs_s_c2_v2", formats = [7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_c2_v1", l16 = ["og57cp_c2_v3", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = "ogfile57r300m1_c2_v4", formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq880_c2_v1", l16 = ["outsz2560_c2_v1", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = ["ogfile2560_hs_s_c2_v2", "avdec8k_c2_v1"], formats = [7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_c2_v1", l16 = ["og57cp_c2_v4", "ddxbase_cave_c2_v1", "ddxbase_commit_c2_v1"], l19 = ["ogfile57r300m1_c2_v4", "avdec8k_c2_v1", "play57_c2_v1", "play57end_c2_v1"], formats = [7] },
 ]
 
-[[free]]                                # a byte the camera sets itself (the scaler unit count): its other value is accepted in these states
+[[leftover]]                            # the scaler unit-count byte earlier 5.7K steps set, which the camera saves (menu.c left_ok): 3 is accepted, the next choice puts 0 back
 area = "coprocessor"
 address = 0x1a533b4
+stock = 0
 value = 3
-states = [0, 1]

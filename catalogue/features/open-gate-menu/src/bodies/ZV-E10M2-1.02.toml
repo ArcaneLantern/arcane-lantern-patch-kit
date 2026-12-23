@@ -15,7 +15,7 @@
 model = "ZV-E10M2"
 firmware = "1.02"
 magic = 0x3245474f                      # the block's first word ("OGE2")
-design = { ntsc = "ogmenu_e10_v1", pal = "ogmenu_pal_e10_v1" }   # the module of each family
+design = { ntsc = "ogmenu_e10_v2", pal = "ogmenu_pal_e10_v2" }   # the module of each family
 
 [appfw]
 data_delta = 0x10000
@@ -87,7 +87,7 @@ rows_off = 0x500
 desc_len = 0xc0
 
 [appfw.rec_frame_rate]
-items = [[0x1aec640, 0x1b41f9c], [0x1aec720, 0x1b41e14]]
+items = [[0x1aec640, 0x1b41f9c], [0x1aec720, 0x1b41e14], [0x1aec800, 0x1b41c1c]]
 
 [appfw.ntsc_pal]
 place = 0x9f4d800
@@ -129,18 +129,32 @@ screen = "lcdfill_zve10m2_v1"           # S16: the whole 3:2 picture on the 3:2 
 # records on FX30s) on this body's tables, the ZV-E1 kit's encoder bytes. Its level 5 writes the stored records of the five 4K drive
 # modes that share the window (which of them Sony's 24p menu setting picks was not traced), in their NTSC or PAL timing; the block
 # writes all five, as the kit does.
+#
+# v2 adds the dead and hot pixel step (ddxbase by Maximapple, zve10ii-open-gate-test pull request 12; the FX30's body file says how it works and why `order`
+# and `hooks` are here) and the third Rec Frame Rate item (issue 27, found by Maximapple). On this body the step is emulated only: the
+# same routine, at this body's places, is proven on a ZV-E1.
 [families.ntsc]
 mode = 0x8c0
 more = [0x830, 0x880, 0x890, 0x8d0]
+order = ["ogfile2560_hs_s_zve10m2_v2", "outsz2560_zve10m2_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "ogsq_zve10m2_v1"]
+hooks = [["ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zve10m2_v1", l16 = "outsz2560_zve10m2_v1", l19 = "ogfile2560_hs_s_zve10m2_v2", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zve10m2_v1", l16 = ["outsz2560_zve10m2_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"], l19 = "ogfile2560_hs_s_zve10m2_v2", formats = [6, 7] },
 ]
 
 [families.pal]
 mode = 0x8c0
 more = [0x830, 0x880, 0x890, 0x8d0]
+order = ["ogfile2560_hs_s_zve10m2_v2", "outsz2560_zve10m2_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "ogsq_zve10m2_v1"]
+hooks = [["ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zve10m2_v1", l16 = "outsz2560_zve10m2_v1", l19 = "ogfile2560_hs_s_zve10m2_v2", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_zve10m2_v1", l16 = ["outsz2560_zve10m2_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"], l19 = "ogfile2560_hs_s_zve10m2_v2", formats = [6, 7] },
 ]
+
+[[leftover]]                            # the scaler unit-count byte the kit's 5.7K step sets, which the camera saves (menu.c left_ok): 3 is accepted, the next choice puts 0 back
+area = "coprocessor"
+address = 0x15ff090
+stock = 0
+value = 3

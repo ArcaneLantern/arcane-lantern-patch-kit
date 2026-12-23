@@ -7,7 +7,8 @@
  *
  * A state is every byte the kit's proven steps of that state write:
  *   level 19  av-cam.bin through /dev/mem (a mapping without O_SYNC; each write read back through the mapping and through the kernel's own
- *             view, a pread of /dev/mem) and libmpr.so through /proc/self/mem (read back in this process's memory)
+ *             view, a pread of /dev/mem) and libmpr.so through /proc/self/mem (read back in this process's memory); on a body whose state
+ *             also makes its clips play in the camera, instructions of av-cam.bin too (HAVE_CODE, code_open)
  *   level 16  coprocessor RAM words, level 5  the 13 sensor table sites and the stored drive-parameter record of the family's mode (found
  *             through the sensor control object's pointers): both as 64-byte line transfers (sen_dma_transfer) through a 4 KB buffer from
  *             dmm_alloc
@@ -42,6 +43,7 @@ struct sguard { u32 addr; u8 len; u8 b[16]; };
                                     /* with NMORE: A_REC2 + j is MORE_ID[j]'s stored record (the ZV-E10 II's kit writes five) */
 #define A_AV 2
 #define A_LM 3
+#define A_CODE 16                   /* av-cam.bin's instructions (file offsets), written by code_write() only */
 #include "pool.h"
 
 /* A NEW item in Movie Settings (its own item number, menu id and option numbers; descriptor and rows in the data page), registered through
@@ -59,7 +61,7 @@ struct hdr {
  * free, 8 the item is already registered, 10 a registration did not read back, 11 /proc/self/mem not open, 12 the child entry or count
  * did not read back); the state of each level (19, 16, 5; 0xff none); err (0 ok, see E_*); spans written by the last commit; 1 when an
  * undo did not complete; `vis` counts the calls of the page's visibility function; `inst` is 1 once the item is listed; the RecordPtrs */
-struct data { u32 staged, gets, commits, last, label, dbg, lv[3], err, wrote, undo_failed, fmt, pad, vis, inst, tid, gerr, unit_prev, keyst; u64 rec[2 * NLABELS]; };
+struct data { u32 staged, gets, commits, last, label, dbg, lv[3], err, wrote, undo_failed, fmt, pad, vis, inst, tid, gerr, spare, keyst; u64 rec[2 * NLABELS]; };
 /* The first six words, as a reader of the data page sees them: staged, gets, commits, last, label, dbg.
  *   commits  low 16 bits: how many times Sony called the commit; high 16 bits: the option number it passed last
  *   last     the state the getter last read (0 Off, 1.. a gate)
@@ -144,14 +146,16 @@ __attribute__((noinline)) static void relayout(void)
 }
 
 /* In movie mode a choice waits while the Rec Frame Rate item the camera shows is greyed (while recording, ...): Sony's own predicate
- * (+0x70, which variant is listed) and availability (+0xa8) of its two Rec Frame Rate items, called as they are. */
+ * (+0x70, which variant is listed) and availability (+0xa8) of its Rec Frame Rate items (one per File Format; pool.h RFR_ITEMS), called
+ * as they are. */
 #define OK_MODE 3u
 typedef u32 (*u32fn)(void);
 static u32 sony_inhibit(void)
 {
     u32 r = 0;
-    if (FN(u32fn, RFR_A_COND)() & 0xff) r |= FN(u32fn, RFR_A_AVAIL)() & 0xff;
-    if (FN(u32fn, RFR_B_COND)() & 0xff) r |= FN(u32fn, RFR_B_AVAIL)() & 0xff;
+#define RFR_ONE(cond, avail) if (FN(u32fn, cond)() & 0xff) r |= FN(u32fn, avail)() & 0xff;
+    RFR_ITEMS(RFR_ONE)
+#undef RFR_ONE
     return r != 0;
 }
 /* A choice is taken in stills (2) and in movie (3); in movie not while Sony's own Rec Frame Rate item is greyed. The item and its rows are
@@ -168,6 +172,9 @@ struct io {
     u64 recm[NMORE];
 #endif
     long mfd; volatile u8 *av; u64 avmap;
+#if HAVE_CODE
+    u64 cres; volatile u8 *code[NCODE];
+#endif
     long pm; u64 lm;
     u8 *scr; u64 scrlen;
 };
@@ -239,9 +246,95 @@ __attribute__((noinline)) static u32 find_record(struct io *io)
     return io->rec + REC > CP_HI;
 }
 
+#if HAVE_CODE
+/* INSTRUCTIONS OF THE RUNNING av-cam.bin, for a body whose kit has a step that makes its own clips play in the camera (pool.h: the pages
+ * CODE_AT, the bytes in SPANS as area A_CODE). av-cam.bin runs in the kernel at CODE_KVA + file offset, from the memory at AVCAM_PHYS that
+ * /dev/mem shows. Its tables are data; an instruction is more: a processor may hold the old one in its instruction cache, filed under the
+ * address the kernel fetches it from. So, as the kits' own step does it (readcheck.c levels 29 and 30, which ran on an FX3 and an FX2):
+ *   - a page is mapped at an address with the kernel address's offset from a CODE_ALIGN boundary (2 MB), so that an invalidation through
+ *     this mapping reaches the line the kernel's fetches use; an instruction cache that CTR_EL0 calls neither PIPT nor VIPT is refused;
+ *   - every word written is one aligned 32-bit store: no processor can see half an instruction. The words of a span are written in the
+ *     order of their addresses both ways, and only the words that differ;
+ *   - after them the lines are cleaned to the point of unification and the instruction cache is invalidated there, both broadcast to every
+ *     processor (inner shareable), then dsb ish and isb;
+ *   - that sequence runs once over every span before anything is written: were it not allowed here, this process would end at that point,
+ *     with nothing changed;
+ *   - every other byte of each page must be as in the file, in the mapping and in the kernel's own view (guards_ok, by the page's sum).
+ * A commit runs on stills or in movie mode only: the instructions are the player's, and nothing plays then. The change is in memory: a
+ * cold boot loads av-cam.bin from the camera's flash again. */
+static void code_sync(volatile u8 *at, u32 n)
+{
+    for (u32 o = 0; o < n; o += 4) __asm__ volatile("dc cvau, %0" : : "r"(at + o) : "memory");
+    __asm__ volatile("dsb ish" : : : "memory");
+    for (u32 o = 0; o < n; o += 4) __asm__ volatile("ic ivau, %0" : : "r"(at + o) : "memory");
+    __asm__ volatile("dsb ish\n\tisb" : : : "memory");
+}
+static volatile u8 *code_at(struct io *io, u32 addr)              /* a file offset in this process, 0 while the pages are not mapped */
+{
+    for (u32 p = 0; p < NCODE; p++) if (CODE_AT[p] == (addr & ~0xfffu)) return io->code[p] ? io->code[p] + (addr & 0xfff) : 0;
+    return 0;
+}
+/* `n` bytes of the kernel's own view, and the same in the mapping where the pages are mapped. 0 on success. */
+static u32 code_read(struct io *io, u32 addr, u32 n, u8 *dst)
+{
+    volatile u8 *at = code_at(io, addr);
+    if (sc4(67, io->mfd, (long)dst, n, (long)(AVCAM_PHYS + addr)) != (long)n) return 1;
+    return at && !same(at, dst, n);
+}
+__attribute__((noinline)) static u32 code_open(struct io *io)
+{
+    u64 ctr;
+    __asm__ volatile("mrs %0, ctr_el0" : "=r"(ctr));
+    if ((ctr >> 14 & 3) < 2) return E_SETUP;                                    /* L1Ip: 2 VIPT, 3 PIPT */
+    long m = sc6(222, 0, CODE_ALIGN + 4096, 0, 0x22, -1, 0);                    /* the addresses only: PROT_NONE, PRIVATE|ANONYMOUS */
+    if (!MAPPED(m)) return E_MEM;
+    io->cres = (u64)m;
+    for (u32 p = 0; p < NCODE; p++) {
+        u64 va = (u64)m + ((CODE_KVA + CODE_AT[p] - (u64)m) & (CODE_ALIGN - 1));
+        if (sc6(222, (long)va, 4096, 3, 0x11, io->mfd, (long)(AVCAM_PHYS + CODE_AT[p])) != (long)va) return E_MEM;   /* SHARED|FIXED */
+        io->code[p] = (volatile u8 *)va;
+    }
+    for (u32 i = 0; i < NSPAN; i++) if (SPANS[i].area == A_CODE) code_sync(code_at(io, SPANS[i].addr), SPANS[i].len);
+    return E_OK;
+}
+__attribute__((noinline)) static u32 code_write(struct io *io, u32 addr, u32 n, const u8 *src)
+{
+    volatile u8 *at = code_at(io, addr);
+    u32 bad = 0;
+    if (!at) return 1;
+    for (u32 o = 0; o < n && !bad; o += 4) {
+        u32 v = le32(src + o);
+        u8 kv[4];
+        if (*(volatile u32 *)(at + o) == v) continue;
+        *(volatile u32 *)(at + o) = v;
+        bad = code_read(io, addr + o, 4, kv) || le32(kv) != v;
+    }
+    code_sync(at, n);
+    return bad;
+}
+/* The sum of page `p` with the bytes of the states as 0: 64 bits, each byte by exclusive or and an odd factor, so that one wrong byte
+ * always gives another sum. ogmenu.py makes CODE_SUM the same way from the camera's file. */
+static u32 code_page_ok(struct io *io, u32 p)
+{
+    u64 h = CODE_SUM0;
+    u8 b[256];
+    for (u32 at = CODE_AT[p]; at < CODE_AT[p] + 4096; at += 256) {
+        if (code_read(io, at, 256, b)) return 0;
+        for (u32 i = 0; i < NSPAN; i++)
+            if (SPANS[i].area == A_CODE)
+                for (u32 j = 0; j < SPANS[i].len; j++) if (SPANS[i].addr + j - at < 256) b[SPANS[i].addr + j - at] = 0;
+        for (u32 j = 0; j < 256; j++) h = (h ^ b[j]) * 0x100000001b3UL;
+    }
+    return h == CODE_SUM[p];
+}
+#endif
+
 static u32 rd_span(struct io *io, u32 area, u32 addr, u32 n, u8 *dst)
 {
     if (area == A_CP) return cp_read(io, addr, n, dst);
+#if HAVE_CODE
+    if (area == A_CODE) return code_read(io, addr, n, dst);
+#endif
     if (area == A_REC) return addr + n > REC || cp_read(io, io->rec + addr, n, dst);
 #ifdef MODE_ID2
     if (area == A_REC2) return addr + n > REC || cp_read(io, io->rec2 + addr, n, dst);
@@ -258,6 +351,9 @@ __attribute__((noinline)) static u32 wr_span(struct io *io, const struct span *s
 {
     if (s->area == A_CP) return cp_write(io, s->addr, s->len, src);
     if (s->area == A_REC) return cp_write(io, io->rec + s->addr, s->len, src);
+#if HAVE_CODE
+    if (s->area == A_CODE) return code_write(io, s->addr, s->len, src);
+#endif
 #ifdef MODE_ID2
     if (s->area == A_REC2) return cp_write(io, io->rec2 + s->addr, s->len, src);
 #endif
@@ -281,6 +377,9 @@ __attribute__((noinline)) static u32 wr_span(struct io *io, const struct span *s
 
 static void io_close(struct io *io)
 {
+#if HAVE_CODE
+    if (io->cres) sc2(215, (long)io->cres, CODE_ALIGN + 4096);          /* the pages mapped over the reservation go with it */
+#endif
     if (io->avmap) sc2(215, (long)io->avmap, AV_LEN);
     if (io->mfd >= 0) sc1(57, io->mfd);
     if (io->pm >= 0) sc1(57, io->pm);
@@ -338,6 +437,9 @@ __attribute__((noinline)) static u32 io_open(struct io *io, u32 writes)
     io->av = (volatile u8 *)m;
     if (writes && (io->pm = sc3(56, -100, (long)s_pm, 2)) < 0) return E_MEM;
     if (find_record(io)) return E_RECORD;
+#if HAVE_CODE
+    if (writes) return code_open(io);
+#endif
     return E_OK;
 }
 
@@ -361,11 +463,16 @@ __attribute__((noinline)) static void decode(struct io *io)
     }
 }
 
-/* A byte the camera sets itself (on the A7 IV the scaler unit-count byte) may hold its alternative value in the states that leave it alone. */
-static u32 free_ok(u32 k, u32 off, u8 live)
+/* A byte an earlier form of a step left behind (the body file's [[leftover]]). The 5.7K step of the kits, and of this block before, set the
+ * scaler unit-count byte of the coprocessor's settings block to 3. The camera keeps that block in its own storage: it writes it there at a
+ * normal switch-off and loads it again at each start. So the 3 outlives a battery pull, and with it the coprocessor stops in the modes that
+ * run on fewer units (reported on an FX30: S&Q in HD at 240 fps restarts the camera). No state writes the byte any more (the step changes
+ * one instruction of the rule that reads it instead). The byte is in every state's bytes with the camera's own value, LEFTVAL is accepted
+ * in its place when memory is read, and the next choice that is written puts the camera's own value back. */
+static u32 left_ok(u32 off, u8 live)
 {
-    for (u32 i = 0; i < NFREE; i++)
-        if (FREEOFF[i] == off && live == FREEALT[i] && (FREEMASK[i] >> k & 1)) return 1;
+    for (u32 i = 0; i < NLEFT; i++)
+        if (LEFTOFF[i] == off && LEFTVAL[i] == live) return 1;
     return 0;
 }
 
@@ -386,7 +493,7 @@ __attribute__((noinline)) static u32 read_now(struct io *io, u32 lv[3])
             off = 0;
             for (u32 i = 0; i < NSPAN && ok; i++) {
                 if (SPANS[i].level == l)
-                    for (u32 j = 0; j < SPANS[i].len; j++) if (c[off + j] != img[off + j] && !free_ok(k, off + j, c[off + j])) { ok = 0; break; }
+                    for (u32 j = 0; j < SPANS[i].len; j++) if (c[off + j] != img[off + j] && !left_ok(off + j, c[off + j])) { ok = 0; break; }
                 off += SPANS[i].len;
             }
             if (ok) lv[l] = k;
@@ -403,6 +510,9 @@ static u32 guards_ok(struct io *io)
         if (rd_span(io, g->area, g->addr, g->len, t)) return 0;
         for (u32 j = 0; j < g->len; j++) if (t[j] != GBYTES[g->off + j]) return 0;
     }
+#if HAVE_CODE
+    for (u32 p = 0; p < NCODE; p++) if (!code_page_ok(io, p)) return 0;
+#endif
     return 1;
 }
 
@@ -490,23 +600,12 @@ static u32 dmm_ok(struct io *io) { (void)io; return 1; }       /* no raw write b
 static u32 dmm_put(struct io *io) { (void)io; return 0; }
 #endif
 
-/* A free byte holds what the camera holds in the states that leave it alone; when a state that writes it is left, it goes back to what the
- * camera held before this block wrote it (data page `unit_prev`, 0 if the block never saw it). The images of the states are the block's
- * scratch copies. */
-static void unit_adjust(struct io *io, const u32 lv[3], volatile struct data *d)
+/* The state written from holds a left-over byte as memory holds it: so the byte is written with the choice, and put back if a later write
+ * fails. The images of the states are the block's scratch copies. */
+static void left_adjust(struct io *io, const u32 lv[3])
 {
-    const u8 *c = cur(io);
-    for (u32 i = 0; i < NFREE; i++) {
-        u32 off = FREEOFF[i], from = lv[1];
-        u8 live = c[off];
-        u32 in_alt = from < NST && (FREEMASK[i] >> from & 1);
-        if (in_alt) {
-            d->unit_prev = live;
-            image(io, from)[off] = live;
-        }
-        for (u32 s = 0; s < NST; s++)
-            if (FREEMASK[i] >> s & 1) image(io, s)[off] = in_alt ? live : (u8)d->unit_prev;
-    }
+    for (u32 i = 0; i < NLEFT; i++)
+        if (lv[1] < NST) image(io, lv[1])[LEFTOFF[i]] = cur(io)[LEFTOFF[i]];
 }
 
 #if RANKED
@@ -1085,7 +1184,7 @@ __attribute__((noinline)) static void wake_repair(struct io *io, u32 lv[3], vola
         p = 1;
     }
     t = p == 1 ? lv[0] : 0;
-    unit_adjust(io, lv, d);
+    left_adjust(io, lv);
     r = switch_to(io, lv, t, d);
     if (r != E_OK) { *w = (*w & ~0xffu) | 4u; w[2]++; return; }
     lv[0] = lv[1] = lv[2] = t;
@@ -1199,7 +1298,7 @@ static u32 commit_core(u32 alias, u32 *tp)
         else if (!guards_ok(&io)) r = E_GUARD;
         else if (t && !dmm_ok(&io) && dmm_put(&io)) r = E_DMM;      /* the block puts the words itself when they may be put */
         else {
-            unit_adjust(&io, lv, d);
+            left_adjust(&io, lv);
             r = switch_to(&io, lv, t, d);
             if (r == E_OK) lv[0] = lv[1] = lv[2] = t;
             if (r == E_OK) d->pad = 10 + screen_to(&io, t != 0);         /* the data page's word 13 = 10 + the screen's code */

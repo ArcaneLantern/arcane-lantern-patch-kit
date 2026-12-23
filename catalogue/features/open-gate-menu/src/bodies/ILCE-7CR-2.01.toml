@@ -10,7 +10,7 @@
 model = "ILCE-7CR"
 firmware = "2.01"
 magic = 0x5243474f                      # the block's first word ("OGCR")
-design = { ntsc = "ogmenu_cr_v1", pal = "ogmenu_pal_cr_v1" }   # the module of each family
+design = { ntsc = "ogmenu_cr_v2", pal = "ogmenu_pal_cr_v2" }   # the module of each family (v2: playback, below)
 
 [appfw]
 data_delta = 0x10000
@@ -92,7 +92,7 @@ rows_off = 0x500
 desc_len = 0xc0
 
 [appfw.rec_frame_rate]
-items = [[0x1b888b0, 0x1be0c78], [0x1b88990, 0x1be0af0]]
+items = [[0x1b888b0, 0x1be0c78], [0x1b88990, 0x1be0af0], [0x1b88a70, 0x1be08f8]]
 
 [appfw.ntsc_pal]
 place = 0x7e34b98
@@ -126,18 +126,27 @@ screen = "lcdfill_a7cr_v1"              # the A7CR kit's rear-screen step (S16):
 # of both full-frame 4K modes, 0x8c0 and 0x880, each in the camera's timing variant (60 Hz, 50 Hz): the kit writes both, so each family
 # writes both (mode, mode2). I19 (XAVC S-I 4K) is part of the kit's apply; the item allows XAVC HS 4K and XAVC S 4K (6, 7), on PAL XAVC
 # S 4K only, as on the other bodies.
+#
+# v2: the item also waits while Sony greys Rec Frame Rate for XAVC S 4K (its third item, File Format 7; issue 27, found by Maximapple).
+# The item's own clips play in the camera: this body's player opens a decoder made for 4096 x 2160, and the kit's step avdec8k gives it the
+# A7 IV's own 8K decode channel (four instructions and one table entry of av-cam.bin). The same words ran on an FX30, whose 3:2 clips
+# play with that step alone (fx30-open-gate-test issue 27), and an FX3; here they are emulated only. The kit's other three playback steps
+# (pbaspect, pbformat, pbmpr) are left out: the three routines they change are the same, word for word, on the A7 IV, which plays 3840 x
+# 2560 clips as it is, and on the FX30.
 [families.ntsc]
 mode = 0x8c0
 mode2 = 0x880
+order = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1", "avdec8k_a7cr_v1", "outsz2560_a7cr_v1", "ogsq_a7cr_v1"]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a7cr_v1", l16 = "outsz2560_a7cr_v1", l19 = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1"], formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a7cr_v1", l16 = "outsz2560_a7cr_v1", l19 = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1", "avdec8k_a7cr_v1"], formats = [6, 7] },
 ]
 
 [families.pal]
 mode = 0x880
 mode2 = 0x8c0
+order = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1", "avdec8k_a7cr_v1", "outsz2560_a7cr_v1", "ogsq_a7cr_v1"]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a7cr_v1", l16 = "outsz2560_a7cr_v1", l19 = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1"], formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a7cr_v1", l16 = "outsz2560_a7cr_v1", l19 = ["ogfile2560_hs_s_a7cr_v2", "ogfilesi2560_a7cr_v1", "avdec8k_a7cr_v1"], formats = [7] },
 ]

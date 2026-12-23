@@ -10,7 +10,7 @@
 model = "ILCE-7SM3"
 firmware = "5.01"
 magic = 0x3153474f                      # the block's first word ("OGS1")
-design = { ntsc = "ogmenu_s3_v1" }      # NTSC only: the kit's open gate is 23.98p (it has no PAL steps)
+design = { ntsc = "ogmenu_s3_v2" }      # NTSC only: the kit's open gate is 23.98p (it has no PAL steps)
 
 [appfw]
 data_delta = 0x10000
@@ -93,7 +93,7 @@ rows_off = 0x500
 desc_len = 0xc0
 
 [appfw.rec_frame_rate]
-items = [[0x1bf11e0, 0x1c42290], [0x1bf12c0, 0x1c42108]]
+items = [[0x1bf11e0, 0x1c42290], [0x1bf12c0, 0x1c42108], [0x1bf13a0, 0x1c41f10]]
 
 [appfw.ntsc_pal]
 place = 0x7f43bb8
@@ -122,10 +122,18 @@ symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: 
 [tables]                                # the kit's state tables (helper folder); names of the steps
 screen = "lcdratio32_s3_v1"             # the A7S III kit's rear-screen step (S16): the screen and viewfinder at 3:2 with the focus frames
                                         # no raw write buffer step: the A7S III's 3840x2560 state needs none (the kit's apply: L5, L16, L19)
-
+#
+# v2 adds two steps by Maximapple and the third Rec Frame Rate item (issue 27, found by Maximapple):
+# - the dead and hot pixel step (ddxbase; the FX30's body file says how it works and why `order` and `hooks` are here). This
+#   kit's step (a7siii-open-gate-test pull request 14); the same routine is proven on the ZV-E1.
+# - the item's own 4K 3:2 clips play in the camera at 3:2 (avdec32: ten instructions of av-cam.bin over seven pages, from the FX3 kit's step
+#   of that name). On this body it is emulated only (a7siii-open-gate-test pull request 16).
+# Neither has run from the menu.
 [families.ntsc]                         # the kit's default state (apply): WORKS on an A7S III (3840x2560, XAVC HS 4K / XAVC S 4K, 23.98p)
 mode = 0x8c0
+order = ["ogfile2560_hs_s_s3_v2", "avdec32_s3_v2", "outsz2560_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "ogsq_s3_v5"]
+hooks = [["ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_s3_v5", l16 = "outsz2560_s3_v1", l19 = "ogfile2560_hs_s_s3_v2", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_s3_v5", l16 = ["outsz2560_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1"], l19 = ["ogfile2560_hs_s_s3_v2", "avdec32_s3_v2"], formats = [6, 7] },
 ]

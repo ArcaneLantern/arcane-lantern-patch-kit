@@ -9,18 +9,22 @@ functions) with stand-ins; libObj.so's text maker; libmpr.so and the av-cam wind
 /dev/mem); the coprocessor's memory behind sen_dma_transfer (cpapp-b.bin, the sensor control object, the stored record of the family's
 mode, the memory manager and its unit objects, the rear-screen words). The cases: reading and choosing every state in stills and movie,
 refusals (mode, Rec Frame Rate greyed, File Format, the raw write buffer's words, guards, unknown bytes, libraries), failed writes and their
-undo, the rear screen with the state, the byte the camera sets itself, the half state after the power switch, the raw write buffer's
+undo, the rear screen with the state, a byte an earlier step left behind, the half state after the power switch, the raw write buffer's
 words put by the block itself, and Sony's dialog handler with and without the block's one-branch change.
+A body whose state also changes instructions of the running av-cam.bin (its clips then play in the camera) has a model of those pages: the
+kernel's memory, the mapping at the kernel address's offset, every store into it, and the way of a new instruction to the processors (data
+cache cleaned, instruction cache invalidated, the barriers); code_cases runs it.
 A body without stills and with several setting words in place of the File Format (the FX6's branch: appfw.format_words) runs its own cases
 (movie_cases): every setting word's refusal, the confirmed row's value written by the leaf's set, the kit's own write order both ways
 (order), the item's value in Sony's cache, and the half state after the power switch.
 
-    python catalogue/features/open-gate-menu/src/emu_block.py BODY --firmware DIR --tables DIR[;DIR] [--family ntsc|pal] [--out cases.json]
+    python catalogue/features/open-gate-menu/src/emu_block.py BODY --firmware DIR --tables DIR[;DIR] [--family ntsc|pal] [--jobs N] [--out cases.json]
 
 Prints one line per case (PASS / FAIL) and a count per family; exits 1 when a case fails.
 """
 
 import argparse
+import concurrent.futures
 import json
 import re
 import struct
@@ -33,22 +37,25 @@ import unicorn.arm64_const as A
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ogmenu as O  # noqa: E402
 
-A_CP, A_REC, A_AV, A_LM, A_REC2 = O.A_CP, O.A_REC, O.A_AV, O.A_LM, O.A_REC2
+A_CP, A_REC, A_AV, A_LM, A_REC2, A_CODE = O.A_CP, O.A_REC, O.A_AV, O.A_LM, O.A_REC2, O.A_CODE
 L19, L16, L5 = O.L19, O.L16, O.L5
 L = (L19, L16, L5)
 AREA = {A_CP: "coprocessor", A_REC: "stored record", A_AV: "av-cam.bin", A_LM: "libmpr.so", A_REC2: "second mode's stored record",
+        A_CODE: "av-cam.bin's instructions",
         **{A_REC2 + j: "%s mode's stored record" % w for j, w in enumerate(("third", "fourth", "fifth", "sixth", "seventh"), 1)}}
-REC_AREAS = lambda a: a == A_REC or a >= A_REC2      # noqa: E731  a stored record's area
+REC_AREAS = lambda a: a == A_REC or A_REC2 <= a < A_CODE      # noqa: E731  a stored record's area
 MODES = [0x8C0, 0x880, 0x900, 0x820, 0x830, 0x890, 0x8D0]   # the model's drive-parameter object: these modes' stored records, one after the other (0x820: the ZV-E1's 25p; 0x830, 0x890, 0x8d0: the ZV-E10 II's other 4K modes)
 LEVEL_NAME = {L19: "level 19 (encoder side)", L16: "level 16 (output words)", L5: "level 5 (sensor tables and stored record)"}
 BLOCK, DATA, STOP = 0x40000000, 0x40100000, 0x40200000
 SYSVAR, FAKEFN, MAPVA, LIBOBJ, LMBASE, ANON, AVVA = 0x60000000, 0x61000000, 0x62000000, 0x63000000, 0x64000000, 0x70100000, 0x68000000
 LIBMK, LCACHE = 0x66000000, 0x69000000   # the text maker's library when it is not the resource manager's (the FX6's liblibra.so); Sony's leaf cache
 STACK = 0x70000000
+RESERVE = 0x90123000                     # where the block's address reservation for the instruction pages lands (no multiple of 2 MB)
+CTR_VIPT = 0x84448004                    # CTR_EL0 of a Cortex-A core: L1Ip (bits 15:14) 2 = VIPT, 64-byte lines
 PHYS = 0x4C0001000                       # the 4 KB transfer buffer dmm_alloc hands out (inside the body's buffer_phys range)
 ANON_LEN = 0x1000000
 DATA_NAMES = ("staged", "gets", "commits", "last", "label", "dbg", "lv19", "lv16", "lv5", "err", "wrote", "undo_failed", "fmt", "screen", "vis",
-              "inst", "tid", "gerr", "unit_prev", "keyst")
+              "inst", "tid", "gerr", "spare", "keyst")
 SYMS = {"alloc": "_Z9dmm_allocjPj", "free": "_Z8dmm_freej", "xfer": "sen_dma_transfer",
         "inst": "_ZN2ux6resmgr15ResourceManager15sys_getInstanceEv"}
 
@@ -95,10 +102,11 @@ class Body:
         self.dmm_h = dmm_header(self.tables.text("expected_dmm_%s.h" % b["tables"]["dmm"])) if self.has_dmm else None
         O.need(not self.has_dmm or [(x, c) for x, _s, c in self.dmm_h["sites"]] == list(F.dmm),
                "the kit's table and the block's raw write buffer words differ")
-        self.free = {(O.AREAS[x["area"]], x["address"]): (x["value"], tuple(x["states"])) for x in b.get("free", [])}
+        self.left = F.leftover
         self.option0, self.menu_id, self.screen_page = a["item"]["option0"], a["item"]["menu_id"], a["item"].get("screen")
-        self.rfr = {"A_COND": a["rec_frame_rate"]["items"][0][0], "A_AVAIL": a["rec_frame_rate"]["items"][0][1],
-                    "B_COND": a["rec_frame_rate"]["items"][1][0], "B_AVAIL": a["rec_frame_rate"]["items"][1][1]}
+        # Sony's greying items (its Rec Frame Rate items, one per File Format): item j's predicate and availability, by its letter
+        self.rfr_n = "ABCDEF"[:len(a["rec_frame_rate"]["items"])]
+        self.rfr = {c + s: v for c, x in zip(self.rfr_n, a["rec_frame_rate"]["items"]) for s, v in zip(("_COND", "_AVAIL"), x)}
         # the model's own objects in coprocessor memory: past the image and every address the body names
         named = [self.B + len(self.cpapp), cp["imager"] + 8] + ([self.dmm_k["GLOBALS"] + 0x1000] if self.has_dmm else []) + \
                 [x for x, _s, _f in F.screen] + \
@@ -127,9 +135,25 @@ class Body:
         for lv in L:
             keys = [k for k in self.F.order if self.F.level[k] == lv]
             hit = [s for s in range(len(self.F.states))
-                   if all(mem[k] == self.F.val[s][k] or (k in self.free and mem[k] == self.free[k][0] and s in self.free[k][1]) for k in keys)]
+                   if all(mem[k] == self.F.val[s][k] or mem[k] == self.left.get(k) for k in keys)]
             out[lv] = hit[0] if hit else None
         return out
+
+
+SAVED_IDS = struct.pack("<8I", 0x30072, 0x30074, 0x300AF, 0x30137, 0x3015A, 0x30019, 0x30089, 0x3008A)
+
+
+def saved_areas(cpapp):
+    """The coprocessor's RAM areas the camera keeps in its own storage (written there at a normal switch-off, loaded at each start): its
+    table in the file is 15 addresses, a zero, one more address, a zero, then the 15 items' numbers; the same shape on every body.
+    [(start, end)]: 256 bytes each (the settings block's length), or up to the next area."""
+    at = cpapp.find(SAVED_IDS)
+    O.need(at >= 72, "the coprocessor's table of saved areas is not found")
+    words = struct.unpack_from("<18I", cpapp, at - 72)
+    starts = sorted({x for x in words if x})
+    O.need([k for k, x in enumerate(words) if not x] == [15, 17] and len(starts) == 16 and starts[0] > 0x1000000 and starts[-1] < 0x4000000,
+           "the coprocessor's table of saved areas is not of the known shape")
+    return [(a, min([a + 0x100] + [x for x in starts if x > a])) for a in starts]
 
 
 def dmm_header(t):
@@ -181,7 +205,8 @@ class Emu:
         a = b["appfw"]
         # Sony's greying items: on a body whose two items share one predicate (the FX6's: "always", 1) that function answers 1 for both
         shared = X.rfr["A_COND"] == X.rfr["B_COND"]
-        self.sony = dict({"A_COND": 1 if shared else 0, "A_AVAIL": 0, "B_COND": 1, "B_AVAIL": 0}, **(sony or {}))
+        self.sony = dict({c + s: 0 for c in X.rfr_n for s in ("_COND", "_AVAIL")}, **{"A_COND": 1 if shared else 0, "B_COND": 1}, **{})
+        self.sony.update(sony or {})
         named = [a["dlsym"]] + [a[k] for k in ("system_mode", "file_format", "vdf_layout") if k in a] + [w["at"] for w in X.fmtw or ()]
         pages = {x & ~0xFFF for x in named} | {x & ~0xFFF for x in X.rfr.values()}
         if X.fmtw:
@@ -213,6 +238,11 @@ class Emu:
         mu.mem_map(LMBASE, self.lmsize)
         mu.mem_write(LMBASE, X.libmpr)
         self.av = bytearray(X.avcam[X.av_lo:X.av_lo + X.av_len].ljust(X.av_len, b"\0"))
+        # the pages of av-cam.bin whose instructions a state changes: `code` the memory, `pou` what an instruction cache is filled from,
+        # `icache` what the processors may still hold of the page (all of it: the player has run)
+        self.code = {p: bytearray(X.avcam[p:p + 4096]) for p in F.code_file}
+        self.code_map, self.stores, self.lost, self.ctr = {}, [], [], self.fail.get("ctr", CTR_VIPT)
+        self.to_clean, self.to_inval, self.isb_due, self.synced = set(), set(), False, set()
         mu.mem_map(AVVA, X.av_len)
         lo = b["libobj"]
         self.mkva = (LIBMK if X.mk_own else LIBOBJ) + lo["mktext"]
@@ -250,7 +280,10 @@ class Emu:
         lv = levels or {L19: state, L16: state, L5: state}
         for key in F.order:
             self.put(key, F.val[lv[F.level[key]]][key])
+        self.pou, self.icache = {p: bytearray(m) for p, m in self.code.items()}, {p: bytearray(m) for p, m in self.code.items()}
         self.start = self.snapshot()
+        if self.code:
+            self.code_hooks()
         for x, fn in ((a["dlsym"], self.h_dlsym), (a.get("system_mode"), self.h_mode), (FAKEFN, self.h_alloc), (FAKEFN + 0x10, self.h_free),
                       (FAKEFN + 0x20, self.h_xfer), (self.mkva, self.h_mktext), (a.get("vdf_layout"), self.h_layout)):
             if x is not None:
@@ -298,6 +331,8 @@ class Emu:
             self.cp.write(self.X.recs[area] + a, bytes([v]))
         elif area == A_AV:
             self.av[a - self.X.av_lo] = v
+        elif area == A_CODE:
+            self.code[a & ~0xFFF][a & 0xFFF] = v
         else:
             self.mu.mem_write(LMBASE + a, bytes([v]))
 
@@ -309,10 +344,12 @@ class Emu:
             return self.cp.get(self.X.recs[area] + a)
         if area == A_AV:
             return self.av[a - self.X.av_lo]
+        if area == A_CODE:
+            return self.code[a & ~0xFFF][a & 0xFFF]
         return self.mu.mem_read(LMBASE + a, 1)[0]
 
     def snapshot(self):
-        return {"cp": dict(self.cp.m), "av": bytes(self.av), "lm": bytes(self.mu.mem_read(LMBASE, self.lmsize))}
+        return {"cp": dict(self.cp.m), "av": bytes(self.av), "lm": bytes(self.mu.mem_read(LMBASE, self.lmsize)), "code": {p: bytes(m) for p, m in self.code.items()}}
 
     def levels(self):
         return self.X.level_state_of({k: self.at(k) for k in self.X.F.order})
@@ -338,11 +375,77 @@ class Emu:
         avk = {a - X.av_lo for ar, a in keys if ar == A_AV}
         if any(i not in avk for i in diffs(now["av"], self.start["av"])):
             return False
+        if any((A_CODE, p + i) not in keys for p, m in now["code"].items() for i in diffs(m, self.start["code"][p])):
+            return False
         lmk = {a for ar, a in keys if ar == A_LM}
         return all(i in lmk for i in diffs(now["lm"], self.start["lm"]))
 
     def _file(self, a):
         return self.X.cpapp[a - self.X.B] if self.X.B <= a < self.X.B + len(self.X.cpapp) else 0
+
+    # the instruction pages
+    def code_hooks(self):
+        """The block's own cache instructions, found by their words in its image, and every store into a mapped instruction page. What a
+        processor fetches follows the architecture's rule: a store reaches the instruction cache's source with `dc cvau` of its line and a
+        `dsb ish` after it; a held line goes with `ic ivau` and a `dsb ish` after that; `isb` makes this processor fetch anew."""
+        mu, img = self.mu, self.X.image
+        for o in range(0, len(img) - 3, 4):
+            w = struct.unpack_from("<I", img, o)[0]
+            rt, kind = w & 31, {0xD50B7B20: "dc", 0xD50B7520: "ic", 0xD53B0020: "ctr"}.get(w & ~31)
+            kind = kind or {0xD5033B9F: "dsb", 0xD5033FDF: "isb"}.get(w)
+            if kind:
+                mu.hook_add(U.UC_HOOK_CODE, self.h_cache, user_data=(kind, rt), begin=BLOCK + o, end=BLOCK + o)
+        mu.hook_add(U.UC_HOOK_MEM_WRITE, self.h_store, begin=RESERVE, end=RESERVE + self.X.F.code_align + 0x1000)
+
+    def code_place(self, va):
+        """(page, offset) of an address in a mapped instruction page"""
+        page = next((p for v, p in self.code_map.items() if v <= va < v + 0x1000), None)
+        assert page is not None, "cache maintenance or a store outside the mapped instruction pages: %#x" % va
+        return page, va & 0xFFF
+
+    def h_cache(self, mu, a, s, what):
+        kind, rt = what
+        if kind == "ctr":
+            mu.reg_write(getattr(A, "UC_ARM64_REG_X%d" % rt), self.ctr)
+            return mu.reg_write(A.UC_ARM64_REG_PC, a + 4)
+        if kind in ("dc", "ic"):
+            p, o = self.code_place(self.r(rt))
+            (self.to_clean if kind == "dc" else self.to_inval).add((p, o & ~63))
+            if kind == "ic":
+                assert (p, o & ~63) not in self.to_clean, "ic ivau before the dsb of its line's clean"
+                self.synced.add((p, o & ~3))
+        elif kind == "dsb":
+            self.pages_back()
+            for p, o in self.to_clean:
+                self.pou[p][o:o + 64] = self.code[p][o:o + 64]
+            for p, o in self.to_inval:
+                self.icache[p][o:o + 64] = self.pou[p][o:o + 64]
+                self.isb_due = True
+            self.to_clean, self.to_inval = set(), set()
+        else:
+            assert not self.to_clean and not self.to_inval, "isb before the dsb"
+            self.isb_due = False
+
+    def h_store(self, mu, access, va, size, value, _):
+        p, o = self.code_place(va)
+        assert size == 4 and o % 4 == 0, "a store into instructions that is not one aligned word: %d bytes at %#x" % (size, va)
+        k = len(self.stores)
+        self.stores.append((p + o, value & 0xFFFFFFFF))
+        self.calls.append(("code", p + o))
+        if k in self.fail.get("code_lost", ()) or p + o in self.fail.get("code_lost_at", ()):
+            self.lost.append((va, bytes(mu.mem_read(va, 4))))      # this store never reaches memory
+
+    def pages_back(self):
+        """The model's memory as the mapping has it now, less the stores that were lost."""
+        for va, old in self.lost:
+            self.mu.mem_write(va, old)
+        self.lost = []
+        for va, p in self.code_map.items():
+            self.code[p][:] = bytes(self.mu.mem_read(va, 0x1000))
+
+    def fresh(self):
+        """No processor can still run an old instruction of the pages, and nothing of the sequence is left undone."""
+        return self.icache == self.code and not (self.to_clean or self.to_inval or self.isb_due or self.lost)
 
     # stand-ins
     def r(self, n):
@@ -436,6 +539,26 @@ class Emu:
             return mu.reg_write(X0, fd)
         if n == 222:                                             # mmap
             addr, ln, prot, fl, fd, off = (self.r(k) for k in range(6))
+            fd &= 0xFFFFFFFF
+            if fl == 0x22 and prot == 0:                         # addresses only, for the instruction pages
+                assert ln == X.F.code_align + 0x1000 and not self.code_map and RESERVE not in self.maps
+                self.calls.append(("reserve", ln))
+                if self.fail.get("reserve"):
+                    return mu.reg_write(X0, (-12) & 0xFFFFFFFFFFFFFFFF)
+                self.maps[RESERVE] = ("reserve", ln)
+                return mu.reg_write(X0, RESERVE)
+            if fl == 0x11:                                       # an instruction page over the reservation, at the kernel address's offset
+                path, flags = self.fds[fd]
+                p = off - X.body["avcam"]["phys"]
+                assert path == "/dev/mem" and not flags & 0x1000 and prot == 3 and ln == 0x1000 and p in self.code, (hex(off), hex(ln), prot)
+                assert RESERVE <= addr and addr + ln <= RESERVE + self.maps[RESERVE][1] and (addr - X.F.code_kva - p) % X.F.code_align == 0
+                self.calls.append(("codemap", p))
+                if self.fail.get("codemap"):
+                    return mu.reg_write(X0, (-1) & 0xFFFFFFFFFFFFFFFF)
+                mu.mem_map(addr, 0x1000)
+                mu.mem_write(addr, bytes(self.code[p]))
+                self.code_map[addr] = p
+                return mu.reg_write(X0, addr)
             if fl == 0x22:
                 a = self.anon
                 self.anon += (ln + 0xFFF) & ~0xFFF
@@ -456,6 +579,12 @@ class Emu:
         if n == 215:                                             # munmap
             a = self.r(0)
             kind, ln = self.maps.pop(a)
+            assert self.r(1) == ln or kind != "reserve", "the reservation is not given back whole"
+            if kind == "reserve":
+                self.pages_back()
+                for va in self.code_map:
+                    mu.mem_unmap(va, 0x1000)
+                self.code_map = {}
             if kind == "av":
                 self.av[:] = bytes(mu.mem_read(AVVA, ln))
             return mu.reg_write(X0, 0)
@@ -465,6 +594,18 @@ class Emu:
         if n == 67:                                              # pread64 of /dev/mem: the kernel's view of av-cam.bin
             fd, buf, cnt, off = self.r(0), self.r(1), self.r(2), self.r(3)
             assert self.fds[fd][0] == "/dev/mem"
+            p = off - X.body["avcam"]["phys"]
+            if p & ~0xFFF in self.code:                          # an instruction page
+                self.pages_back()
+                o = p & 0xFFF
+                assert o + cnt <= 0x1000
+                data = bytearray(self.code[p & ~0xFFF][o:o + cnt])
+                if self.fail.get("code_view") is not None and p <= self.fail["code_view"] < p + cnt and not self.fail.get("code_view_done") \
+                        and len(self.stores) >= self.fail.get("code_view_from", 0):
+                    data[self.fail["code_view"] - p] ^= 0xFF
+                    self.fail["code_view_done"] = 1
+                mu.mem_write(buf, bytes(data))
+                return mu.reg_write(X0, cnt)
             i = off - X.body["avcam"]["phys"] - X.av_lo
             data = bytearray(mu.mem_read(AVVA + i, cnt))
             if self.fail.get("kview") is not None and not self.fail.get("kview_done") and i <= self.fail["kview"] - X.av_lo < i + cnt:
@@ -649,7 +790,17 @@ class Dialog:
 
 # ---------------------------------------------------------------- the cases
 
-def cases(X):
+def groups_of(X):
+    """The groups of cases this body and family has, in their order. Each builds its own models, so they may run in processes of their
+    own (--jobs); only the last word on the hooks (hooks_case) needs what every one of them saw."""
+    if X.fmtw:
+        return ["movie"]
+    return ["base", "screen", "dialog", "wake", "dmm" if X.has_dmm else "no_dmm", *(["order"] if X.F.step_order else []),
+            *(["code"] if X.F.code_file else []), "keep" if X.keep_ms else "no_keep"]
+
+
+def cases(X, groups=None):
+    """Runs the groups named (all of them when none is): the cases in order, and the labels of those that failed."""
     F = X.F
     names = X.names
     n = len(names)
@@ -661,29 +812,39 @@ def cases(X):
         if not cond:
             fails.append(label)
     mk = lambda **kw: Emu(X, **kw)
-    if X.fmtw:
-        movie_cases(X, mk, case, names, n, A0)
-        return out, fails
     fmt_ok = lambda k: (F.formats[k] or (6,))[0]
     fmt_bad = lambda k: next((f for f in (6, 7, 8, 9, 10) if F.formats[k] and f not in F.formats[k]), None)
-    base_cases(X, mk, case, names, n, A0, fmt_ok)
-    screen_cases(X, mk, case, names, n, A0, fmt_ok)
-    dialog_cases(X, case)
-    wake_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad)
-    if X.has_dmm:
-        dmm_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad)
-    else:
-        no_dmm_cases(X, mk, case, names, n, A0, fmt_ok)
-    if F.step_order:
-        order_cases(X, mk, case, names, n, A0, fmt_ok)
-    if X.keep_ms:
-        keep_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad)
-    else:
-        e = mk(state=n - 1)
-        v = [e.call("og_get") for _ in range(3)]
-        case("no short memory on this body: three gets, three whole reads, the clock never asked, the word at +0x3ec left zero",
-             v == [n - 1] * 3 and e.whole_reads() == 3 and not e.n("clock") and e.data()["seen"] == 0)
+    run_ = {"movie": lambda: movie_cases(X, mk, case, names, n, A0),
+            "base": lambda: base_cases(X, mk, case, names, n, A0, fmt_ok),
+            "screen": lambda: screen_cases(X, mk, case, names, n, A0, fmt_ok),
+            "dialog": lambda: dialog_cases(X, case),
+            "wake": lambda: wake_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad),
+            "dmm": lambda: dmm_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad),
+            "no_dmm": lambda: no_dmm_cases(X, mk, case, names, n, A0, fmt_ok),
+            "order": lambda: order_cases(X, mk, case, names, n, A0, fmt_ok),
+            "code": lambda: code_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad),
+            "keep": lambda: keep_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad),
+            "no_keep": lambda: no_keep_cases(X, mk, case, names, n)}
+    for g in groups or groups_of(X):
+        run_[g]()
+    if not groups:
+        hooks_case(X, case)
     return out, fails
+
+
+def no_keep_cases(X, mk, case, names, n):
+    e = mk(state=n - 1)
+    v = [e.call("og_get") for _ in range(3)]
+    case("no short memory on this body: three gets, three whole reads, the clock never asked, the word at +0x3ec left zero",
+         v == [n - 1] * 3 and e.whole_reads() == 3 and not e.n("clock") and e.data()["seen"] == 0)
+
+
+def hooks_case(X, case):
+    """What every run of every case of this family showed of its hooks (Emu.hook_check): the last case."""
+    if X.hook_keys and not X.fmtw:
+        case("hooks: in every run of every case of this family, after each of %d looks at a coprocessor write, no hook stood without the "
+             "whole of its code (%s)" % (X.hook_writes, "; ".join("%s then %s" % (c, h) for _a, _b, c, h in X.hook_keys)),
+             X.hook_writes > 0 and not X.hook_bad)
 
 
 def order_cases(X, mk, case, names, n, A0, fmt_ok):
@@ -702,13 +863,15 @@ def order_cases(X, mk, case, names, n, A0, fmt_ok):
         if F.val[0][key] == F.val[big][key]:
             continue
         area, a = key
-        where = ("lm",) if area == A_LM else ("av",) if area == A_AV else ("cp", ((X.recs[area] + a) if REC_AREAS(area) else a) & ~63)
+        where = ("lm", a) if area == A_LM else ("av",) if area == A_AV else ("code", a & ~3) if area == A_CODE else ("cp", ((X.recs[area] + a) if REC_AREAS(area) else a) & ~63)
         rank_of.setdefault(where, set()).add(F.rank[key])
     if all(len(v) == 1 for v in rank_of.values()):
         rank_of = {k: min(v) for k, v in rank_of.items()}
-        # the writes that change the camera, by their step: libmpr.so through /proc/self/mem, coprocessor lines; the av-cam window is
-        # written through its mapping, which the model does not see as a call, so its step is not in the sequence
-        seqr = lambda e: [rank_of.get(("lm",) if c[0] == "pwrite" else ("cp", c[2])) for c in e.calls if c[0] == "pwrite" or (c[0] == "xfer" and c[1] == 1)]
+        # the writes that change the camera, by their step: libmpr.so through /proc/self/mem, av-cam.bin's instructions, coprocessor lines;
+        # the window on av-cam.bin's tables is written through its mapping, which the model does not see as a call: not in the sequence
+        lmr = lambda c: next((rank_of[("lm", int(c[1], 16) - LMBASE + i)] for i in range(c[2]) if ("lm", int(c[1], 16) - LMBASE + i) in rank_of), None)
+        seqr = lambda e: [lmr(c) if c[0] == "pwrite" else rank_of.get(("code", c[1]) if c[0] == "code" else ("cp", c[2]))
+                          for c in e.calls if c[0] in ("pwrite", "code") or (c[0] == "xfer" and c[1] == 1)]
         known = lambda sq: [r for r in sq if r is not None]              # the screen's words and the raw write buffer's are no step of the order
         e = mk(state=0, fmt=fmt_ok(big))
         r = e.call("og_commit", A0 + big)
@@ -744,10 +907,138 @@ def order_cases(X, mk, case, names, n, A0, fmt_ok):
         v = e.call("og_get")
         case("hooks: after the power switch (level 19 still %s, the coprocessor stock) the getter puts the state back: %s before %s again"
              % (names[big], code, hook), v == big and e.levels() == {l: big for l in L} and not stock(e, hook_keys))
-    if X.hook_keys:
-        case("hooks: in every run of every case of this family, after each of %d looks at a coprocessor write, no hook stood without the "
-             "whole of its code (%s)" % (X.hook_writes, "; ".join("%s then %s" % (c, h) for _a, _b, c, h in X.hook_keys)),
-             X.hook_writes > 0 and not X.hook_bad)
+
+
+def code_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
+    """Instructions of the running av-cam.bin in a state (its clips then play in the camera): the pages' model is Emu.code_hooks. That a
+    store is one aligned word, that a page is mapped at the kernel address's offset from the boundary, and that no line is invalidated
+    before it is cleaned, the model asserts in every run."""
+    F = X.F
+    words = sorted({a & ~3 for ar, a in F.order if ar == A_CODE})
+    word = lambda s, w: bytes(F.val[s][(A_CODE, w + i)] for i in range(4))
+
+    def diff(s, t):
+        """The words a commit s -> t stores, in its order: the block's spans (toward Off from the last to the first), each upward."""
+        spans = [sp for sp in F.spans if sp[0] == A_CODE]
+        return [w for _ar, a, ln, _lv in (spans if t else spans[::-1]) for w in range(a, a + ln, 4) if word(s, w) != word(t, w)]
+
+    def kinds(s, t):
+        """The kinds of write of a commit s -> t in its order, repeats as one: libmpr.so, instructions, the coprocessor (av-cam.bin's
+        tables are left out: they are plain stores)."""
+        ks = [{A_LM: "pwrite", A_CODE: "code"}.get(ar, "xfer") for ar, a, ln, _lv in (F.spans if t else F.spans[::-1])
+              if ar != A_AV and any(F.val[s][(ar, a + i)] != F.val[t][(ar, a + i)] for i in range(ln))]
+        return [k for i, k in enumerate(ks) if not i or ks[i - 1] != k]
+
+    def seen(e):
+        ks = [c[0] for c in e.calls if c[0] in ("pwrite", "code") or (c[0] == "xfer" and c[1] == 1)]
+        return [k for i, k in enumerate(ks) if not i or ks[i - 1] != k]
+    page = lambda s, p: bytes(F.val[s].get((A_CODE, p + i), F.code_file[p][i]) for i in range(4096))
+    code_is = lambda e, s: all(bytes(m) == page(s, p) for p, m in e.code.items())
+    all_off = {l: 0 for l in L}
+    play = [s for s in range(1, n) if diff(0, s)]            # the states that change instructions
+    plain = [s for s in range(1, n) if not diff(0, s)]
+    O.need(play and all(p in {w & ~0xFFF for w in words} for p in F.code_file), "a page without a word of the states")
+    probe = lambda e: next((i for i, c in enumerate(e.calls) if c[0] == "code"), len(e.calls))
+    for s in range(n):
+        for t in range(n):
+            e = mk(state=s, sysmode=2, fmt=fmt_ok(t))
+            r = e.call("og_commit", A0 + t)
+            want = [(w, int.from_bytes(word(t, w), "little")) for w in diff(s, t)]
+            case("instructions: commit %s -> %s: %s; the caches fresh, the pages otherwise as in the file, released"
+                 % (names[s], names[t], "%d words stored, each once, in the order of the steps (toward Off the reverse)" % len(want) if want else "none stored"),
+                 r == 1 and e.stores == want and code_is(e, t) and e.fresh() and e.released() and e.only_sites_changed() and set(e.synced) >= {(w & ~0xFFF, w & 0xFFF) for w in words})
+    for s in range(n):
+        e = mk(state=s)
+        v = e.call("og_get")
+        case("instructions: the getter in %s reads the pages through the kernel's view only: no address reserved, no page mapped, no cache "
+             "instruction, no store" % names[s], v == s and not e.n("reserve") and not e.n("codemap") and not e.synced and not e.stores and e.released())
+    s = play[-1]
+    e = mk(state=0, sysmode=2, fmt=fmt_ok(s))
+    first = []
+    e.mu.hook_add(U.UC_HOOK_MEM_WRITE, lambda *_a: first or first.append(set(e.synced)), begin=RESERVE, end=RESERVE + F.code_align + 0x1000)
+    e.call("og_commit", A0 + s)
+    case("instructions: Off -> %s: the cache sequence ran over every word before the first store (were it not allowed, nothing would be changed)" % names[s],
+         first and first[0] >= {(w & ~0xFFF, w & 0xFFF) for w in words})
+    want = kinds(0, s)
+    case("instructions: Off -> %s: the writes in the order of the steps (%s): the instructions after the encoder's step and before the first "
+         "coprocessor write" % (names[s], ", ".join({"pwrite": "libmpr.so", "code": "instructions", "xfer": "coprocessor"}[k] for k in want)),
+         seen(e) == want and want[0] == "pwrite" and want[-2:] == ["code", "xfer"] and want.count("xfer") == 1)
+    e = mk(state=s, sysmode=2, fmt=fmt_ok(s))
+    e.call("og_commit", A0)
+    case("instructions: %s -> Off: the reverse: put back after the last of the sensor's and output words, the encoder's step last" % names[s],
+         seen(e) == kinds(s, 0) == want[::-1])
+    e = mk(state=0, sysmode=2)
+    ok = True
+    for t in [*play, *plain, *play[::-1], 0]:
+        e.mu.mem_write(X.body["appfw"]["file_format"], struct.pack("<I", fmt_ok(t)))
+        ok = ok and e.call("og_commit", A0 + t) == 1 and code_is(e, t) and e.fresh()
+    case("instructions: through every state and back to Off: the pages as in the file, byte for byte", ok and all(bytes(m) == F.code_file[p] for p, m in e.code.items()))
+    for a, b, what in ((0, s, "Off -> %s" % names[s]), (s, 0, "%s -> Off" % names[s])):
+        ws = diff(a, b)
+        for j, w in enumerate(ws):
+            e = mk(state=a, sysmode=2, fmt=fmt_ok(s), fail={"code_lost": {j}})
+            r, d = e.call("og_commit", A0 + b), e.data()
+            case("instructions: %s, store %d of %d never reaches memory: returns 0 (E_WRITE), everything put back, the caches fresh, released" % (what, j + 1, len(ws)),
+                 r == 0 and d["err"] == 10 and d["undo_failed"] == 0 and e.levels() == {l: a for l in L} and code_is(e, a) and e.fresh() and e.only_sites_changed() and e.released())
+            e = mk(state=a, sysmode=2, fmt=fmt_ok(s), fail={"code_lost_at": {w}})
+            r, d = e.call("og_commit", A0 + b), e.data()
+            case("instructions: %s, no store to word %d ever reaches memory: returns 0, everything put back, the caches fresh" % (what, j + 1),
+                 r == 0 and d["err"] in (10, 11) and e.levels() == {l: a for l in L} and code_is(e, a) and e.fresh() and e.only_sites_changed() and e.released())
+            e = mk(state=a, sysmode=2, fmt=fmt_ok(s), fail={"code_view": w + 1, "code_view_from": j + 1})
+            r, d = e.call("og_commit", A0 + b), e.data()
+            case("instructions: %s, the kernel's view of word %d differs from the mapping: returns 0 (E_WRITE), everything put back" % (what, j + 1),
+                 r == 0 and d["err"] == 10 and d["undo_failed"] == 0 and e.levels() == {l: a for l in L} and code_is(e, a) and e.fresh() and e.released())
+    ws = diff(0, s)
+    if len(ws) > 1:
+        e = mk(state=0, sysmode=2, fmt=fmt_ok(s), fail={"code_lost": {1, 2}})
+        r, d = e.call("og_commit", A0 + s), e.data()
+        case("instructions: Off -> %s, the second store is lost and so is the first one's put back: returns 0, the undo's failure reported (E_UNDO), the caches fresh" % names[s],
+             r == 0 and d["err"] == 11 and d["undo_failed"] == 1 and e.fresh() and e.released())
+        for j in range(1, len(ws)):
+            for goal in (0, s):
+                e = mk(state=0, sysmode=2, fmt=fmt_ok(s))
+                for w in ws[:j]:
+                    for i in range(4):
+                        e.put((A_CODE, w + i), word(s, w)[i])
+                e.start = e.snapshot()
+                case("instructions: the camera found with only the first %d of %d words changed, commit %s: refused (E_UNKNOWN), nothing written" % (j, len(ws), names[goal]),
+                     e.call("og_commit", A0 + goal) == 0 and e.data()["err"] == 5 and not e.stores and not e.lm_writes() and e.only_sites_changed() and e.released())
+    for p in F.code_file:
+        mine = {a & 0xFFF for ar, a in F.order if ar == A_CODE and a & ~0xFFF == p}
+        for o in sorted({0, min(mine) - 1, max(mine) + 1, 0xFFF, 0xFF, 0x100, (min(mine) + 0x7F0) & 0xFFF} - mine):
+            for b in (0, s):
+                e = mk(state=b, sysmode=2, fmt=fmt_ok(s))
+                e.code[p][o] ^= 0x10
+                e.start = e.snapshot()
+                case("instructions: one other byte of page %#x (+%#x) not as in the file, %s -> %s: refused (E_GUARD), nothing written" % (p, o, names[b], names[s - b]),
+                     e.call("og_commit", A0 + s - b) == 0 and e.data()["err"] == 6 and not e.stores and not e.lm_writes() and e.only_sites_changed() and e.released())
+    for l1ip, what, want in ((0, "neither (VPIPT)", 0), (1, "neither (AIVIVT)", 0), (3, "PIPT", 1)):
+        e = mk(state=0, sysmode=2, fmt=fmt_ok(s), fail={"ctr": CTR_VIPT & ~0xC000 | l1ip << 14})
+        r = e.call("og_commit", A0 + s)
+        case("instructions: an instruction cache that CTR_EL0 calls %s: %s" % (what, "done" if want else "refused (E_SETUP), nothing written, no page mapped"),
+             (r == 1 and code_is(e, s) and e.fresh()) if want else
+             (r == 0 and e.data()["err"] == 7 and not e.stores and not e.lm_writes() and not e.n("codemap") and e.levels() == all_off and e.released()))
+    for f, what in (("reserve", "the address reservation"), ("codemap", "the page's mapping")):
+        for t in (s, *plain[:1]):
+            e = mk(state=0, sysmode=2, fmt=fmt_ok(t), fail={f: 1})
+            case("instructions: %s is refused, commit %s: refused (E_MEM), nothing written, released" % (what, names[t]),
+                 e.call("og_commit", A0 + t) == 0 and e.data()["err"] == 9 and not e.stores and not e.lm_writes() and e.levels() == all_off and e.released())
+        v = mk(state=s, fail={f: 1}).call("og_get")
+        case("instructions: %s is refused: the getter still reads the state (it maps none)" % what, v == s)
+    half = {L19: s, L16: 0, L5: 0}
+    e = mk(levels=half, sysmode=2, fmt=fmt_ok(s), screen="stock")
+    v = e.call("og_get")
+    case("instructions: after the power switch (%s still in level 19, the coprocessor stock) the getter puts the state back and stores no instruction" % names[s],
+         v == s and not e.stores and code_is(e, s) and e.fresh() and e.levels() == {l: s for l in L} and e.released())
+    bad = fmt_bad(s)
+    if bad is not None or X.has_dmm:
+        kw = dict(sysmode=2, fmt=bad) if bad is not None else dict(sysmode=3, fmt=fmt_ok(s), dmm=False)
+        e = mk(levels=half, screen="stock", **kw)
+        v = e.call("og_get")
+        case("instructions: after the power switch, where %s cannot come back (%s): level 19 goes to Off, the instructions before the encoder's step"
+             % (names[s], "File Format %d" % bad if bad is not None else "the raw write buffer's words are not in place"),
+             v == 0 and [w for w, _x in e.stores] == diff(s, 0) and code_is(e, 0) and e.fresh() and e.levels() == all_off and e.released()
+             and [k for k in seen(e) if k != "xfer"] == [k for k in kinds(s, 0) if k != "xfer"])
 
 
 def keep_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
@@ -945,9 +1236,14 @@ def base_cases(X, mk, case, names, n, A0, fmt_ok):
         e = mk(state=0, sysmode=mode)
         case("commit %s in system mode %d (not stills or movie): refused (E_MODE), nothing opened or written" % (names[1], mode),
              e.call("og_commit", A0 + 1) == 0 and e.data()["err"] == 1 and not e.devmem() and e.levels() == {l: 0 for l in L})
+    nth = {"A": "first", "B": "second", "C": "third", "D": "fourth", "E": "fifth", "F": "sixth"}
+    rest = [c for c in X.rfr_n if c not in "AB"]             # the items past the first two (File Format XAVC S 4K's)
     for sony, mode, want, what in (({"B_COND": 1, "B_AVAIL": 1}, 3, 0, "movie, Sony's second Rec Frame Rate item listed and greyed (e.g. recording)"),
                                    ({"B_COND": 0, "A_COND": 1, "A_AVAIL": 1}, 3, 0, "movie, Sony's first Rec Frame Rate item listed and greyed"),
                                    ({"B_COND": 1, "B_AVAIL": 0}, 3, 1, "movie, Sony's second Rec Frame Rate item listed and available"),
+                                   *[({"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1}, 3, 0, "movie, Sony's %s Rec Frame Rate item listed and greyed" % nth[c]) for c in rest],
+                                   *[({"B_COND": 0, c + "_COND": 1}, 3, 1, "movie, Sony's %s Rec Frame Rate item listed and available" % nth[c]) for c in rest],
+                                   *[({c + "_AVAIL": 1}, 3, 1, "movie, Sony's %s Rec Frame Rate item greyed but not the one listed" % nth[c]) for c in rest],
                                    ({"B_COND": 1, "B_AVAIL": 1}, 2, 1, "stills, Sony's Rec Frame Rate item greyed (not consulted in stills)")):
         e = mk(state=0, sysmode=mode, fmt=fmt_ok(1), sony=sony)
         r = e.call("og_commit", A0 + 1)
@@ -1075,53 +1371,59 @@ def base_cases(X, mk, case, names, n, A0, fmt_ok):
     e = mk(state=big, lib={"alloc": False})
     v = e.call("og_get")
     case("the getter's error is E_SETUP (7) when dmm_alloc is not found, and it then shows Off", e.data()["gerr"] == 7 and v == 0 and e.data()["last"] == 0)
-    free_cases(X, mk, case, names, n, A0, fmt_ok)
+    saved_case(X, case, n)
+    leftover_cases(X, mk, case, names, n, A0, fmt_ok)
 
 
-def free_cases(X, mk, case, names, n, A0, fmt_ok):
-    """The bytes the camera sets itself (the body file's [[free]]): read as their state's, left as they were, put back as they were."""
+def saved_case(X, case, n):
+    """A byte in a saved area outlives a battery pull, so no state may set one."""
+    F, areas = X.F, saved_areas(X.cpapp)
+    wrote = {k[1] for k in F.order if k[0] == A_CP and any(F.val[s][k] != F.val[0][k] for s in range(n))} | {k[1] for k in X.left}
+    wrote |= {a + i for a, _s, _f in F.screen for i in range(4)} | {a + i for a, _v in F.dmm for i in range(4)}
+    hit = {a for a in wrote if any(lo <= a < hi for lo, hi in areas)}
+    case("the coprocessor's %d saved areas: of %d bytes the block writes there, only the %d left-over ones are in one (and go back to the "
+         "camera's own value)" % (len(areas), len(wrote), len(X.left)), hit == {k[1] for k in X.left})
+
+
+def leftover_cases(X, mk, case, names, n, A0, fmt_ok):
+    """The bytes an earlier form of a step left behind (the body file's [[leftover]]): read as any state's, put back to the camera's own value
+    by the next choice that is written, and left as they were when that choice fails or is refused."""
     F = X.F
-    for key, (alt, sts) in X.free.items():
-        if key not in F.index:
-            continue
-        others = [k for k in range(n) if k not in sts]
-        hold = [k for k in sts if k and F.val[k][key] == F.val[0][key]]                 # states that leave the byte alone
-        own = [k for k in others if F.val[k][key] == alt]                               # states that set it to the alternative value
-        tag = "the byte at %s %#x" % (AREA[key[0]], key[1])
-        f0 = next((f for f in (6, 7) if all(f in (F.formats[k] or (f,)) for k in hold)), fmt_ok(1))
-        e = with_byte(mk(state=0, fmt=f0), key, alt)
-        v = e.call("og_get")
-        case("%s is %d and everything else stock: get shows Off, its level recognised as Off" % (tag, alt),
-             v == 0 and e.levels()[F.level[key]] == 0 and e.data()["gerr"] == 0)
-        for k in hold:
-            e = with_byte(mk(state=0, fmt=(F.formats[k] or (6,))[0]), key, alt)
-            r = e.call("og_commit", A0 + k)
-            case("... commit Off -> %s: done, the byte stays %d (the state leaves it alone)" % (names[k], alt),
-                 r == 1 and e.levels() == {l: k for l in L} and e.at(key) == alt and e.data()["err"] == 0 and e.data()["unit_prev"] == alt)
-            e = with_byte(mk(state=k, fmt=(F.formats[k] or (6,))[0]), key, alt)
-            r = e.call("og_commit", A0)
-            case("... commit %s -> Off: done, the byte stays %d" % (names[k], alt), r == 1 and e.levels() == {l: 0 for l in L} and e.at(key) == alt)
-        for k in own:
-            e = with_byte(mk(state=0, fmt=fmt_ok(k)), key, alt)
-            r = e.call("og_commit", A0 + k)
-            case("... commit Off -> %s: done, the byte is %d (the state's own value)" % (names[k], alt), r == 1 and e.levels() == {l: k for l in L}
-                 and e.at(key) == alt)
-            r = e.call("og_commit", A0)
-            case("... then %s -> Off: the byte goes back to %d, what the camera held before" % (names[k], alt),
-                 r == 1 and e.levels() == {l: 0 for l in L} and e.at(key) == alt and e.data()["unit_prev"] == alt)
-            e = mk(state=0, fmt=fmt_ok(k))
-            e.call("og_commit", A0 + k)
-            e.call("og_commit", A0)
-            case("a camera whose byte is %d: Off -> %s -> Off puts it back to %d" % (F.val[0][key], names[k], F.val[0][key]),
-                 e.at(key) == F.val[0][key] and e.levels() == {l: 0 for l in L} and e.data()["unit_prev"] == F.val[0][key])
+    for key, left in X.left.items():
+        own = F.val[0][key]
+        tag = "the left-over byte at %s %#x is %d" % (AREA[key[0]], key[1], left)
+        all_at = lambda k: {l: k for l in L}
+        case("the byte at %#x holds the camera's own value (%d) in every state" % (key[1], own), all(F.val[k][key] == own for k in range(n)))
+        for k in range(n):
+            e = with_byte(mk(state=k, fmt=fmt_ok(k)), key, left)
+            v = e.call("og_get")
+            case("%s, everything else %s: get shows %s and writes nothing" % (tag, names[k], names[k]),
+                 v == k and e.levels() == all_at(k) and e.data()["gerr"] == 0 and e.at(key) == left)
+            for t in range(n):
+                if t == k:
+                    continue
+                e = with_byte(mk(state=k, fmt=fmt_ok(t)), key, left)
+                r = e.call("og_commit", A0 + t)
+                case("%s: commit %s -> %s: done, the byte is %d" % (tag, names[k], names[t], own),
+                     r == 1 and e.levels() == all_at(t) and e.at(key) == own and e.data()["err"] == 0 and e.released())
+        for k in range(1, n):                                       # each start and each switch-on loads the saved byte with the stock tables
+            e = with_byte(mk(levels={L19: k, L16: 0, L5: 0}, sysmode=2, fmt=fmt_ok(k)), key, left)
+            v = e.call("og_get")
+            case("%s in the half state after the power switch: the getter chooses %s again, the byte is %d" % (tag, names[k], own),
+                 v == k and e.levels() == all_at(k) and e.at(key) == own)
+        last = [k for k in F.order if k[0] == A_CP and k != key and F.val[0][k] != F.val[1][k]][-1]
+        e = with_byte(mk(state=0, fmt=fmt_ok(1), fail={"cp_write_at": last[1], "cp_persist": 0}), key, left)
+        r = e.call("og_commit", A0 + 1)
+        case("%s and a later write of the choice fails: everything put back, the byte too" % tag,
+             r == 0 and e.data()["undo_failed"] == 0 and e.levels() == all_at(0) and e.at(key) == left and e.released())
         other = next(k for k in F.order if F.level[k] == F.level[key] and k != key and k[0] == A_CP and all(F.val[s][k] != 0x55 for s in range(n)))
-        e = with_byte(mk(state=0, fmt=f0), key, alt)
+        e = with_byte(mk(state=0, fmt=fmt_ok(1)), key, left)
         with_byte(e, other, 0x55)
-        case("%s is %d but another byte of its level is in no state's bytes: refused (E_UNKNOWN), nothing written" % (tag, alt),
+        case("%s but another byte of its level is in no state's bytes: refused (E_UNKNOWN), nothing written" % tag,
              e.call("og_commit", A0 + 1) == 0 and e.data()["err"] == 5 and e.only_sites_changed())
-        wrong = next(x for x in range(256) if x != alt and all(F.val[s][key] != x for s in range(n)))
-        e = with_byte(mk(state=0, fmt=f0), key, wrong)
-        case("%s is %d (neither a state's value nor %d): refused (E_UNKNOWN), nothing written" % (tag, wrong, alt),
+        wrong = next(x for x in range(256) if x not in (left, own))
+        e = with_byte(mk(state=0, fmt=fmt_ok(1)), key, wrong)
+        case("the byte at %#x is %d (neither %d nor %d): refused (E_UNKNOWN), nothing written" % (key[1], wrong, own, left),
              e.call("og_commit", A0 + 1) == 0 and e.data()["err"] == 5 and e.only_sites_changed())
 
 
@@ -1478,6 +1780,7 @@ def movie_cases(X, mk, case, names, n, A0):
     """A body without stills whose states need several setting words (the FX6's branch: appfw.format_words). The camera is always in
     movie mode; the leaf's set writes the confirmed row's value (no browsing stage); the steps are written in the kit's own order toward a
     gate and in the reverse order toward Off (pool.h RANKED); the item's value is kept in Sony's leaf cache once the item is installed."""
+    saved_case(X, case, n)
     F = X.F
     big = n - 1
     ok = X.fmt_ok
@@ -1727,13 +2030,29 @@ def movie_cases(X, mk, case, names, n, A0):
              r == 1 and d["err"] == 0 and d["dmmput"] == 0 and every(e, k) and e.released())
 
 
-def run(body_path, firmware, table_dirs, families=None, verbose=True):
+def run_group(args):
+    """One group of one family in a process of its own: its cases, and what it saw of the hooks."""
+    body_path, firmware, table_dirs, fam, group = args
+    X = Body(body_path, firmware, table_dirs, fam)
+    res, fails = cases(X, [group])
+    return res, fails, X.hook_writes, X.hook_bad
+
+
+def run(body_path, firmware, table_dirs, families=None, verbose=True, jobs=1):
     body = O.load_body(body_path)
     report = {"body": "%s %s" % (body["model"], body["firmware"]), "families": {}}
     failed = 0
     for fam in families or list(body["families"]):
         X = Body(body_path, firmware, table_dirs, fam)
-        res, fails = cases(X)
+        if jobs > 1 and len(groups_of(X)) > 1:           # the same cases, the longest groups beside each other
+            res, fails = [], []
+            with concurrent.futures.ProcessPoolExecutor(jobs) as ex:
+                for r, f, writes, bad in ex.map(run_group, [(body_path, firmware, table_dirs, fam, g) for g in groups_of(X)]):
+                    res, fails = res + r, fails + f
+                    X.hook_writes, X.hook_bad = X.hook_writes + writes, X.hook_bad + bad
+            hooks_case(X, lambda label, ok: (res.append({"case": label, "ok": bool(ok)}), ok or fails.append(label)))
+        else:
+            res, fails = cases(X)
         if verbose:
             for r in res:
                 print(("PASS  " if r["ok"] else "FAIL  ") + "%s: %s" % (fam, r["case"]))
@@ -1751,9 +2070,10 @@ def main(argv=None):
     ap.add_argument("--family", action="append")
     ap.add_argument("--out")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--jobs", type=int, default=1, help="run the groups of cases in this many processes")
     a = ap.parse_args(argv)
     try:
-        report, failed = run(a.body, a.firmware, [Path(x) for x in a.tables.split(";") if x], a.family, not a.quiet)
+        report, failed = run(a.body, a.firmware, [Path(x) for x in a.tables.split(";") if x], a.family, not a.quiet, a.jobs)
     except O.Refused as e:
         print("refused: %s" % e, file=sys.stderr)
         return 2

@@ -15,7 +15,7 @@
 model = "ILCE-6700"
 firmware = "2.00"
 magic = 0x3736474f                      # the block's first word ("OG67")
-design = { ntsc = "ogmenu_a67_v2", pal = "ogmenu_pal_a67_v2" }   # the module of each family (v2: the getter's short memory, below)
+design = { ntsc = "ogmenu_a67_v3", pal = "ogmenu_pal_a67_v3" }   # the module of each family (v2: the getter's short memory; v3: hot pixels and playback, below)
 
 [appfw]
 data_delta = 0x10000
@@ -91,7 +91,7 @@ rows_off = 0x500
 desc_len = 0xb0
 
 [appfw.rec_frame_rate]
-items = [[0x22f6324, 0x23420d4], [0x22f6404, 0x2341f4c]]
+items = [[0x22f6324, 0x23420d4], [0x22f6404, 0x2341f4c], [0x22f64e4, 0x2341d54]]
 
 [appfw.ntsc_pal]
 place = 0x8d0ed48
@@ -134,18 +134,37 @@ screen = "lcdfill_a6700_v2"             # S16: the whole 3:2 picture on the 3:2 
 # the stored records of the five 4K drive modes that share the window (which of them Sony's 24p menu setting picks was not traced), in
 # their NTSC or PAL timing; the block writes all five, as the kit does. The kit's 5.76K state is an enlargement of a smaller window and
 # its 50p state is PAL only with the contributed encoder design: neither is a row here.
+#
+# v3 adds the dead and hot pixel step (ddxbase by Maximapple, a6700-open-gate-test pull request 26; the FX30's body file says how it works and why `order`
+# and `hooks` are here) and the third Rec Frame Rate item (issue 27, found by Maximapple). On this body the step is emulated only: the
+# same routine, at this body's places, is proven on a ZV-E1.
+# The item's own clips play in the camera: this body's player opens a decoder made for 4096 x 2160, and the kit's step avdec8k gives it the
+# A7 IV's own 8K decode channel (four instructions and one table entry of av-cam.bin). The same words ran on an FX30, whose 3:2 clips
+# play with that step alone (fx30-open-gate-test issue 27), and an FX3; here they are emulated only. The kit's other three playback steps
+# (pbaspect, pbformat, pbmpr), with which its author played clips on an A6700, are left out: the three routines they change are the same, word for word, on the A7 IV, which plays 3840 x
+# 2560 clips as it is, and on the FX30.
 [families.ntsc]
 mode = 0x8c0
 more = [0x820, 0x880, 0x890, 0x8d0]
+order = ["ogfile2560_hs_s_a6700_v2", "avdec8k_a6700_v1", "outsz2560_a6700_v1", "ddxbase_a6700_cave_v1", "ddxbase_a6700_commit_v1", "ogsq_a6700_v1"]
+hooks = [["ddxbase_a6700_cave_v1", "ddxbase_a6700_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a6700_v1", l16 = "outsz2560_a6700_v1", l19 = "ogfile2560_hs_s_a6700_v2", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a6700_v1", l16 = ["outsz2560_a6700_v1", "ddxbase_a6700_cave_v1", "ddxbase_a6700_commit_v1"], l19 = ["ogfile2560_hs_s_a6700_v2", "avdec8k_a6700_v1"], formats = [6, 7] },
 ]
 
 [families.pal]
 mode = 0x8c0
 more = [0x820, 0x880, 0x890, 0x8d0]
+order = ["ogfile2560_hs_s_a6700_v2", "avdec8k_a6700_v1", "outsz2560_a6700_v1", "ddxbase_a6700_cave_v1", "ddxbase_a6700_commit_v1", "ogsq_a6700_v1"]
+hooks = [["ddxbase_a6700_cave_v1", "ddxbase_a6700_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a6700_v1", l16 = "outsz2560_a6700_v1", l19 = "ogfile2560_hs_s_a6700_v2", formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogsq_a6700_v1", l16 = ["outsz2560_a6700_v1", "ddxbase_a6700_cave_v1", "ddxbase_a6700_commit_v1"], l19 = ["ogfile2560_hs_s_a6700_v2", "avdec8k_a6700_v1"], formats = [6, 7] },
 ]
+
+[[leftover]]                            # the scaler unit-count byte the kit's 5.7K step sets, which the camera saves (menu.c left_ok): 3 is accepted, the next choice puts 0 back
+area = "coprocessor"
+address = 0x199eeb0
+stock = 0
+value = 3
