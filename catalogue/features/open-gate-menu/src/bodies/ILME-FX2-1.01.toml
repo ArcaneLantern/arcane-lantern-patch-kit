@@ -9,7 +9,7 @@
 model = "ILME-FX2"
 firmware = "1.01"
 magic = 0x3146474f                      # the block's first word ("OGF1")
-design = { ntsc = "ogmenu_fx2_v2", pal = "ogmenu_pal_fx2_v2" }   # the module of each family
+design = { ntsc = "ogmenu_fx2_v3", pal = "ogmenu_pal_fx2_v3" }   # the module of each family (v2: playback; v3: the hot-pixel step, below)
 
 [appfw]
 data_delta = 0x10000
@@ -134,22 +134,31 @@ screen = "lcd32dsq_fx2_v1"              # the FX2 kit's rear-screen step (S16): 
 # it; the second lets the player show a picture one display slot late at a clip labelled 4320 lines high (three instructions of
 # av-cam.bin, menu.c A_CODE). Run over USB from the kit on one FX2 1.01 (NTSC, one XAVC HS 4K 4:2:2 10-bit 24p clip, to its end); not from
 # this menu. `order` keeps the kit's order: the encoder's step, the player's on top of it, the output words, the sensor last.
+#
+# v3 adds the dead and hot pixel step to both open-gate states (ddxbase by Maximapple; the FX30's body file says how it works and why
+# `order` and `hooks` are here). The places are those of fx2-open-gate-test pull request 31; the routine is ours, with the conditions of the
+# A7C II's. That pull request's own routine acts from 2,408 rows on, a 12-megapixel sensor's number: the FX2 reads 3,958 rows in normal
+# 16:9 movies, so it would act there too. This one acts above 3,958 rows only (open gate reads 4,688), only when the stored list was made
+# for another height, and it writes the whole six-byte key of this body's table (the A7C II's has five bytes in use). Emulated only: the
+# camera's own code, all parts and flips, the normal modes and the still mode unchanged. It has not run on an FX2.
 [families.ntsc]                         # the FX2 kit's og2560 (H5: a 4336x2560 first scaler) and og57
 mode = 0x8c0
-order = ["ogfile2560_hs_s_fx2_v2", "ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogh2560_fx2_v1", "og57n_fx2_v1"]
+order = ["ogfile2560_hs_s_fx2_v2", "ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "ogh2560_fx2_v1", "og57n_fx2_v1"]
+hooks = [["ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560_fx2_v1", l16 = "outsz2560_fx2_v1", l19 = "ogfile2560_hs_s_fx2_v2", formats = [6, 7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_fx2_v1", l16 = "og57cp_fx2_v4", l19 = ["ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1"], formats = [6, 7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560_fx2_v1", l16 = ["outsz2560_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"], l19 = "ogfile2560_hs_s_fx2_v2", formats = [6, 7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n_fx2_v1", l16 = ["og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"], l19 = ["ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1"], formats = [6, 7] },
 ]
 
 [families.pal]                          # og2560 --pal (P5) and og57 --pal (J5): XAVC S 4K 25p
 mode = 0x880
-order = ["ogfile2560_hs_s_fx2_v2", "ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogh2560880_fx2_v1", "og57n880_fx2_v1"]
+order = ["ogfile2560_hs_s_fx2_v2", "ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "ogh2560880_fx2_v1", "og57n880_fx2_v1"]
+hooks = [["ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560880_fx2_v1", l16 = "outsz2560_fx2_v1", l19 = "ogfile2560_hs_s_fx2_v2", formats = [7] },
-  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_fx2_v1", l16 = "og57cp_fx2_v4", l19 = ["ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1"], formats = [7] },
+  { name = "4K 3:2", label = "4K 3:2", l5 = "ogh2560880_fx2_v1", l16 = ["outsz2560_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"], l19 = "ogfile2560_hs_s_fx2_v2", formats = [7] },
+  { name = "5.7K 3:2", label = "5.7K 3:2", l5 = "og57n880_fx2_v1", l16 = ["og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"], l19 = ["ogfile57r300m1_fx2_v4", "play57_fx2_v1", "play57end_fx2_v1"], formats = [7] },
 ]
 
 [[leftover]]                            # the scaler unit-count byte earlier 5.7K steps set, which the camera saves (menu.c left_ok): 3 is accepted, the next choice puts 0 back

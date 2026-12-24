@@ -125,7 +125,8 @@ screen = "lcdratio32_s3_v1"             # the A7S III kit's rear-screen step (S1
 #
 # v2 adds two steps by Maximapple and the third Rec Frame Rate item (issue 27, found by Maximapple):
 # - the dead and hot pixel step (ddxbase; the FX30's body file says how it works and why `order` and `hooks` are here). This
-#   kit's step (a7siii-open-gate-test pull request 14); the same routine is proven on the ZV-E1.
+#   kit's step (a7siii-open-gate-test pull request 14); the same routine is proven on the ZV-E1, and over USB a tester's A7S III ran this
+#   one at 3840x2560: "the pixel fix seems to work" (that kit's issue 31, one body).
 # - the item's own 4K 3:2 clips play in the camera at 3:2 (avdec32: ten instructions of av-cam.bin over seven pages, from the FX3 kit's step
 #   of that name). On this body it is emulated only (a7siii-open-gate-test pull request 16).
 # Neither has run from the menu.
