@@ -24,4 +24,4 @@ version = "MENU › Maintenance › Version"
 
 [plans]
 og4k = "works"
-loader = "emulated"
+loader = "test"

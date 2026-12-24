@@ -57,7 +57,7 @@ program that walks the card's blocks itself, with no mount:
 | | One file | Folder with an index and module files |
 |---|---|---|
 | Reader | One directory lookup, one cluster chain | A sub-directory walk and a chain per file |
-| Update | Whole: the app writes `ALANTERN.NEW`, checks it, renames | Can be left half new, half old |
+| Update | Whole: the app writes `ALANTERN.TMP`, checks it, renames | Can be left half new, half old |
 | User | Copies or deletes one file | Can copy half a folder |
 | Signing | One signed unit | Index and files can disagree |
 | Name | 8.3, so FAT32 needs no long-name reading | Long names |
@@ -2771,7 +2771,7 @@ card. On the fifteen other bodies both points stay open until the first install 
 ArcaneLantern Boot 1.9 is installed on the owner's A7 IV with the app's card key, card sequence 5 on the camera. Uninstall it
 before any firmware update, settings reset or service command.
 
-### 32.4 The RAM-only try on testers' cameras (2026-12-18 to 2026-12-22)
+### 32.4 The RAM-only try on testers' cameras (2026-12-18 to 2026-12-23)
 
 The repository went public on 2026-12-18. The first reports of the RAM-only try from cameras other than the owner's came in as
 issues, each made by the app (`alreport/2`) from the camera's own report. Each was read by a maintainer and kept with
@@ -2790,6 +2790,9 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
 | 19 | FX30 6.01 (the camera of issue 10 again, app 0.3.1) | looked, landed; the NTSC module applied, the PAL one skipped; stayed up 60 seconds | works |
 | 20 | FX30 6.01 (a third camera) | looked, landed; the NTSC module applied, the PAL one skipped; stayed up 60 seconds | works |
 | 26 | A7C II 2.01 | Big 6, the De-Squeeze menu and the NTSC Open Gate menu applied, the PAL one skipped; 3 applied, 1 skipped, of 4; stayed up 60 seconds | partly (4K 3:2 recorded, two clips; 5.7K 3:2 did not record in the one try made: 32.7) |
+| 28 | A7C II 2.01 (another tester's) | the NTSC Open Gate menu applied, the PAL one skipped; stayed up 60 seconds | works (4K and 5.7K 3:2 recorded; two faults at a frame rate other than 24p: 32.10) |
+| 18 | FX6 6.02 (it names itself ILME-FX6V) | the card read, INJECT done, the one module left out by its own condition, twice; stayed up 60 seconds | a problem report, about the menu that did not appear (section 35); the loader's steps passed |
+| 30 | ZV-E1 2.02 | the De-Squeeze menu, the Log and gamut rows' two modules and the NTSC Open Gate menu applied, the PAL one skipped; 4 applied, 1 skipped, of 5; stayed up 60 seconds | works |
 
 - **What this shows.** On the FX3 and the FX30 the starter, the gate, the inject and the interpreter ran on a camera as they ran
   in the emulation, with a card of one menu module; on two more A7 IVs the coprocessor writer ran too, and on one of them the PAL menu module was put in place, which the owner's NTSC camera never takes. All five were on Windows.
@@ -2914,6 +2917,40 @@ reactivated"; then the camera kept running with the power switch on OFF, the com
   someone to open the page. A change at the place Sony's own code takes a new File Format would put the state to Off before the
   camera loads its tables; where that place is on each body is not traced yet.
 
+### 32.9 A ZV-E1 installed, with three features from its card (2026-12-23, issue 30)
+
+The first report from a ZV-E1 that names a result. Kept as `loader/bodies/ZV-E1/2.02/RESULT_camera_1.9_c1f47589_2026-12-23.txt` (the RAM-only
+try, from the app's report) and `..._2026-12-23_2.txt` (the install and the start after it, by hand from the tester's comment).
+
+- **The app could not read this camera's model at first.** The ZV-E1 answers the model query while it is busy by stalling the
+  endpoint, and the app stopped there without clearing the stall. The tester found it, mended it in their own build and sent the change
+  (this repository's pull request 31). The loader and the card's files were ours, unchanged.
+- **Another program's load line was in the way.** The camera had an `/etc/ld.so.preload` naming `/etc/atboot/athook.so`. The install writes
+  nothing while such a file is there, so the tester took it out first. The install then ran: three of three steps, the load line last.
+- **The start.** After a battery pull, with the card for every start in the camera, the loader started by itself and the card's menus were
+  there. The installed gate's own report has not been read. By 32.4's criterion, an install and a start reported, the ZV-E1's loader cell
+  is `works`. The A7C II of 32.7 stays `test`: its tester inferred the start.
+- **The features**, each with a run record from the card: Open Gate (`ogmenu_zv_v1`; real 3840x2560 clips), the De-Squeeze menu
+  (`dsqmenu_zv_v1`), the Log and gamut rows (`ppitems_e1_v1`; a log-like picture, not measured). The Open Gate menu has had a newer version
+  since, which has not run on a camera.
+- **Not tried there:** Remove, a start with no card, a switch-off and switch-on, PAL, playing clips in the camera.
+
+### 32.10 The Open Gate item outside its frame rate, and after the Super 35 button (2026-12-23, issues 28 and 16)
+
+Both are RAM-only tries, so they count for the loader; what they say about the item is kept here.
+
+- **An A7C II (issue 28).** 4K 3:2 (a few recordings) and 5.7K 3:2 recorded. Two faults: going from stills to Movie with 5.7K chosen while the
+  camera was not on XAVC HS 4K at 24p crashed it; and in Movie, changing 24p to 60p and back to 24p left it unable to record.
+- **An A7R V (issue 16).** XAVC S 4K, 25p, SteadyShot off. Twice the camera would not switch off after a recording, and the computer no longer
+  saw it on USB; the second time the Super 35 button had been pressed before the recording. A third run with the button left alone recorded,
+  focused and switched off normally. The tester says this does not settle it.
+- **What fits both (read in the A7 IV's own code, not shown on a camera).** The item looks at the File Format alone. Its sizes are made for one
+  frame rate, 24p on NTSC and 25p on PAL, and the recording side finds no entry of its table at another. Sony's step from stills to Movie
+  (`sequence_mode_transition`) takes any refusal of the recorder as fatal and restarts the camera; the step that takes a new movie format
+  (`sequence_set_movie_format`) logs most refusals and goes on, and the camera then does not record. Pressing Super 35 makes the camera change
+  its sensor mode in the same way, with the recording side still on the 3:2 size.
+- **Until the item looks at the frame rate and Super 35 itself:** set it to Off before changing either, as its words say of the File Format.
+
 ## 33. After the first reports: the A7R V's De-Squeeze menu and the A6700's getter (2026-12-21; neither has run on a camera from a card)
 
 Two things from the first public round (32.4): a contributor's pull request proposed catalogue files for 47 body and feature pairs
@@ -3027,8 +3064,8 @@ more). The camera's stored defect-pixel entries for the 4K movie modes are made 
 read-out the camera reads them as full-sensor places, so its own pixel correction lands in the wrong rows. The step puts a short
 Thumb-2 routine into a free, all-zero place of the coprocessor's program (the cave) and then points the camera's own code at it
 (the commit: one branch on the FX3, two on the FX30). The routine sends the modes whose rows do not match to Sony's own
-full-sensor defect table and lets every other mode through. Over USB it has run on testers' FX30s (that kit's issues 46 and 49)
-and on a ZV-E1; on the other bodies it is emulated only.
+full-sensor defect table and lets every other mode through. Over USB it has run on testers' FX30s (that kit's issues 46 and 49),
+on a ZV-E1 and on a tester's A7S III ("the pixel fix seems to work", 13 December 2026, that kit's issue 31, one body); on the other bodies it is emulated only.
 
 **What a card may do with it.** A card of the loader writes the coprocessor only inside a body's windows, and only the A7 IV has
 any. On every body, though, the Open Gate menu's block writes the coprocessor itself, as its kit's steps do. So the step goes
@@ -3092,8 +3129,8 @@ first; the A7CR, FX3A and FX6 have no design.
 **On the camera.** A tester ran the RAM-only try twice on an FX6V 6.02, at 25p and at 23.98p, each from a cold start, with the app
 built from `master` (33.3's names). Both went the same way: the model query answered busy and the USB descriptor named the body,
 the login, the three stages, the card read, INJECT, and the camera application up for 60 seconds. The one module on the card was
-left out both times: "not for this camera's state: the place holds 0". The tester's word is in the issue; the reports themselves
-are asked for, so there is no result file yet.
+left out both times: "not for this camera's state: the place holds 0". The tester's word is in the issue. The app's
+report came on 23 December; the tries are kept as `loader/bodies/ILME-FX6/6.02/RESULT_camera_1.9_c1f47589_2026-12-22.txt`, and the FX6's loader cell is `test`.
 
 **The cause.** The body file's `[appfw.ntsc_pal]` named `0x4ddfc50` as "System Frequency's model word: 0 = 50 Hz, 1 = 60 Hz". It is
 the word of another setting with a 50 Hz row and a 60 Hz row, the flicker-reduction frequency. Maximapple identified it on the
@@ -3139,7 +3176,7 @@ leaf, the pair's second word, a value the state does not take, the table one ent
 already holds the menu's value when the gate applies its card at a start is not known from a camera either. If it does not, the
 module is left out and the log shows what the word held, which is how the first module's fault was seen.
 
-## 36. Playback of 5.7K and 3:2 clips from the menu, hot pixels on eight bodies, and the contributed features (2026-12-23; emulated only)
+## 36. Playback of 5.7K and 3:2 clips from the menu, hot pixels on nine bodies, and the contributed features (2026-12-23 and 24; emulated only)
 
 **Why.** Choosing 5.7K in the Open Gate menu recorded clips the camera could not play, and owners of an FX2 and a ZV-E10 II reported
 freezes on them, some of which needed the battery out. The FX2 kit then gained two steps by yanispap that let its 5.7K clips play in the
@@ -3219,7 +3256,7 @@ catalogue builds again byte for byte.
 | Body | Design | New in it | Block cases per family | Sony's menu code per family |
 |---|---|---|---|---|
 | A7 IV | `ogmenu_v8` | playback, hot pixels, issue 27, the 5.7K step above | 276 NTSC, 233 PAL | 128 |
-| FX2 | `ogmenu_fx2_v2` | playback, issue 27, the 5.7K step above | 230 | 133 |
+| FX2 | `ogmenu_fx2_v2`; `ogmenu_fx2_v3` | playback, issue 27, the 5.7K step above; v3: hot pixels (below) | 230; 237 | 133 |
 | A7C II | `ogmenu_c2_v3` | playback (4K and 5.7K), issue 27, the 5.7K step above | 281 | 133 |
 | ZV-E1 | `ogmenu_zv_v2` | playback, hot pixels, issue 27 | 314 | 133 |
 | A7S III | `ogmenu_s3_v2` | playback, hot pixels, issue 27 | 306 (NTSC only) | 128 |
@@ -3234,6 +3271,30 @@ catalogue builds again byte for byte.
 None failed. On every body with the hot-pixel step the emulator looked after each coprocessor write (1,928 to 12,149 looks per family)
 and never found a branch in place without its whole routine. The A7 IV's `ogmenu_v7`, which worked on the camera, stays in the history as
 the way back. The FX3 and FX3A take no playback and no hot-pixel step while the restart of 32.6 is open.
+
+**The FX2's hot-pixel step (`ogmenu_fx2_v3`, 2026-12-24).** The step proposed for the FX2 (fx2-open-gate-test pull request 31, Maximapple) names the
+right places: the call at `0x950b70`, the lookup `0x950df2`, the loader `0x38f618`, the free place `0xcccf40`. Its routine was not taken:
+- its row limit is 2,408 (`0x968`), the stock 16:9 read-out of the 12-megapixel bodies. The FX2's stock 4K window has 3,958 rows (8 + 3,942 + 8, from
+  row 366, in the body's own drive-parameter record), and open gate has 4,688 from row 0, both as on the A7 IV and A7C II. So the routine
+  also takes over normal 16:9 movies. Its own emulator used the ZV-E1's rows, where this does not show;
+- it does not look whether the list that was found is a full-sensor one already, or was made for the height in use.
+
+The routine here is the A7C II's (39 words) with the FX2's calls and two changes: the table pointers are in `r4` on this body, and the lookup key has
+six bytes, of which the A7C II's store writes five. With that store unchanged the sixth byte is what the stack held before, and the
+lookup's answer would depend on it.
+
+| Run in the FX2's own `0x950a3c`, from its entry to its return | Result |
+|---|---|
+| Open gate, 4,688 rows, modes `0x8c0`, `0x880`, `0x28c0`, `0x2880`, whole / left / right part, four flips | every marked pixel, none other |
+| The same without the routine | none of the marked pixels: the fault |
+| Normal movies, 3,958 rows, six modes; a crop movie mode; a still mode | the same calls and the same list as without it |
+| No full-sensor list; pixel correction off; a full-sensor list already; a list made for 4,688 rows | as without it |
+| The pull request's routine in the same cases | 8 of 17 |
+| The A7C II's five-byte store in the same cases | 13 of 17: the key's sixth byte is not 0 |
+
+The modes, the row limits and the second check of the other eight bodies' routines were run the same way: each leaves its own normal rows alone
+in every mode the menu uses. The A6700's and ZV-E10 II's limit (3,348) is below their 3,356 stock rows, so there it is the second check, the
+list's own height, that leaves normal movies alone.
 
 **The contributed features (this repository's pull requests 7 and 8).** HEVC at 25p on eleven more bodies, the card speed-class gate, the
 Focus Magnifier during Bright Monitoring and the third-party battery percentage, all by Maximapple; the A7R V's HEVC by lynchseattle.

@@ -224,9 +224,10 @@ contributed:
 - Maximapple: the dead and hot pixel step ddxbase and its places on each body
   (fx30-open-gate-test 35, a7iv-open-gate-test, a7cii-open-gate-test 13,
   zve1-open-gate-test 49, a7siii-open-gate-test 14, a6700-open-gate-test 26,
-  a7rv-open-gate-test 7, zve10ii-open-gate-test 12), and the ports of the
-  playback step avdec32 to the ZV-E1 (zve1-open-gate-test 43) and the A7S III
-  (a7siii-open-gate-test 16).
+  a7rv-open-gate-test 7, zve10ii-open-gate-test 12; on the FX2 the places are
+  from fx2-open-gate-test 31, and the routine is the A7C II's, adapted by
+  Arcane Lantern), and the ports of the playback step avdec32 to the ZV-E1
+  (zve1-open-gate-test 43) and the A7S III (a7siii-open-gate-test 16).
 - jeromykovatana: the FX3's playback step avdec32_fx3_v2 (fx3-open-gate-test,
   pull request 22), which those two ports follow. Before it, Athiril found the
   cause of the playback limit for 3:2 clips on the FX3 and Seibeltron made the
@@ -237,6 +238,26 @@ change of one instruction in its place, which the FX2's state here uses
 (zve10ii-open-gate-test, pull request 15).
 Maximapple also found that the menu item did not follow Sony's rule for XAVC
 S 4K while the camera records (this repository, issue 27).
+
+Contributors' changes to this repository's programs. Each keeps the copyright
+in their changes, licensed under GPL-3.0-only as they were contributed; what
+Arcane Lantern added on top of them is its own:
+- alexeiu: the USB engine's answer to a camera that refuses the data part of
+  the model query (crates/engine/src/transport.rs and src/usb/): it clears the
+  halted endpoint, reads the status and asks again while the camera is busy
+  (this repository, pull request 31; run on alexeiu's ZV-E1). Maximapple had
+  found the same fault a day earlier (branch engine-usb-bot-stall).
+- Maximapple (from branches of their copy of this repository): the write error
+  is kept when the clean-up after it fails too (crates/engine/src/step.rs); a
+  limit on the size of a service answer (crates/engine/src/answer.rs); Stop
+  ends a job of the start-up loader between its steps, and the app says when a
+  try's report could not be deleted from the camera
+  (apps/desktop/src-tauri/src/loader.rs); a card file is written, read back and
+  only then put in place of the old one (apps/desktop/src-tauri/src/card.rs);
+  the Setup screen forgets the last camera's run when another one is chosen
+  (apps/desktop/src/pages/SetupPage.tsx); and the extension tool's stricter
+  check of allocations and of code loaded into the coprocessor's memory
+  (tools/alext/lib.mjs).
 
 The Noise Reduction menu (catalogue/features/nr-menu/ and its camera files) is
 Arcane Lantern's own code. SerialDestructor asked for noise reduction control

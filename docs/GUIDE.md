@@ -48,7 +48,7 @@ Install opens for a camera when its own try worked, you marked it working and yo
 
 The install writes the loader's few files to the camera's own storage, with one line that makes the camera load it at start. From then on, at each start with your card in it, the camera applies the card.
 
-How far this has run: the installed loader runs on one Alpha 7 IV since 17 December 2026. On every other body it has passed the whole emulation on that body's own files and has not been reported from a camera. If you install on another body you are among the first, and your report is what moves it on.
+How far this has run: the installed loader runs on one Alpha 7 IV since 17 December 2026 and, by their testers' reports, on an FX30, an FX3 and a ZV-E1. On the other bodies it has passed the whole emulation on that body's own files, and no start of an installed loader has been confirmed from a camera. If you install on one of those you are among the first, and your report is what moves it on.
 
 ## What an installed loader does, and how it goes away
 
@@ -73,6 +73,8 @@ The rules it is built to are in [loader/RULES.md](../loader/RULES.md); how it wo
 
 **It says a module was left out.** A card carries some things twice, once for NTSC and once for PAL (the Open Gate menu is one), and the camera takes the one for its own setting. The other is left out on purpose. Older versions worded this as "applied 9 of 10".
 
+**Install says `/etc/ld.so.preload` exists already.** Something else already starts with your camera: an earlier copy of this loader, or another project's program. The install writes nothing while that file is there, because it never replaces a line it did not write. If it is this loader, press **Remove** first. If it is another project's, take that out with its own tool, then install. A ZV-E1's owner had to do that first (issue 30).
+
 **Open Gate: the picture stays 16:9, or the clip does not open.** Choose the size in stills (photo) mode, then switch to movie. If you chose it while already in movie mode, switch to stills and back before recording. Check the clip on a computer first; playing it in the camera is the next question.
 
 **Can I play open-gate clips in the camera?** It depends on the body and the size. The Open Gate menu now carries the kits' playback steps, and they are in place only while the size is chosen:
@@ -91,7 +93,7 @@ One FX2, one FX30 and one ZV-E1 have played such clips with these steps, applied
 
 **FX3: the camera restarts when I enter Movie with Open Gate chosen.** Known, on a tester's FX3 on PAL (issue 22); the cause is not found yet. Leave the Open Gate item Off on an FX3 for now. Separately, keep SteadyShot on Off or Standard with Open Gate on the FX3, FX3A, FX30 and A7S III: the state is not made for Active (the FX30's kit says so). That is not the cause of the restart: the tester's camera was on Standard. The restart puts the camera back to stock; two in a row inside a minute make an installed loader remove itself, which is what it is for.
 
-**Open gate from the menu shows hot or dead pixels.** The camera's own pixel correction is set up for the 16:9 picture, and in open gate it misses. The kits' step for it (`ddxbase`) is now part of the menu's open gate on the A7 IV, A7C II, A7R V, A7S III, A6700, FX30, ZV-E1 and ZV-E10 II. It has worked over USB on FX30s and a ZV-E1; from the menu it has not run on a camera yet. The FX2, FX3, FX3A, FX6 and A7CR do not have it: their open-gate footage can still show such pixels.
+**Open gate from the menu shows hot or dead pixels.** The camera's own pixel correction is set up for the 16:9 picture, and in open gate it misses. The kits' step for it (`ddxbase`) is now part of the menu's open gate on the A7 IV, A7C II, A7R V, A7S III, A6700, FX2, FX30, ZV-E1 and ZV-E10 II. It has worked over USB on FX30s and a ZV-E1, and seems to on one A7S III; from the menu it has not run on a camera yet. The FX3, FX3A, FX6 and A7CR do not have it: their open-gate footage can still show such pixels.
 
 **Can I turn the movie noise reduction off, and on again?** Yes, with the Noise Reduction menu on the card (13 bodies: every one with an Open Gate menu). Its items are at the end of Movie Settings, on the FX6 at the end of Noise Suppression. The first switches everything; the others switch one part each. Nothing is saved: the power switch keeps your choice, a battery pull brings everything back to On. It has not run on a camera yet.
 

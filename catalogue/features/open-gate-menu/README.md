@@ -24,9 +24,9 @@ every place the block uses in that body's camera application, each checked again
 the body's kit (its default apply's steps, as a state with its own status). `src/menu.c` is one source for every body; a body's
 layout says how its menu code keeps leaves and rows. Each body's modules pass its block cases (`src/emu_block.py`), Sony's own
 menu code of that body run in an emulator with the block (Arcane Lantern's research tools), and the start-up loader's emulation
-with the menu on its card (`loader/emu/`). **What ran on a camera, and what has not:** the A7 IV's `ogmenu_v7` (NTSC; the owner's report, 17 December 2026, loader 1.9) and
-the FX30's first version (NTSC; a tester's report, 22 December 2026, issue 21) worked from the card. **On an FX3 the first version
-failed** (below). Every body but the FX6 has had a new version since, with the steps below; none of the new versions has run on a
+with the menu on its card (`loader/emu/`). **What ran on a camera, and what has not:** the A7 IV's `ogmenu_v7` (NTSC; the owner's report, 17 December 2026, loader 1.9),
+the FX30's first version (NTSC; a tester's report, 22 December 2026, issue 21) and the ZV-E1's first version (NTSC; a tester's report,
+23 December 2026, issue 30) worked from the card. **On an FX3 the first version failed** (below). Every body but the FX6 has had a new version since, with the steps below; none of the new versions has run on a
 camera, so all of them are `emulated`. `ogmenu_v7` stays in this repository's history as the way back on the A7 IV.
 
 | Body | Where the item is | States | Families |
@@ -121,10 +121,19 @@ file puts those two kit steps into a state:
 |---|---|
 | FX30 | testers' FX30s (that kit's issues 46 and 49) |
 | ZV-E1 | its author's camera, 25p: the very bright pixels of a dark clip went from 92 to 0 (that kit's pull request 49) |
-| A7S III, A7 IV, A7C II, A6700, A7R V, ZV-E10 II | emulated only |
+| A7S III | a tester's camera, one body, 3840 x 2560, applied from the Mac kit: "the pixel fix seems to work", with a clip (that kit's issue 31, interlandim) |
+| FX2, A7 IV, A7C II, A6700, A7R V, ZV-E10 II | emulated only |
 
-From the menu the step has not run on any camera. The FX2 and FX3 have a design for it that is not in the
-menu yet (the FX3's waits for issue 22); the A7CR, FX3A and FX6 have none.
+From the menu the step has not run on any camera. The FX3 has a design for it that is not in the menu yet (it waits for issue 22); the
+A7CR, FX3A and FX6 have none.
+
+**The FX2 has its own routine.** The places are those of the FX2 kit's pull request 31 (Maximapple). The routine proposed there takes over
+from 2,408 rows on, which is the normal 16:9 read-out of the 12-megapixel cameras. The FX2 reads 3,958 rows in normal 16:9 movies, so run in
+the FX2's own code that routine acts there as well. The one in the menu keeps the A7C II's conditions, whose rows are the same: only above
+3,958 rows (open gate reads 4,688), only when the stored list was made for another height, never when it is a full-sensor list already. It
+is not a copy of the A7C II's either: the FX2's table key has a sixth byte that the routine must write. In the camera's own code, run in an
+emulator, every marked pixel is found in open gate, NTSC and PAL, in all parts of the picture and all four flips; normal movies, the crop
+mode and stills come out exactly as without it.
 
 **The item now waits in every File Format Sony waits in (issue 27, found by Maximapple).** The item follows the greyed-out state of
 Sony's own Rec Frame Rate, which the camera application keeps as one word per File Format. It read the words of XAVC HS 8K and
