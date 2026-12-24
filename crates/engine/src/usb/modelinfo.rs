@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 alexeiu (contributor; see NOTICE)
 //
 // The command follows Sony-PMCA-RE's SonyExtCmdCamera.getCameraInfo (ma1co, MIT).
 // Sony-PMCA-RE: https://github.com/ma1co/Sony-PMCA-RE, MIT licence, Copyright (c) 2015 ma1co (the licence's text is in
@@ -164,7 +165,18 @@ fn phase(
             };
             (Vec::new(), stalled)
         };
-        match status_or_sense(t)? {
+        let status = match (status_or_sense(t), &stalled) {
+            // Nothing more can be read after the stall: the first error is the one that says what happened.
+            (Err(e), Some(first)) => {
+                say(format!(
+                    "After that error the camera's status could not be read either: {}",
+                    e.text()
+                ));
+                return Err(first.clone());
+            }
+            (status, _) => status?,
+        };
+        match status {
             None => {
                 if let Some(e) = stalled {
                     return Err(e);
@@ -383,5 +395,185 @@ mod tests {
         .unwrap_err();
         assert_eq!(t.cleared, vec![true]);
         assert!(err.text().contains("real failure"));
+    }
+
+    type Reads = std::collections::VecDeque<Result<Vec<u8>, Error>>;
+
+    /// A camera that answers from lists: what each read gives, and what each data-out phase gives (a command block
+    /// always goes out). Past the end of the reads it is gone.
+    #[derive(Default)]
+    struct Listed {
+        reads: Reads,
+        data_out: std::collections::VecDeque<Result<(), Error>>,
+        cleared: Vec<bool>,
+        asked: usize,
+    }
+
+    impl Transport for Listed {
+        fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+            if data.len() == 31 && data.starts_with(b"USBC") {
+                self.asked += usize::from(data[15] == OP_EXT_CMD);
+                return Ok(());
+            }
+            self.data_out.pop_front().unwrap_or(Ok(()))
+        }
+        fn read(&mut self, _max_len: usize) -> Result<Vec<u8>, Error> {
+            self.reads
+                .pop_front()
+                .unwrap_or_else(|| Err(Error::Transport("bulk read: timed out".into())))
+        }
+        fn vendor_out(&mut self, _r: u8, _v: u16, _i: u16) -> Result<(), Error> {
+            unreachable!("the model query makes no vendor request")
+        }
+        fn product_id(&self) -> u16 {
+            0x0E72
+        }
+        fn clear_halt(&mut self, read: bool) -> Result<(), Error> {
+            self.cleared.push(read);
+            Ok(())
+        }
+    }
+
+    fn csw(status: u8) -> Result<Vec<u8>, Error> {
+        let mut c = b"USBS".to_vec();
+        c.resize(12, 0);
+        c.push(status);
+        Ok(c)
+    }
+
+    /// What follows a refused phase: a failed status, then REQUEST SENSE's answer and its status.
+    fn refusal(sense: (u8, u8, u8)) -> [Result<Vec<u8>, Error>; 3] {
+        let mut s = vec![0u8; 18];
+        (s[2], s[12], s[13]) = sense;
+        [csw(1), Ok(s), csw(0)]
+    }
+
+    fn stall() -> Result<Vec<u8>, Error> {
+        Err(Error::Transport("bulk read: ERROR_GEN_FAILURE".into()))
+    }
+
+    fn read_phase(
+        t: &mut dyn Transport,
+        wait: Duration,
+    ) -> (Result<Option<Vec<u8>>, Error>, String) {
+        let mut log = Vec::new();
+        let got = phase(t, true, &mut |l| log.push(l), Instant::now() + wait);
+        (got, log.join("\n"))
+    }
+
+    #[test]
+    fn a_camera_that_refuses_twice_is_asked_a_third_time() {
+        let mut reads = Reads::new();
+        for _ in 0..2 {
+            reads.push_back(stall());
+            reads.extend(refusal(SENSE_BUSY));
+        }
+        reads.extend([Ok(b"model-bytes".to_vec()), csw(0)]);
+        let mut t = Listed {
+            reads,
+            ..Default::default()
+        };
+        let (got, _) = read_phase(&mut t, Duration::from_secs(5));
+        assert_eq!(got, Ok(Some(b"model-bytes".to_vec())));
+        assert_eq!((t.asked, t.cleared), (3, vec![true, true]));
+    }
+
+    #[test]
+    fn a_camera_that_goes_on_refusing_is_given_up_at_the_time_limit() {
+        let mut reads = Reads::new();
+        for _ in 0..200 {
+            reads.push_back(stall());
+            reads.extend(refusal(SENSE_BUSY));
+        }
+        let mut t = Listed {
+            reads,
+            ..Default::default()
+        };
+        let (got, log) = read_phase(&mut t, Duration::from_millis(250));
+        assert_eq!(got, Ok(None));
+        assert!((2..=4).contains(&t.asked), "asked {} times", t.asked);
+        assert!(
+            log.ends_with("The camera is still busy; not asked again"),
+            "{log}"
+        );
+    }
+
+    #[test]
+    fn a_refused_request_clears_the_way_out_and_is_sent_again() {
+        let mut t = Listed {
+            reads: refusal(SENSE_BUSY).into_iter().chain([csw(0)]).collect(),
+            data_out: [Err(Error::Transport("bulk write: stalled".into()))].into(),
+            ..Default::default()
+        };
+        let got = phase(
+            &mut t,
+            false,
+            &mut |_| {},
+            Instant::now() + Duration::from_secs(5),
+        );
+        assert_eq!(got, Ok(Some(Vec::new())));
+        assert_eq!((t.asked, t.cleared), (2, vec![false]));
+    }
+
+    #[test]
+    fn a_camera_without_the_query_is_named_after_a_stall_too() {
+        let mut t = Listed {
+            reads: [stall()]
+                .into_iter()
+                .chain(refusal((0x5, 0x20, 0)))
+                .collect(),
+            ..Default::default()
+        };
+        let (got, _) = read_phase(&mut t, Duration::from_secs(5));
+        let text = got.unwrap_err().text().to_string();
+        assert!(
+            text.contains("refused the model query (sense 0x5 0x20 0x0)"),
+            "{text}"
+        );
+        assert_eq!(t.asked, 1);
+    }
+
+    #[test]
+    fn when_nothing_more_can_be_read_the_first_error_is_kept() {
+        for after in [
+            Err(Error::Transport("bulk read: timed out".into())),
+            Ok(vec![0u8; 13]),
+        ] {
+            let mut t = Listed {
+                reads: [stall(), after].into(),
+                ..Default::default()
+            };
+            let (got, log) = read_phase(&mut t, Duration::from_secs(5));
+            assert_eq!(got, stall().map(Some));
+            assert!(log.contains("could not be read either"), "{log}");
+            assert_eq!(t.asked, 1);
+        }
+    }
+
+    #[test]
+    fn a_connection_that_cannot_clear_a_halt_keeps_the_first_error() {
+        struct Plain(Listed);
+        impl Transport for Plain {
+            fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+                self.0.write(data)
+            }
+            fn read(&mut self, max_len: usize) -> Result<Vec<u8>, Error> {
+                self.0.read(max_len)
+            }
+            fn vendor_out(&mut self, r: u8, v: u16, i: u16) -> Result<(), Error> {
+                self.0.vendor_out(r, v, i)
+            }
+            fn product_id(&self) -> u16 {
+                self.0.product_id()
+            }
+        }
+        let mut t = Plain(Listed {
+            reads: [stall(), csw(0)].into(),
+            ..Default::default()
+        });
+        assert!(t.clear_halt(true).is_err() && t.clear_halt(false).is_err());
+        let (got, _) = read_phase(&mut t, Duration::from_secs(5));
+        assert_eq!(got, stall().map(Some));
+        assert_eq!(t.0.reads.len(), 1, "nothing more is read");
     }
 }

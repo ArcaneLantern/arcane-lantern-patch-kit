@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 //! One step: a helper library, pinned by its SHA-256, written to the camera and run once, in the kits' order.
 //!

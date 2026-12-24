@@ -92,6 +92,18 @@ describe("runOutcomeText", () => {
     expect(stopped("apply", 0).what).toMatch(/You stopped it/);
   });
 
+  it("says a stopped try did not start and a stopped install installed nothing", () => {
+    const stopped = (mode: RunMode, done: number) => runOutcomeText({ code: "STOPPED", mode, message: "Stopped", total: 3, done });
+    expect(stopped("try", 1).what).toBe("You stopped it after 1 of 3 steps, so the try did not start. What was sent lies unused on the camera's RAM disk.");
+    expect(stopped("install", 2).what).toMatch(/after 2 of 3 steps, so nothing was installed/);
+    for (const mode of ["try", "install"] as const) {
+      expect(stopped(mode, 1).tone).toBe("neutral");
+      expect(stopped(mode, 1).next).toMatch(/battery out for 10 seconds/);
+      expect(stopped(mode, 0).what).toBe("You stopped it. Nothing more was sent.");
+      expect(stopped(mode, 0).next).toBeUndefined();
+    }
+  });
+
   it("gives the reason, not the person, when a check stopped the run", () => {
     const t = runOutcomeText({ code: "STOPPED", mode: "verify", message: "step 1 (status): a result file is already on the RAM disk", total: 1 });
     expect(t.tone).toBe("problem");

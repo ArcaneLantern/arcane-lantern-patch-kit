@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 //! One step on the simulated camera, the kits' way: every check before the write, the write, the clean-up, the result,
 //! and every way it must stop without writing.

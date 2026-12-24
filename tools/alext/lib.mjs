@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 /*
  * alext/1: extensions for the Arcane Lantern Patch Kit.

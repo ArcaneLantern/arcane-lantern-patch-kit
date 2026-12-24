@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 alexeiu (contributor; see NOTICE)
 //
 // The structure layout follows libusb-win32's lusb0_usb.h as pyusb's libusb0 backend declares it.
 

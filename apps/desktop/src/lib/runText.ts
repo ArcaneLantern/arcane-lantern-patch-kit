@@ -56,6 +56,14 @@ export function runOutcomeText({
           title: "Stopped before the end",
           what: message.charAt(0).toUpperCase() + message.slice(1),
         };
+      // The loader's try and install put the gate on the RAM disk first; a stop there leaves it lying unused.
+      if (done > 0 && (mode === "try" || mode === "install"))
+        return {
+          tone: "neutral",
+          title: "Stopped",
+          what: `You stopped it after ${done} of ${total} steps, so ${mode === "try" ? "the try did not start" : "nothing was installed"}. What was sent lies unused on the camera's RAM disk.`,
+          next: "Start it again when you like. To clear what was sent, take the battery out for 10 seconds.",
+        };
       return {
         tone: "neutral",
         title: "Stopped",

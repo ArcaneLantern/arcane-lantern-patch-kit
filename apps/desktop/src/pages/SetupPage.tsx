@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 // The start-up loader in three steps: your camera, try it in RAM, install. It is the whole of the Setup edition and a
 // screen of the full app. The rule for Install is the owner's (loader/RULES.md section 5, lib/setup.ts): it opens on a

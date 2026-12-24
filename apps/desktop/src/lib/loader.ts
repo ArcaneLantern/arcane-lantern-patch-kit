@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 // The start-up loader's jobs as the screens run them: their steps (the libraries the core sends, in order, one service
 // session each: src-tauri/src/loader.rs), what the status library's report says, and the runner that calls the core.
@@ -194,8 +195,8 @@ interface Core {
 const TAURI_CORE: Core = { invoke: (cmd, args) => tauriInvoke(cmd, args), channel: () => new Channel<LoaderEvent>() };
 
 /**
- * A runner (store/run.ts) that runs one loader job through the core and turns its events into the run screen's. A
- * session on the camera is never cut off halfway: Stop is noted, and the session ends first.
+ * A runner (store/run.ts) that runs one loader job through the core and turns its events into the run screen's. A step
+ * on the camera is never cut off halfway: Stop goes to the core, which ends the session after the step in hand.
  */
 /** A report from the camera, into the run's log: a header line, then its lines as they are, indented. */
 function logReport(log: (line: string) => void, what: string, report: string) {
@@ -211,7 +212,7 @@ export function loaderRunner(req: LoaderRequest, onOutcome?: (o: LoaderOutcome) 
     signal.addEventListener(
       "abort",
       () => {
-        log("Stop asked: the session on the camera ends first; nothing after it is sent.");
+        log("Stop asked: the step in hand ends first; nothing after it is sent.");
         if (req.job !== "fetch") void invoke("loader_cancel", {}).catch(() => {});
       },
       { once: true },

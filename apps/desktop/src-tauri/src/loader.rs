@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 //! The start-up loader's steps on a camera, through the engine (crates/engine): read its status, run the probe, a RAM-only
 //! try (the two put steps and the starter, in one service session), read the try's report back afterwards, install and
@@ -32,6 +33,7 @@ use alpk_engine::{auth::KeySource, Error, Transport};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One of the loader's jobs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -513,13 +515,27 @@ pub fn run_prepared(
     run_prepared_with_cancel(t, keys, p, None, emit)
 }
 
+/// The message of a job the person stopped: the interface (src/lib/runText.ts) takes this one word as their own stop, and
+/// any other text as a reason of the app's or the camera's.
+const STOPPED_BY_PERSON: &str = "Stopped";
+
+fn stop_asked(cancel: Option<&AtomicBool>) -> bool {
+    cancel.is_some_and(|c| c.load(Ordering::SeqCst))
+}
+
+/// [`run_prepared`], ended by the person's Stop: before the session nothing is sent at all; in it, the step in hand ends
+/// first and nothing after it is sent. The only steps with one after them are the two that put the gate on the camera's
+/// RAM disk, so a stopped job has written nothing to flash and started nothing.
 fn run_prepared_with_cancel(
     t: &mut dyn Transport,
     keys: &dyn KeySource,
     p: &Prepared,
-    cancel: Option<&std::sync::atomic::AtomicBool>,
+    cancel: Option<&AtomicBool>,
     emit: &dyn Fn(LoaderEvent),
 ) -> LoaderOutcome {
+    if stop_asked(cancel) {
+        return LoaderOutcome::refused("STOPPED", STOPPED_BY_PERSON);
+    }
     let opts = StepOptions {
         expect_deviceinfo: p.known.clone(),
         ..Default::default()
@@ -531,17 +547,10 @@ fn run_prepared_with_cancel(
         text: p.plan[0].name.clone(),
     });
     let mut judged = 0;
+    let mut stopped_after = None;
     let mut judge_step = |n: usize, item: &PlanItem, r: &StepReport| {
         judged = n;
-        let mut v = judge(p.job, &item.name, r);
-        if matches!(v, Verdict::Done(_))
-            && n < count
-            && cancel.is_some_and(|c| c.load(std::sync::atomic::Ordering::SeqCst))
-        {
-            v = Verdict::Stop(
-                "Stopped after this step, as asked. Nothing after it was sent.".into(),
-            );
-        }
+        let v = judge(p.job, &item.name, r);
         let (state, said) = match &v {
             Verdict::Done(t) => ("done", t.clone()),
             Verdict::Soft(t) | Verdict::Stop(t) => ("failed", t.clone()),
@@ -552,6 +561,10 @@ fn run_prepared_with_cancel(
             text: said,
         });
         if matches!(v, Verdict::Done(_)) && n < count {
+            if stop_asked(cancel) {
+                stopped_after = Some(n);
+                return Verdict::Stop("done, and stopped there, as asked".into());
+            }
             emit(LoaderEvent::Step {
                 index: n,
                 state: "running",
@@ -576,7 +589,18 @@ fn run_prepared_with_cancel(
     for line in &r.log {
         emit(LoaderEvent::Log { line: line.clone() });
     }
-    outcome(p.job, &p.plan, r)
+    let mut o = outcome(p.job, &p.plan, r);
+    if let Some(n) = stopped_after {
+        // The person's own stop, not a refusal: step n was done, and nothing after it was sent.
+        o.code = "STOPPED";
+        o.message = STOPPED_BY_PERSON.into();
+        o.done = n;
+        o.failed_at = None;
+        if let Some(s) = o.steps.last_mut() {
+            s.ok = true;
+        }
+    }
+    o
 }
 
 /// The RAM-only try's report, read back in a session on a camera already in service mode. No library is sent.
@@ -755,11 +779,13 @@ fn none_found(between: &[alpk_engine::usb::Between]) -> Refusal {
 }
 
 /// The one camera, switched to service mode and opened. In Mass Storage its model is asked first and must be `model`, or
-/// one of `names` ([`model_check`]: a camera that answers only busy is named by its USB descriptor).
+/// one of `names` ([`model_check`]: a camera that answers only busy is named by its USB descriptor). A Stop asked by then
+/// leaves the camera in Mass Storage.
 pub fn open_service(
     model: &str,
     names: &[String],
     writes: bool,
+    cancel: Option<&AtomicBool>,
     emit: &dyn Fn(LoaderEvent),
 ) -> Result<Box<dyn Transport>, Refusal> {
     use alpk_engine::usb::{self, Access, Mode};
@@ -795,6 +821,9 @@ pub fn open_service(
             ModelAnswer::Busy => None,
         };
         let line = model_check(queried, found.product.as_deref(), model, names, writes)?;
+        if stop_asked(cancel) {
+            return Err(refusal("STOPPED", STOPPED_BY_PERSON));
+        }
         emit(LoaderEvent::Log { line });
         usb::switch_to_service(t.as_mut()).map_err(stopped)?;
         drop(t);
@@ -833,9 +862,9 @@ pub struct LoaderRequest {
     pub app_pid: Option<u32>,
 }
 
-/// Shared cancellation flag toggled by `loader_cancel` and checked between plan steps.
+/// The person's Stop, set by `loader_cancel` and read before the camera is switched and between a job's steps.
 #[derive(Clone, Default)]
-pub struct CancelFlag(pub std::sync::Arc<std::sync::atomic::AtomicBool>);
+pub struct CancelFlag(pub std::sync::Arc<AtomicBool>);
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -892,7 +921,7 @@ fn ready(app: &tauri::AppHandle, card_key: Option<&str>) -> Result<Ready, Refusa
 fn job_on_camera(
     app: &tauri::AppHandle,
     request: &LoaderRequest,
-    cancel: &std::sync::atomic::AtomicBool,
+    cancel: &AtomicBool,
     emit: &dyn Fn(LoaderEvent),
 ) -> Result<LoaderOutcome, Refusal> {
     let r = ready(app, request.card_key.as_deref())?;
@@ -938,9 +967,16 @@ fn job_on_camera(
         &p.model,
         names_of(r.cat, &p.model, &p.firmware),
         p.job.writes(),
+        Some(cancel),
         emit,
     )?;
-    Ok(run_prepared_with_cancel(t.as_mut(), &r.keys, &p, Some(cancel), emit))
+    Ok(run_prepared_with_cancel(
+        t.as_mut(),
+        &r.keys,
+        &p,
+        Some(cancel),
+        emit,
+    ))
 }
 
 fn fetch_on_camera(
@@ -962,6 +998,7 @@ fn fetch_on_camera(
         &request.model,
         names_of(r.cat, &request.model, &request.firmware),
         false,
+        None,
         emit,
     )?;
     let mut o = fetch_prepared(t.as_mut(), &r.keys, starter, &known, emit);
@@ -1006,10 +1043,11 @@ fn fetch_on_camera(
     Ok(o)
 }
 
-/// Ask the running loader job to stop after the step currently talking to the camera finishes.
+/// Ask the running loader job to stop: the step talking to the camera ends first. With no job running it does nothing, as
+/// the next `loader_run` clears it.
 #[tauri::command]
 pub fn loader_cancel(cancel: tauri::State<'_, CancelFlag>) {
-    cancel.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    cancel.0.store(true, Ordering::SeqCst);
 }
 
 /// One of the loader's jobs on the connected camera. The interface asks the person first for every job that writes.
@@ -1021,7 +1059,7 @@ pub async fn loader_run(
     on_event: tauri::ipc::Channel<LoaderEvent>,
 ) -> Result<LoaderOutcome, String> {
     let flag = cancel.0.clone();
-    flag.store(false, std::sync::atomic::Ordering::SeqCst);
+    flag.store(false, Ordering::SeqCst);
     tauri::async_runtime::spawn_blocking(move || {
         let emit = |e: LoaderEvent| {
             let _ = on_event.send(e);
@@ -1054,8 +1092,8 @@ pub async fn loader_fetch(
 mod tests {
     use super::*;
     use alpk_bundle::key::KEY_FIELD_MARK;
-    use alpk_engine::guard;
     use alpk_engine::sim::{HashKind, SimCamera, TestKeys};
+    use alpk_engine::{auth, guard};
     use std::cell::RefCell;
 
     const MODEL: &str = "ILCE-7M4";
@@ -1799,8 +1837,11 @@ mod tests {
             }
         }
         let mut inner = SimCamera::new(0x0336, HashKind::Sha256);
-        let gate = "algate 1.9 build x: the gate of ArcaneLantern Boot 1.9, RAM-ONLY\napplied 9 of 10\n";
-        inner.files.insert(guard::RESULT_PATH.to_vec(), report(gate));
+        let gate =
+            "algate 1.9 build x: the gate of ArcaneLantern Boot 1.9, RAM-ONLY\napplied 9 of 10\n";
+        inner
+            .files
+            .insert(guard::RESULT_PATH.to_vec(), report(gate));
         let mut t = NoDeleteResult(inner);
         let o = fetch_prepared(&mut t, &TestKeys::made_up(), starter, &known, &|_| {});
         assert!(o.ok && o.final_report);
@@ -1816,17 +1857,116 @@ mod tests {
         );
     }
 
+    /// The two jobs of more than one step, with what their steps end with.
+    fn long_jobs() -> [(Prepared, [&'static str; 3]); 2] {
+        let put = [
+            "DONE: part 1 of 2 is on the RAM disk (1 bytes)\n",
+            "DONE: the gate is on the RAM disk (2 bytes)\n",
+        ];
+        [
+            (Job::Try, false, None, "start SPAWNED\n"),
+            (
+                Job::Install,
+                true,
+                Some(514),
+                "DONE: ArcaneLantern Boot 1.9 is installed\n",
+            ),
+        ]
+        .map(|(job, installs, pid, last)| {
+            let p = prepare(
+                job,
+                MODEL,
+                FW,
+                Some(KEY),
+                pid,
+                &installable(),
+                &index(installs),
+                &Made,
+            )
+            .unwrap();
+            (p, [put[0], put[1], last])
+        })
+    }
+
+    /// The job run on `c`, with Stop pressed while step `at` (from 0) runs.
+    fn run_stopped_at(
+        p: &Prepared,
+        c: &mut SimCamera,
+        at: usize,
+    ) -> (LoaderOutcome, Vec<LoaderEvent>) {
+        let cancel = AtomicBool::new(false);
+        let events = RefCell::new(Vec::new());
+        let emit = |e: LoaderEvent| {
+            if matches!(&e, LoaderEvent::Step { index, state: "running", .. } if *index == at) {
+                cancel.store(true, Ordering::SeqCst);
+            }
+            events.borrow_mut().push(e);
+        };
+        let o = run_prepared_with_cancel(c, &TestKeys::made_up(), p, Some(&cancel), &emit);
+        (o, events.into_inner())
+    }
+
     #[test]
-    fn run_prepared_with_cancel_stops_before_next_step() {
-        let p = prepare(Job::Try, MODEL, FW, Some(KEY), None, &installable(), &index(false), &Made).unwrap();
-        let mut c = SimCamera::new(0x0336, HashKind::Sha256);
-        c.result_text = report("DONE: part 1 of 2 is on the RAM disk\n");
-        let cancel = std::sync::atomic::AtomicBool::new(true);
-        let o = run_prepared_with_cancel(&mut c, &TestKeys::made_up(), &p, Some(&cancel), &|_| {});
-        assert!(!o.ok);
-        assert_eq!(o.done, 0);
-        assert_eq!(o.steps.len(), 1, "must stop after step 1 without sending step 2");
-        assert!(o.message.contains("Stopped after this step"), "{}", o.message);
+    fn a_stop_between_two_steps_keeps_what_was_done_and_sends_no_more() {
+        for (p, reports) in long_jobs() {
+            for at in 0..2 {
+                let mut c = camera(&p, &reports);
+                let (o, events) = run_stopped_at(&p, &mut c, at);
+                assert_eq!(
+                    (o.ok, o.code, o.message.as_str(), o.done, o.failed_at),
+                    (false, "STOPPED", "Stopped", at + 1, None),
+                    "{:?}",
+                    p.job
+                );
+                assert_eq!(c.loads as usize, at + 1);
+                assert!(
+                    o.steps.len() == at + 1 && o.steps.iter().all(|s| s.ok && s.report.is_some())
+                );
+                // The step in hand is shown as done, and the next one never starts.
+                assert_eq!(steps_of(&events).last(), Some(&(at, "done")));
+                // The session ended as every other does: library and result deleted, unmounted, logged out.
+                assert!(
+                    !c.files.contains_key(guard::LIB_PATH)
+                        && !c.files.contains_key(guard::RESULT_PATH)
+                );
+                assert!(!c.mounted);
+                assert_eq!(c.vendor, vec![auth::START, auth::STOP]);
+                assert!(events.iter().any(|e| matches!(e, LoaderEvent::Log { line } if line.contains("stopped there, as asked"))));
+            }
+        }
+    }
+
+    #[test]
+    fn a_stop_before_the_session_sends_nothing() {
+        for (p, reports) in long_jobs() {
+            let mut c = camera(&p, &reports);
+            let cancel = AtomicBool::new(true);
+            let o =
+                run_prepared_with_cancel(&mut c, &TestKeys::made_up(), &p, Some(&cancel), &|e| {
+                    panic!("nothing runs: {e:?}")
+                });
+            assert_eq!(
+                (o.ok, o.code, o.message.as_str(), o.done, o.failed_at),
+                (false, "STOPPED", "Stopped", 0, None)
+            );
+            assert!(o.steps.is_empty() && c.vendor.is_empty() && c.received.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_stop_during_the_last_step_or_a_refused_one_changes_nothing() {
+        for (p, reports) in long_jobs() {
+            let mut c = camera(&p, &reports);
+            let (o, _) = run_stopped_at(&p, &mut c, 2);
+            assert_eq!((o.ok, o.code, o.done), (true, "OK", 3), "{o:?}");
+            let mut c = camera(&p, &["NOT DONE: no room\n", reports[1], reports[2]]);
+            let (o, _) = run_stopped_at(&p, &mut c, 0);
+            assert_eq!(
+                (o.ok, o.code, o.failed_at, c.loads),
+                (false, "STEP_REFUSED", Some(0), 1)
+            );
+            assert!(o.message.contains("NOT DONE: no room"), "{}", o.message);
+        }
     }
 
     #[test]
