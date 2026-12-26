@@ -114,6 +114,18 @@ pub fn result_complete(data: &[u8]) -> bool {
     text.parse::<usize>().ok() == Some(line_start + MARK.len())
 }
 
+/// How a result ends, for the log. Some of the kits' read libraries close with a bare "== done" line, which carries no byte count: such a
+/// result is not called complete, since nothing says how long it should be, but it was not cut off before its last line either.
+pub fn result_ending(data: &[u8]) -> &'static str {
+    if result_complete(data) {
+        "complete"
+    } else if data == b"== done\n" || data.ends_with(b"\n== done\n") {
+        "ends with \"== done\" without a byte count, so its length was not checked"
+    } else {
+        "NOT complete (no correct \"== done\" line at the end)"
+    }
+}
+
 /// Delete the library and confirm it is gone. Never stops the step: the answer is recorded.
 pub(crate) fn remove_library(s: &mut Service, r: &mut StepReport) -> Result<bool, Error> {
     s.select(guard::LIB_PATH)?;
@@ -260,11 +272,7 @@ pub(crate) fn step(s: &mut Service, opts: &StepOptions, r: &mut StepReport) -> R
         "Result: {} bytes, SHA-256 {}, {}",
         result.len(),
         sha256_hex(&result),
-        if r.result_complete {
-            "complete"
-        } else {
-            "NOT complete (no correct \"== done\" line at the end)"
-        }
+        result_ending(&result)
     ));
     r.result = Some(result);
     if !opts.keep_result {

@@ -119,6 +119,22 @@ describe("runOutcomeText", () => {
     expect(t.next).not.toContain("cable carries data");
   });
 
+  it("never tells the person to clear the log that a reading is about", () => {
+    const every = (["OK", "STOPPED", "NO_CAMERA", "CAMERA_BETWEEN", "STEP_REFUSED"] as const).flatMap((code) =>
+      ["", "Stopped", "the camera's copy function failed"].flatMap((message) =>
+        [0, 1].flatMap((done) => [undefined, 0].map((failedAt) => ({ code, t: runOutcomeText({ code, mode: "read-log", message, done, failedAt, total: 1 }) }))),
+      ),
+    );
+    for (const { code, t } of every) {
+      expect(`${t.title} ${t.what} ${t.next}`, code).not.toMatch(/cold boot|10 seconds|dial|cable, then/i);
+      if (code === "NO_CAMERA" || code === "STEP_REFUSED") expect(t.next, code).toMatch(/do not switch the camera off, and leave the battery in/);
+    }
+    const t = text("STEP_REFUSED", "read-log", { failedAt: 0 });
+    expect([t.tone, t.title, t.what]).toEqual(["problem", "The log was not read", "Raw message"]);
+    // The person's own Stop is no problem.
+    expect(runOutcomeText({ code: "STOPPED", mode: "read-log", message: "Stopped", total: 1 }).tone).toBe("neutral");
+  });
+
   it("talks about the board, not the camera, when flashing", () => {
     expect(text("NO_CAMERA", "flash").title).toBe("No board found");
   });

@@ -7,7 +7,9 @@
 
 use alpk_engine::guard::{self, sha256_hex, Library};
 use alpk_engine::sim::{HashKind, SimCamera, TestKeys};
-use alpk_engine::step::{result_complete, run_session, Known, StepOptions, StepReport};
+use alpk_engine::step::{
+    result_complete, result_ending, run_session, Known, StepOptions, StepReport,
+};
 use alpk_engine::Error;
 
 fn lib() -> Library {
@@ -46,6 +48,24 @@ fn the_done_line_is_checked_as_the_kits_do() {
     assert!(result_complete(
         b"== done, bytes written before this line: 41\n"
     ));
+}
+
+/// The FX3 kit's read library (fx3read.c) ends with "== done" alone. Its result was saved whole, and the log called it NOT complete.
+#[test]
+fn a_done_line_without_a_count_is_neither_complete_nor_cut_off() {
+    let bare = b"fx3read 1\n== done\n";
+    assert!(!result_complete(bare));
+    assert!(result_ending(bare).starts_with("ends with \"== done\" without a byte count"));
+    assert_eq!(result_ending(RESULT), "complete");
+    for cut in [
+        &b"fx3read 1\n== don"[..],
+        b"fx3read 1\n== done",
+        b"fx3read 1\nnot == done\n",
+        b"fx3read 1\n== done, bytes written before this line: 7\n",
+        b"",
+    ] {
+        assert!(result_ending(cut).starts_with("NOT complete"));
+    }
 }
 
 #[test]

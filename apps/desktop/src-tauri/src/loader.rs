@@ -439,6 +439,8 @@ pub struct LoaderOutcome {
     pub final_report: bool,
     /// A fetch of the final report: what it says of the try (src/trial.rs).
     pub verdict: Option<crate::trial::TryVerdict>,
+    /// "Why did the camera restart?": what the image processor's log says (src/keptlog.rs).
+    pub restart: Option<crate::keptlog::Reading>,
 }
 
 impl LoaderOutcome {
@@ -501,6 +503,7 @@ fn outcome(job: Job, plan: &[PlanItem], r: PlanReport) -> LoaderOutcome {
         report: None,
         final_report: false,
         verdict: None,
+        restart: None,
     }
 }
 
@@ -645,6 +648,7 @@ pub fn fetch_prepared(
         log: r.log,
         steps: Vec::new(),
         verdict: None,
+        restart: None,
     }
 }
 
@@ -693,7 +697,7 @@ pub struct Refusal {
     pub message: String,
 }
 
-fn refusal(code: &'static str, message: impl Into<String>) -> Refusal {
+pub fn refusal(code: &'static str, message: impl Into<String>) -> Refusal {
     Refusal {
         code,
         message: message.into(),
@@ -758,7 +762,7 @@ fn model_check(
 }
 
 /// Every name the catalogue's firmware files give this body and firmware (empty: only its model).
-fn names_of<'a>(cat: &'a Catalogue, model: &str, firmware: &str) -> &'a [String] {
+pub fn names_of<'a>(cat: &'a Catalogue, model: &str, firmware: &str) -> &'a [String] {
     cat.firmware(model, firmware)
         .map(|f| f.names.as_slice())
         .unwrap_or(&[])

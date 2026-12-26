@@ -6,12 +6,14 @@
 // session each: src-tauri/src/loader.rs), what the status library's report says, and the runner that calls the core.
 
 import { Channel, invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { restartAnswer, restartFacts, type RestartReading } from "@/lib/keptlog";
 import type { TryVerdict } from "@/lib/setup";
 import type { RunMode } from "@/stubs/runs";
 import type { RunCode, RunEvent, RunStep } from "@/stubs/types";
 
-/** A loader job: the core's five, and the read-back of a RAM-only try's report. */
-export type LoaderJob = "status" | "probe" | "try" | "install" | "remove" | "fetch";
+/** A loader job: the core's five, the read-back of a RAM-only try's report, and "Why did the camera restart?", which is no
+ *  part of the loader but runs the same way (src-tauri/src/keptlog.rs). */
+export type LoaderJob = "status" | "probe" | "try" | "install" | "remove" | "fetch" | "restart";
 
 /** The steps of each job, as the core sends them (the names are the core's step names). */
 export const LOADER_STEPS: Record<LoaderJob, RunStep[]> = {
@@ -29,6 +31,7 @@ export const LOADER_STEPS: Record<LoaderJob, RunStep[]> = {
   ],
   remove: [{ id: "remove", label: "Remove the load line and the loader's folder", detail: "the next start is stock" }],
   fetch: [{ id: "read", label: "Read the try's report", detail: "writes nothing" }],
+  restart: [{ id: "read the log", label: "Read the log the image processor keeps", detail: "changes nothing" }],
 };
 
 /** The run screen's kind of run for each job. */
@@ -39,6 +42,7 @@ export const LOADER_MODE: Record<LoaderJob, RunMode> = {
   install: "install",
   remove: "remove",
   fetch: "verify",
+  restart: "read-log",
 };
 
 /** It writes to the camera beyond the session's own library and result: the person is asked first. */
@@ -72,6 +76,8 @@ export interface LoaderOutcome {
   finalReport: boolean;
   /** A fetch of the final report: what it says of the try (src-tauri/src/trial.rs). */
   verdict?: TryVerdict | null;
+  /** "Why did the camera restart?": what the image processor's log says. The log is in it for the person's own save. */
+  restart?: RestartReading | null;
 }
 
 /** The report the person is shown after a job: the last step's own report, or a fetch's. */
@@ -226,14 +232,19 @@ export function loaderRunner(req: LoaderRequest, onOutcome?: (o: LoaderOutcome) 
       const o =
         req.job === "fetch"
           ? await invoke<LoaderOutcome>("loader_fetch", { request, onEvent: ch })
-          : await invoke<LoaderOutcome>("loader_run", { request: { ...request, ...link, job: req.job }, onEvent: ch });
+          : req.job === "restart"
+            ? await invoke<LoaderOutcome>("keptlog_read", { request: { model: req.model, firmware: req.firmware }, onEvent: ch })
+            : await invoke<LoaderOutcome>("loader_run", { request: { ...request, ...link, job: req.job }, onEvent: ch });
       onOutcome?.(o);
       // The camera's reports go into the run's log, so the journal and a report the person makes keep them.
       for (const [i, s] of o.steps.entries()) if (s.report) logReport(log, `step ${i + 1} (${s.name})`, s.report);
       if (o.report) logReport(log, o.finalReport ? "the try (final)" : "the try (so far)", o.report);
       if (o.verdict) log(`The try ${o.verdict.worked ? "worked" : "did not count as worked"}: ${o.verdict.why}`);
-      log(o.message);
-      onEvent({ kind: "done", ok: o.ok, code: o.code, message: o.message, failedAt: o.failedAt ?? undefined, done: o.done });
+      // The facts of the image processor's log go there too, never the log itself; the run window says the answer.
+      if (o.restart) log(restartFacts(o.restart, new Date()));
+      const message = o.restart ? restartAnswer(o.restart).title : o.message;
+      log(message);
+      onEvent({ kind: "done", ok: o.ok, code: o.code, message, failedAt: o.failedAt ?? undefined, done: o.done });
     } catch (e) {
       log(String(e));
       onEvent({ kind: "done", ok: false, code: "STOPPED", message: String(e), done: 0 });
