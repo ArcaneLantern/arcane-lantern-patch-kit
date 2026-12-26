@@ -462,7 +462,9 @@ def run_rules(alltrace, stock_r):
                           ("ctr a file", lambda: (shutil.rmtree(SYS / "etc/alboot/ctr"), (SYS / "etc/alboot/ctr").write_bytes(b""))),
                           ("try.1 a folder", lambda: (SYS / "etc/alboot/ctr/try.1").mkdir()),
                           ("nocard a folder", lambda: (SYS / "etc/alboot/ctr/nocard").mkdir()),
-                          ("try.1 not empty", lambda: (SYS / "etc/alboot/ctr/try.1").write_bytes(b"2"))):
+                          ("try.1 not empty", lambda: (SYS / "etc/alboot/ctr/try.1").write_bytes(b"2")),
+                          ("try.2 without try.1", lambda: (SYS / "etc/alboot/ctr/try.2").write_bytes(b"")),
+                          ("unexpected file in ctr", lambda: (SYS / "etc/alboot/ctr/stray").write_bytes(b""))):
         must_install()
         E.battery_pull()
         damage()
@@ -471,6 +473,55 @@ def run_rules(alltrace, stock_r):
         ok("REMOVAL" in s["report"] and s["installed"] == (False, False), "Rule C: a damaged counter (%s): REMOVED" % label)
         E.battery_pull()
         uninstall()                                                         # a folder left in ctr is the uninstall's to take
+
+    # Rule C (issue 24): clear try.2 before try.1 so a power cut between the two deletions leaves try.1 (1 failed start), never try.2 alone.
+    must_install()
+    E.battery_pull()
+    (SYS / "etc/alboot/ctr/try.1").write_bytes(b"")
+    s = start("main")
+    alltrace += s["trace"]
+    unlinks = [f.get("path", "") for _, prog, ev, f in s["trace"] if prog.endswith("al.gate") and ev == "unlink"]
+    u2 = next((i for i, p in enumerate(unlinks) if p == "try.2"), None)
+    u1 = next((i for i, p in enumerate(unlinks) if p == "try.1"), None)
+    ok("try note taken: try.2" in s["report"] and "try notes cleared" in s["report"] and s["ctr"] == [] and s["installed"] == (True, True)
+       and u2 is not None and u1 is not None and u2 < u1,
+       "Rule C: good start with try.1 present clears try.2 before try.1 (order %s, %s); cut between leaves try.1 alone" % (u2, u1))
+
+    # Rule C (issue 23): a try note that cannot be created at cold start removes the loader instead of applying without a note.
+    must_install()
+    E.battery_pull()
+
+    def ro_before_note():
+        end = time.time() + 180
+        while time.time() < end and "Rule A: a card is there" not in report():
+            time.sleep(0.05)
+        E.umount_etc()
+        E.mount_etc(ro=True)
+    s = start("main", during=ro_before_note)
+    alltrace += s["trace"]
+    E.umount_etc()
+    E.mount_etc(ro=False)
+    ok("the try note could not be made (Rule C)" in s["report"] and "INJECT" not in s["report"],
+       "Rule C: try note cannot be created at cold start: removal attempted, nothing applied")
+    E.battery_pull()
+    uninstall()
+
+    # Rule C (issue 23): a try note that cannot be created at switch-on (wake) removes the loader instead of skipping putback silently.
+    must_install()
+    s = start("wake", stays=True)
+    alltrace += s["trace"]
+    E.umount_etc()
+    E.mount_etc(ro=True)
+    I.power_switch()
+    I.wait_for(lambda: not gates() or "the try note could not be made (Rule C)" in report(), 120)
+    rep = report()
+    alltrace += E.traces()
+    E.umount_etc()
+    E.mount_etc(ro=False)
+    ok("the try note could not be made (Rule C)" in rep,
+       "Rule C: try note cannot be created at switch-on (wake): removal attempted, nothing put back")
+    E.battery_pull()
+    uninstall()
 
     must_install()
 
