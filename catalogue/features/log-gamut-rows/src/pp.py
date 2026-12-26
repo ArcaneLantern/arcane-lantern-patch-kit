@@ -24,20 +24,21 @@ The rows' words come from tables.py, made from the body's own tables.
     python catalogue/features/log-gamut-rows/src/pp.py consts BODY --firmware DIR --out consts.h
     python catalogue/features/log-gamut-rows/src/pp.py build BODY --firmware DIR --out inputs.json
 
-BODY is a file of bodies/ (e.g. bodies/ILCE-7M4-6.02.toml). Building needs zig cc (the ziglang package; AL_ZIG_PYTHON names another
-Python that has it) and the loader's converters (loader/tools).
+BODY is a file of bodies/ (e.g. bodies/ILCE-7M4-6.02.toml). Building needs numpy, capstone, zig cc (the ziglang package;
+AL_ZIG_PYTHON names another Python that has it) and the loader's converters (loader/tools). The rest, and the unit tests, need Python alone.
 """
 
 import argparse
+import array
+import functools
 import hashlib
 import os
+import re
 import struct
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-
-import numpy as np
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
@@ -47,7 +48,6 @@ sys.path.insert(0, str(REPO / "loader" / "tools"))
 sys.path.insert(0, str(REPO / "catalogue" / "features" / "open-gate-menu" / "src"))
 import catalib  # noqa: E402
 import steps  # noqa: E402
-import tables as T  # noqa: E402
 
 CP_BASE = 0x108000                                     # cpapp-b.bin's load address in the coprocessor's memory
 CP_LO, CP_HI = 0x108000, 0x10000000                    # what the block may read or write there
@@ -200,31 +200,33 @@ def relocs(app):
 
 
 def branches(files):
-    """Every b / bl of the first segment: (places, targets)."""
-    w = np.frombuffer(files.app[:files.seg0_end - files.seg0_end % 4], dtype="<u4")
-    pc = np.arange(len(w), dtype=np.int64) * 4
-    isb = (w >> 26 == 0x25) | (w >> 26 == 0x05)
-    imm = (w & 0x3FFFFFF).astype(np.int64)
-    imm = np.where(imm & (1 << 25), imm - (1 << 26), imm)
-    return pc[isb], (pc + 4 * imm)[isb], w
+    """Every b / bl of the first segment, in order: (places, targets), and the segment's words."""
+    return code_branches(bytes(files.app[:files.seg0_end & ~3]))
+
+
+@functools.lru_cache(maxsize=1)                        # a dozen checks of one body ask for the same lists
+def code_branches(code):
+    w = array.array("I", code)
+    if sys.byteorder != "little":
+        w.byteswap()
+    pcs, tgts = array.array("q"), array.array("q")
+    for m in re.finditer(rb"[\x14-\x17\x94-\x97]", code[3::4]):      # by each word's top byte: b, bl
+        i = m.start()
+        imm = w[i] & 0x3FFFFFF
+        pcs.append(4 * i)
+        tgts.append(4 * (i + imm - ((imm & 1 << 25) << 1)))
+    return pcs, tgts, w
 
 
 def slot_readers(files, w, slot):
     """Every adrp + ldr pair of the first segment that loads the pointer at `slot`."""
-    pc = np.arange(len(w), dtype=np.int64) * 4
-    adrp = (w & 0x9F000000) == 0x90000000
-    imm = ((w >> 29) & 3).astype(np.int64) | (((w >> 5) & 0x7FFFF).astype(np.int64) << 2)
-    imm = np.where(imm & (1 << 20), imm - (1 << 21), imm)
-    page = (pc & ~0xFFF) + (imm << 12)
     out = []
-    for i in np.nonzero(adrp & (page == (slot & ~0xFFF)))[0]:
-        rd = int(w[i]) & 31
-        for k in range(1, 6):
-            if i + k >= len(w):
-                break
-            w2 = int(w[i + k])
-            if (w2 & 0xFFC00000) == 0xF9400000 and ((w2 >> 10) & 0xFFF) * 8 == slot & 0xFFF and ((w2 >> 5) & 31) == rd:
-                out.append(int(pc[i]))
+    for m in re.finditer(rb"[\x90\xb0\xd0\xf0]", files.app[3:4 * len(w):4]):      # by each word's top byte: adrp
+        i = m.start()
+        imm = w[i] >> 29 & 3 | (w[i] >> 5 & 0x7FFFF) << 2
+        if (4 * i & ~0xFFF) + ((imm - ((imm & 1 << 20) << 1)) << 12) == slot & ~0xFFF:
+            out += [4 * i for w2 in w[i + 1:i + 6]
+                    if w2 & 0xFFC00000 == 0xF9400000 and (w2 >> 10 & 0xFFF) * 8 == slot & 0xFFF and w2 >> 5 & 31 == w[i] & 31]
     return out
 
 
@@ -342,7 +344,7 @@ def free_head(F, s, what, avoid=(16, 17, 30)):
     """The first four instructions of a function the block enters after them: no branch into its first 16 bytes, and none of the four
     reads the pc or a register of `avoid` (x16 / x17 / x30). Returns them."""
     _pcs, tgts, _w = branches(F)
-    need(not np.any((tgts > s) & (tgts < s + 16)), "a branch into %s's first 16 bytes" % what)
+    need(not any(s < t < s + 16 for t in tgts), "a branch into %s's first 16 bytes" % what)
     for p in range(max(0, s - 0x100000), min(F.seg0_end - 4, s + 0x100000), 4):
         x = F.u32(p)
         if (x & 0xFF000010) == 0x54000000 or (x & 0x7E000000) == 0x34000000:
@@ -381,7 +383,7 @@ def mode_end(F, relative):
     need(w[:4] == [0xA9BE7BFD, 0x910003FD, 0xF9000BF3, 0xAA0003F3] and w[4] >> 26 == 0x25 and bl_target(F, gone + 16) == end
          and w[5:8] == [0xAA1303E0, 0xF9400BF3, 0xA8C27BFD] and w[8] & 0xFFE0001F == 0xD2800001 and w[9] & 0xFFE0001F == 0xF2A00001
          and w[10] >> 26 == 0x05, "the function that deletes a mode change step is not of the known form")
-    need(back[gone] == [tables[0] + steps.END + 8] and gone not in set(branches(F)[1].tolist()), "somebody else calls the function that deletes a mode change step")
+    need(back[gone] == [tables[0] + steps.END + 8] and gone not in branches(F)[1], "somebody else calls the function that deletes a mode change step")
     try:
         steps.thread(F)
     except steps.Wrong as e:
@@ -418,7 +420,7 @@ def flag_buffers(body, F):
     a = body["appfw"]
     cf = a["helpers"]["cflags"]
     pcs, tgts, w = branches(F)
-    sites = [int(p) for p, t in zip(pcs, tgts) if int(t) == cf and int(w[int(p) // 4]) >> 26 == 0x25]
+    sites = [p for p, t in zip(pcs, tgts) if t == cf and w[p // 4] >> 26 == 0x25]
     need(sites, "the colour flags helper has no caller")
     md = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
     md.detail = True
@@ -439,7 +441,7 @@ def flag_buffers(body, F):
         end = next(p for p in range(site + 4, site + 0x8000, 4) if stp_fp(F.u32(p)))
         code = list(md.disasm(F.at(start, end - start), start))
         need(sum(i.size for i in code) == end - start, "the flags caller at 0x%x does not decode" % site)
-        targets = {int(t) for t in tgts if start < int(t) < end}
+        targets = {t for t in tgts if start < t < end}
         for i in code:
             if i.mnemonic.startswith(cond):
                 targets.add(i.operands[-1].imm)
@@ -551,7 +553,8 @@ def checks_send(body, F):
     s = a["send"]
     need(bl_target(F, a["send_caller"]) == s, "the sender's caller does not call it")
     pcs, tgts, _w = branches(F)
-    need([int(x) for x in pcs[tgts == s]] == [a["send_caller"]], "the sender has another caller: %s" % [hex(int(x)) for x in pcs[tgts == s]])
+    callers = [p for p, t in zip(pcs, tgts) if t == s]
+    need(callers == [a["send_caller"]], "the sender has another caller: %s" % [hex(p) for p in callers])
     head = free_head(F, s, "the sender")
     first = [F.u32(s + 4 * k) for k in range(0x80)]
     add_x0 = lambda imm: [x for x in first if (x & 0xFFC003E0) == 0x91000000 and (x >> 10) & 0xFFF == imm]
@@ -567,6 +570,7 @@ def checks_send(body, F):
 
 def cp_spans(body, F):
     """The four spans {name: (address, [Sony's bytes, the R variant, the A4 variant])} and the guards [(address, bytes, why)]."""
+    import tables as T                                  # its colour maths needs numpy; nothing else here does
     cpb = body["coprocessor"]
     cbase = cpb["colour_item"]
     curve = cpb["curve"]
