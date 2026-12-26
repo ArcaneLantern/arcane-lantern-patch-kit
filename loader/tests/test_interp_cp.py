@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 """Tests of core API 4 (ArcaneLantern Boot 1.3, 2026-12-10): the interpreter's spaces CP and AVCAM, the compiled check dmm_units_free,
 appFw.so's zero tail, and tools/words2mod.py, which turns the kit's coprocessor and appFw step designs into bundle modules.
@@ -77,8 +78,8 @@ def apply(model, data, cp, av, fail_cp=0, how="native", pages=None, core=4, wind
         if how == "native":
             r = subprocess.run([str(OUT / "alapply.exe"), "snapcp.bin", "snapcp_out.bin"], capture_output=True, text=True, cwd=str(OUT), env=env)
         else:
-            r = subprocess.run(["wsl.exe", "-e", "bash", "-c", "cd '%s' && ASAN_OPTIONS=detect_leaks=0 ALAPPLY_CORE_API=%d ALAPPLY_TRY_OK=0 ./alapply_san snapcp.bin snapcp_out.bin"
-                                % (TI.wsl_path(OUT), core)], capture_output=True, text=True)
+            r = subprocess.run(TI.bash_cmd("cd '%s' && ASAN_OPTIONS=detect_leaks=0 ALAPPLY_CORE_API=%d ALAPPLY_TRY_OK=0 ./alapply_san snapcp.bin snapcp_out.bin"
+                                           % (TI.wsl_path(OUT), core)), capture_output=True, text=True)
         if r.returncode:
             return ["CRASH %s %s" % (r.returncode, r.stderr[-800:])], {}, {}
         lines, new = r.stdout.splitlines(), 0

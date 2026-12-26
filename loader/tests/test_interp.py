@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 """Tests of the loader's interpreter and its view of the camera application's memory (core/interp.c, core/appmem.c), and of the
 converter that turns the kit's menu designs into bundle modules (tools/pb2mod.py). ArcaneLantern Boot, session AL2, 2026-12-06.
@@ -60,9 +61,20 @@ def ok(cond, text):
     return bool(cond)
 
 
-def wsl_path(p):
+LINUX_NATIVE = sys.platform.startswith("linux") or "--linux-native" in sys.argv
+
+
+def wsl_path(p, linux_native=None):
+    if LINUX_NATIVE if linux_native is None else linux_native:
+        return str(Path(p).resolve())
     p = str(Path(p).resolve())
     return "/mnt/" + p[0].lower() + p[2:].replace("\\", "/")
+
+
+def bash_cmd(script, linux_native=None):
+    if LINUX_NATIVE if linux_native is None else linux_native:
+        return ["bash", "-c", script]
+    return ["wsl.exe", "-e", "bash", "-c", script]
 
 
 def code_range():
@@ -99,8 +111,8 @@ def apply(model, data, slots, files, fail=0, how="native", pages=None, core=(2, 
             r = subprocess.run([str(OUT / "alapply.exe"), "snap.bin", "snap_out.bin"], capture_output=True, text=True, cwd=str(OUT),
                                env=dict(os.environ, ALAPPLY_CORE_API=str(core[0]), ALAPPLY_TRY_OK=str(core[1])))
         else:
-            r = subprocess.run(["wsl.exe", "-e", "bash", "-c", "cd '%s' && ASAN_OPTIONS=detect_leaks=0 ALAPPLY_CORE_API=%d ALAPPLY_TRY_OK=%d ./alapply_san snap.bin snap_out.bin"
-                                % (wsl_path(OUT), core[0], core[1])], capture_output=True, text=True)
+            r = subprocess.run(bash_cmd("cd '%s' && ASAN_OPTIONS=detect_leaks=0 ALAPPLY_CORE_API=%d ALAPPLY_TRY_OK=%d ./alapply_san snap.bin snap_out.bin"
+                                        % (wsl_path(OUT), core[0], core[1])), capture_output=True, text=True)
         if r.returncode:
             return ["CRASH %s %s" % (r.returncode, r.stderr[-800:])], {}, pages
         lines = r.stdout.splitlines()
@@ -157,9 +169,10 @@ def main():
     warn = ["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I", "core", "-I", "tests", "-I", "out/tests/gen"]
     r = subprocess.run(ZIG + ["-O2"] + warn + SOURCES + ["-o", str(OUT / "alapply.exe")], cwd=str(LOADER), capture_output=True, text=True)
     ok(r.returncode == 0, "the check, the memory view and the interpreter build for this PC with every warning an error" + ("" if r.returncode == 0 else ":\n" + r.stderr[-3000:]))
-    r = subprocess.run(["wsl.exe", "-e", "bash", "-c", "cd '%s' && gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -std=gnu11 -Wall -Wextra -Werror -I core -I tests -I out/tests/gen %s -o out/alapply_san"
-                        % (wsl_path(LOADER), " ".join(SOURCES))], capture_output=True, text=True)
-    ok(r.returncode == 0, "they build in WSL with the address and undefined-behaviour sanitizers" + ("" if r.returncode == 0 else ":\n" + r.stderr[-3000:]))
+    r = subprocess.run(bash_cmd("cd '%s' && gcc -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -std=gnu11 -Wall -Wextra -Werror -I core -I tests -I out/tests/gen %s -o out/alapply_san"
+                                % (wsl_path(LOADER), " ".join(SOURCES))), capture_output=True, text=True)
+    where = "natively on Linux" if LINUX_NATIVE else "in WSL"
+    ok(r.returncode == 0, "they build %s with the address and undefined-behaviour sanitizers" % where + ("" if r.returncode == 0 else ":\n" + r.stderr[-3000:]))
     stub = OUT / "interp_stub.c"
     stub.write_text('#include "interp.h"\nvoid _start(void) { volatile int e = al_apply_module(0, 0, 0, 0, 0, 0) + app_open(0, 0, 0); (void)e; for (;;) { } }\n', encoding="utf8", newline="\n")
     r = subprocess.run(ZIG + ["-target", "aarch64-linux-gnu", "-O1", "-nostdlib", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-static", "-fno-pic", "-no-pie",
