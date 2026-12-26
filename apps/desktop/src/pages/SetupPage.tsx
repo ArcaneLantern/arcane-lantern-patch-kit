@@ -403,7 +403,7 @@ export function SetupPage() {
                   {writing ? <LoaderCircle className="animate-spin" /> : <FileText />} {tryCard ? "Write the try card again…" : "Write the try card…"}
                 </Button>
                 <span className="text-[12.5px] text-muted-foreground">
-                  {tryCard ? `Written ${tryCard.date}: ${tryCard.modules.length} module(s), card number ${tryCard.sequence}.` : "Pick your card's top folder (in a card reader, or the camera's card in Mass Storage). The app writes ALANTERN.BIN there."}
+                  {tryCard ? `Written ${tryCard.date}: ${tryCard.modules.length} module(s), card number ${tryCard.sequence}.` : "Pick your card's top folder (in a card reader, or the camera's card in Mass Storage). The app writes ALANTERN.BIN there. A card freshly formatted in the camera is best."}
                 </span>
               </section>
 

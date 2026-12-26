@@ -2,7 +2,7 @@
 
 Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-only, see [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
 
-What is real in the app, what has run on a camera, and what is still a preview (app 0.3.1). The README has the short form; each part's own README says exactly what has run and what has not. [GUIDE.md](GUIDE.md) walks through the start-up loader's steps.
+What is real in the app, what has run on a camera, and what is still a preview (app 0.3.2). The README has the short form; each part's own README says exactly what has run and what has not. [GUIDE.md](GUIDE.md) walks through the start-up loader's steps.
 
 ## Finding and asking the camera, and its Windows driver
 
@@ -21,14 +21,18 @@ That was loader 1.8. Loader 1.9, which the app carries since 0.3.0, takes the tw
 1.9 runs installed on four cameras. On 17 December 2026 the app moved an Alpha 7 IV from 1.8 to 1.9 (remove, a RAM-only try and its report, the install, and a start whose loader applied the card). The other three are testers', by their own reports:
 
 - an FX30 on 6.01 (issue 21, 22 December): it started from the loader after a battery pull, and its Open Gate item, put in place from the card, recorded a 3840x2560 clip;
-- an FX3 on 7.02 (issue 22, the same day): it started by itself at several power-on starts. On that FX3 the Open Gate item restarts the camera on entering Movie with a size chosen; the cause is not found, and the item should stay Off on an FX3;
+- an FX3 on 7.02 (issue 22, the same day): it started by itself at several power-on starts. On that FX3 the Open Gate item, up to 0.3.1, restarts the camera on entering Movie with a size chosen, so there it should stay Off. The next version's goes in another way, which held on testers' FX3s over USB; from the menu nobody has run it;
 - a ZV-E1 on 2.02 (issue 30, 23 December): it started by itself after a battery pull, with the Open Gate item, the De-Squeeze menu and the Log and gamut rows from its card.
 
 A start with no card, Remove and long clips have not been reported from any of the three. An A7C II's tester says the loader is installed there too (issue 26); that start's own report has not been read.
 
-Its RAM-only try has run on testers' cameras, by their reports of 18 to 23 December 2026 (issues 6, 9, 10, 11, 14, 16, 17, 18, 19, 20, 26, 28 and 30): the FX3, the ZV-E1, three FX30s on 6.01, two more Alpha 7 IVs, one of them on PAL, an A7R V on 4.00, on PAL, two A7C IIs on 2.01 and an FX6 on 6.02.
+Its RAM-only try has run on testers' cameras, by their reports of 18 to 26 December 2026 (issues 6, 9, 10, 11, 14, 16, 17, 18, 19, 20, 26, 28, 30, 34, 36 and 37): the FX3, the ZV-E1, three FX30s on 6.01, two more Alpha 7 IVs, one of them on PAL, an A7R V on 4.00, on PAL, three A7C IIs on 2.01, an FX6 on 6.02 and an A7S III on 5.01. The one of 24 December, on an FX30, had the Noise Reduction menu, the Open Gate item with playback and the battery percentage on its card, and the tester says all three work; all three have changed since.
 
 On macOS the app cannot take a camera's Mass Storage interface yet: macOS's own disk driver holds it, and the app stops there and says so. The camera's steps have run on Windows only. Linux builds and has not been tried on a camera.
+
+## Why did the camera restart?
+
+On the full app's SD loader screen, “Why did the camera restart?” reads the log that the camera's image processor keeps over a restart, and says in plain words whether the camera restarted by itself, and why. It is real, for the 16 bodies with a start-up loader: one read-only library goes to the camera in the same kind of session as the loader's jobs. It has passed an emulator with each body's own code. No camera has run it from the app; the USB kits' read of the same log has run on ten of the sixteen.
 
 ## Everything else
 
