@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 """Tests of the loader's interpreter and its view of the camera application's memory (core/interp.c, core/appmem.c), and of the
 converter that turns the kit's menu designs into bundle modules (tools/pb2mod.py). ArcaneLantern Boot, session AL2, 2026-12-06.
