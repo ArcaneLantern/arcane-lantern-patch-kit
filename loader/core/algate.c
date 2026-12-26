@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 /*
  * algate.c: the gate of ArcaneLantern Boot. One source, built twice:
  *   the INSTALLED gate (/etc/alboot/algate: the hook copies it to the RAM disk and runs it, once per battery session), and
