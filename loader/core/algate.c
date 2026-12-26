@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 /*
  * algate.c: the gate of ArcaneLantern Boot. One source, built twice:
  *   the INSTALLED gate (/etc/alboot/algate: the hook copies it to the RAM disk and runs it, once per battery session), and
@@ -599,6 +600,38 @@ static int drop_counter(const char *name)
 {
     i64 r = sc(NR_unlinkat, ctr, (i64)name, 0, 0, 0, 0);
     return r == 0 || r == -ENOENT;
+}
+
+/* Rule C: scan /etc/alboot/ctr via NR_getdents64 (61 on AArch64); only ".", "..", "try.1", "try.2", and "nocard" may exist. */
+static int ctr_names_ok(void)
+{
+    static u8 ents[4096];
+    i64 dfd = sc(NR_openat, ctr, (i64)".", O_RDONLY | O_DIRECTORY, 0, 0, 0), n;
+    int ok = 1;
+    if (dfd < 0) return 0;
+    while ((n = sc(NR_getdents64, dfd, (i64)ents, sizeof ents, 0, 0, 0)) > 0) {
+        for (i64 o = 0; o < n;) {
+            u32 reclen;
+            const char *nm;
+            if (o + 20 > n) { ok = 0; break; }
+            reclen = (u32)ents[o + 16] | ((u32)ents[o + 17] << 8);
+            if (reclen < 20 || o + (i64)reclen > n) { ok = 0; break; }
+            nm = (const char *)ents + o + 19;
+            {
+                u32 max_len = reclen - 19, k = 0;
+                while (k < max_len && nm[k]) k++;
+                if (k == max_len) { ok = 0; break; }
+            }
+            if (!streq(nm, ".") && !streq(nm, "..") && !streq(nm, "try.1") && !streq(nm, "try.2") && !streq(nm, "nocard")) {
+                ok = 0;
+                break;
+            }
+            o += (i64)reclen;
+        }
+        if (!ok) break;
+    }
+    sys_close(dfd);
+    return ok && n == 0;
 }
 
 /* Rule B's try note, once, before the first write (try.2 if try.1 is there from a start before). 0 = taken. */
@@ -1737,12 +1770,13 @@ static int counters_again(void)
         }
     }
 #endif
+    if (!ctr_names_ok()) removal("unexpected entry in counter folder (Rule C)");
     n1 = counter("try.1");
     n2 = counter("try.2");
     nc = counter("nocard");
     if (n1 < 0 || n2 < 0 || nc < 0) removal("a counter is neither absent nor an empty file (Rule C)");
     if (n1 || n2) removal("a try note is there that this gate did not leave (Rule C)");
-    if (take_note(0)) { stamp(); line("  the try note could not be made: nothing put back at this switch-on"); return 1; }
+    if (take_note(0)) removal("the try note could not be made (Rule C)");
     return 0;
 }
 
@@ -1781,7 +1815,7 @@ static int pass(const struct alb_view *vp, int again)
     mem_fd = sys_open(app_mem, O_RDWR | O_CLOEXEC, 0);
     if (mem_fd < 0) BAIL("!! the camera application's memory cannot be opened: nothing applied");
     if (!again) {
-        if (take_note(0)) end("!! the try note could not be made: nothing applied");
+        if (take_note(0)) { pass_close(); removal("the try note could not be made (Rule C)"); }
 #ifdef AL_RAM_TEST
         if (need) have_slots = take_slots();                          /* the slots of this battery session, or INJECT */
 #else
@@ -2120,12 +2154,14 @@ void _start(void)
 #endif
 
     /* 4. Rule B */
+    if (!ctr_names_ok()) removal("unexpected entry in counter folder (Rule C)");
     n1 = counter("try.1");
     n2 = counter("try.2");
     nc = counter("nocard");
     n1_at_start = n1;
     stamp(); put("counters: try.1 "); putd(n1); put(", try.2 "); putd(n2); put(", nocard "); putd(nc); line(" (0 absent, 1 there, -1 a doubt)");
     if (n1 < 0 || n2 < 0 || nc < 0) removal("a counter is neither absent nor an empty file (Rule C)");
+    if (!n1 && n2) removal("try.2 without try.1 (Rule C)");
     if (n1 && n2) removal("two try notes: two starts in a row did not end well (Rule B)");
     flush(0);
 
@@ -2231,7 +2267,7 @@ void _start(void)
                 end(noted ? "the camera application did not stay up 60 seconds: the try note stays (Rule B)" : "the camera application is gone: this gate ends");
             if (!w && noted && ++quiet >= 240) {                           /* 60 awake seconds since the last write */
                 if (!app_is_ours()) end("the camera application did not stay up 60 seconds: the try note stays (Rule B)");
-                if (!drop_counter("try.1") || !drop_counter("try.2")) removal("a try note could not be deleted (Rule C)");
+                if (!drop_counter("try.2") || !drop_counter("try.1")) removal("a try note could not be deleted (Rule C)");
                 noted = 0;
                 n1_at_start = 0;
                 quiet = 0;

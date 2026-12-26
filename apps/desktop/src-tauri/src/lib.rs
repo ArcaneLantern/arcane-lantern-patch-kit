@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+// Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 //! Arcane Lantern Patch Kit, desktop core.
 //!
@@ -15,6 +16,8 @@
 //! release key signed it). The start-up loader: `loader_run` (status, probe, the RAM-only try, install, remove) and
 //! `loader_fetch` (the try's report read back), in src/loader.rs, each one service session of the loader's own packed
 //! libraries through the engine; the interface asks the person first for every job that writes to the camera.
+//! `keptlog_read` (src/keptlog.rs) reads the log the camera's image processor keeps over a restart and says whether the
+//! camera restarted by itself, with one read-only library of the app's own (apps/desktop/camera).
 //! The card: `card_key_info` and `card_key_make` (the person's own card key, made once and kept on this computer) and
 //! `card_make` / `card_read` (ALANTERN.BIN made from the catalogue, signed, checked as the body's loader checks it, written
 //! into the folder the person picked), in src/card.rs. Applying over USB and Pico flashing are still stubs in the interface
@@ -24,6 +27,7 @@ mod build_id;
 mod card;
 mod catalogue;
 mod journal;
+mod keptlog;
 mod loader;
 mod trial;
 mod usb;
@@ -78,6 +82,7 @@ pub fn run() {
     }
 
     let builder = tauri::Builder::default()
+        .manage(loader::CancelFlag::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
 
@@ -104,7 +109,9 @@ pub fn run() {
             card::card_make,
             card::card_read,
             loader::loader_run,
-            loader::loader_fetch
+            loader::loader_fetch,
+            loader::loader_cancel,
+            keptlog::keptlog_read
         ])
         .run(tauri::generate_context!())
         .expect("Arcane Lantern Patch Kit could not start");
