@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 """Tests of the card reader (core/fatro.c): one file out of the root folder of a FAT32 or exFAT card, read straight from the blocks.
 ArcaneLantern Boot, session AL2, 2026-12-06. Nothing here touches a camera or a real card.

@@ -1,57 +1,81 @@
-# Focus Magnifier during Bright Monitoring (`brightmag`)
+# Bright Monitoring with the Focus Magnifier (`brightmag`)
 
 Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-only, see [LICENSE](../../../LICENSE) and [NOTICE](../../../NOTICE).
 
-Lets the Focus Magnifier open while Bright Monitoring is on, on 11 bodies: `ILCE-1/4.00`, `ILCE-1M2/4.00`, `ILCE-7CM2/2.01`,
-`ILCE-7CR/2.01`, `ILCE-7M4/6.02`, `ILCE-7RM5/4.00`, `ILCE-7SM3/5.01`, `ILCE-9M3/4.00`, `ILME-FX2/1.01`, `ZV-E1/2.02`, `ZV-E10M2/1.02`.
+Keeps Bright Monitoring on when the Focus Magnifier opens, on 12 bodies: the A1, A1 II, A6700, A7 IV, A7C II, A7CR, A7R V, A7S III, A9 III,
+FX2, ZV-E1 and ZV-E10 II. **Emulated only: no camera has run it yet.**
 
-**How to use it:** Turn on Bright Monitoring, then activate Focus Magnifier: it now opens instead of being blocked while Bright Monitoring is active.
+**How to use it:** For photos with manual focus. Switch Bright Monitoring on with its custom key, then open the Focus Magnifier: Bright Monitoring now stays on, where the camera used to switch it off. While the magnifier is open the Bright Monitoring key itself does nothing, as before: close the magnifier to switch it on or off. Movies are not touched: the camera has no Bright Monitoring there.
 
 ## How it works
 
-`feature_manager::exclusive_focus_mag_during_bright_monitoring` returns a `uint32_t` flag from a per-model lookup table in `.rodata` indexed by `feature_index`. Clearing that slot (`1 -> 0`) lets the Focus Magnifier entry handler fall through instead of skipping when Bright Monitoring is active:
+The camera decides which settings can be on together with a rule engine (`exclusion::exclusion_manager` in `appFw.so`). It reads its rules
+from tables. A rule asks for one state and has one table entry per value of that state; an entry names a block of actions, or is 0:
+nothing to do. The engine runs after every change of a setting, counts how many rules bar each value, and moves a setting off a value that
+is barred.
 
-| Camera | `PRODUCT_MODEL_*` | `feature_index` | Table | Site |
-|---|---|---|---|---|
-| `ILCE-1/4.00` | `TK_UUD` | `4` | `0x308f0f0` | `0x308f100` |
-| `ILCE-1M2/4.00` | `HC` | `3` | `0x33b0d40` | `0x33b0d4c` |
-| `ILCE-7CM2/2.01` | `PP` | `16` | `0x370fbe0` | `0x370fc20` |
-| `ILCE-7CR/2.01` | `SP` | `15` | `0x37100d0` | `0x371010c` |
-| `ILCE-7M4/6.02` | `LS` | `26` | `0x37bb378` | `0x37bb3e0` |
-| `ILCE-7RM5/4.00` | `GL` | `23` | `0x3727398` | `0x37273f4` |
-| `ILCE-7SM3/5.01` | `OT_UUD` | `6` | `0x3720ac8` | `0x3720ae0` |
-| `ILCE-9M3/4.00` | `OS` | `12` | `0x348dcd8` | `0x348dd08` |
-| `ILME-FX2/1.01` | `DOC` | `0` | `0x3a5f280` | `0x3a5f280` |
-| `ZV-E1/2.02` | `SA` | `19` | `0x35743b8` | `0x3574404` |
-| `ZV-E10M2/1.02` | `NE` | `3` | `0x3290a80` | `0x3290a8c` |
+One rule asks for the magnifier's state. For two of its values, the magnifier open in a stills mode (set by hand, or by MF Assist), its
+block bars the value "On" of Bright Monitoring. That is what switches it off. The feature changes these two entries and nothing else:
 
-`PRODUCT_MODEL_*` indices were calibrated against the 5 known `big6.json` ground truths (`ILCE-7M4`, `ILCE-7RM5`, `ILCE-7CM2`, `ILCE-7CR`, `ILCE-7SM3`: 5/5 match), `big6`'s `fx2_column` (`DOC` on `ILME-FX2`), `feature_manager` capability tables, and per-firmware switch tables (`update_product_model`).
+- On ten bodies they become 0. The Bright Monitoring key stays locked while the magnifier is open, because another rule locks it too.
+- On the A6700 and the ZV-E10 II no other rule locks the key. There the two entries name a block of Sony's that locks the key alone.
 
-## The FX3, FX3A and FX30 wait
+| Camera | Rule | The two entries | They become |
+|---|---|---|---|
+| `ILCE-1/4.00` | `0x48d11a0` | `0x51dbf78`, `0x51dbf80` | 0: nothing to do |
+| `ILCE-1M2/4.00` | `0x4e40a30` | `0x5834308`, `0x5834310` | 0: nothing to do |
+| `ILCE-6700/2.00` | `0x45614f8` | `0x51cd708`, `0x51cd710` | `0x453fdf8`: locks the key |
+| `ILCE-7CM2/2.01` | `0x52e68c0` | `0x5d2b798`, `0x5d2b7a0` | 0: nothing to do |
+| `ILCE-7CR/2.01` | `0x52e68c0` | `0x5d2b798`, `0x5d2b7a0` | 0: nothing to do |
+| `ILCE-7M4/6.02` | `0x520dba0` | `0x5b6ec18`, `0x5b6ec20` | 0: nothing to do |
+| `ILCE-7RM5/4.00` | `0x51615a0` | `0x5aa3c38`, `0x5aa3c40` | 0: nothing to do |
+| `ILCE-7SM3/5.01` | `0x5179d58` | `0x5b08cb0`, `0x5b08cb8` | 0: nothing to do |
+| `ILCE-9M3/4.00` | `0x4aa1880` | `0x585af10`, `0x585af18` | 0: nothing to do |
+| `ILME-FX2/1.01` | `0x509edd0` | `0x5f79840`, `0x5f79848` | 0: nothing to do |
+| `ZV-E1/2.02` | `0x4c26c30` | `0x5ab96d0`, `0x5ab96d8` | 0: nothing to do |
+| `ZV-E10M2/1.02` | `0x475ec08` | `0x5525fc8`, `0x5525fd0` | `0x47033e8`: locks the key |
 
-The contribution also covers `ILME-FX3/7.02`, `ILME-FX3A/2.02` and `ILME-FX30/6.01`, where `appFw.so` has no such table: it skips a branch
-after `is_focus_magnification_active` instead (`code_branch` mode; the recipe still has it). That branch is in
-`set_monitor_brightness_seq`, the handler of the key that turns Bright Monitoring **on** while the magnifier is open. That is the other
-direction from the text above, so on these three bodies the feature would not do what it says. Their camera files are not in the
-catalogue until that is settled with the author.
+`recipe.py` proves each address from the camera's own file: the names Sony gives its parameters and values, what is in the two blocks, that no
+other rule about the magnifier bars "On", and that the file's relocations write these entries. `src/find_rule.py` finds them.
 
-## Bodies that need or allow nothing
+## The FX3, FX3A and FX30 need nothing
 
-- **`ILCE-6700/2.00`:** stock `appFw.so` already sets `PRODUCT_MODEL_DZ` (`raw_enum=6 -> feature_index=4`) to `0` at `0x363b920 + 16 = 0x363b930` — no patch needed.
-- **`ILME-FX6/6.02`:** lacks both `feature_manager::exclusive_focus_mag_during_bright_monitoring` and the `is_focus_magnification_active` `b.ne +0x18` handler branch.
+Their rules only lock the key while the magnifier is open. Nothing bars "On", so Bright Monitoring stays on already. In the emulation the
+twelve bodies behave with the change as these three do without it. The FX6 has no such setting among its rules.
+
+## What the first form did
+
+The feature came as a change to a table of model features: `feature_manager::exclusive_focus_mag_during_bright_monitoring` from 1 to 0.
+That is the right question, but the camera copies the answer into the rule engine once, when its application starts, long before a card or a
+computer can change the table (read on the A7 IV: `0x24d1a94`, called from `0x252fa28`). In the emulation of the A7 IV's own engine that form
+changes nothing: Bright Monitoring goes off as in stock. So since recipe version 3 the rule's entries are changed instead. The table is left
+as Sony has it: the Bright Monitoring key's own handler reads it, and with 1 it leaves the magnifier open.
+
+## Emulation
+
+`src/emu_brightmag.py MODEL/FW --firmware DIR` runs the rule engine of the camera's own `appFw.so`, stock and with the feature's records
+applied: Bright Monitoring first and then the magnifier, the other way round, switching it off again, each alone, for all four magnifier
+steps, in a stills mode and in movies. On all 12 bodies:
+
+- Bright Monitoring stays on, and goes off when it is switched off.
+- The key is locked exactly when it is locked in stock.
+- Over all parameters and values, only two things differ from stock: "On" is not barred, and what Bright Monitoring itself bars (the Live
+  View Display setting) stays barred, because it is still on.
+- In movies nothing differs.
+
+If the change goes in while the magnifier is open, "On" stays barred until the camera is switched off and on: the engine takes back only what
+the entry says at that moment. The start-up loader is done before anyone can open the magnifier; for a try from the computer, close it first.
+
+**Not shown:** the screen itself. Nobody has seen the magnified picture with Bright Monitoring on, on these twelve cameras.
 
 ## Status
 
 - **Not yet run on a camera.**
-- Every place, guard and round trip is checked against the unpacked firmware of each body (`catalogue.py check --firmware-root`), and
-  the card with every feature of a body on it passes the loader's own interpreter (`loader/tests/test_records.py`).
-- The whole emulation of the start-up loader has a record per body in `catalogue/cameras/<MODEL>/<FW>/runs/`; a body without one is `test`.
+- The card with every feature of a body on it passes the loader's own interpreter (`loader/tests/test_records.py`). The whole emulation of
+  the start-up loader has a record per body in `catalogue/cameras/<MODEL>/<FW>/runs/`; a body without one for this version is `test`.
+- Records of 2026-12-23 are of the first form.
 
 ## Attribution
 
-By **Maximapple** (`GPL-3.0-only`). Companion open kit PRs:
-- `ArcaneLantern/zve1-open-gate-test#52`
-- `ArcaneLantern/fx3-open-gate-test#33`
-- `ArcaneLantern/fx30-open-gate-test#44`
-- `ArcaneLantern/a7iv-open-gate-test#28`
-- `ArcaneLantern/a7siii-open-gate-test#22`
+The feature, and the search for its table on every body, are by **Maximapple** (`GPL-3.0-only`; this repository's pull request 8). The change to
+the rule's entries, the finder and the emulation are Arcane Lantern's.

@@ -1,9 +1,9 @@
 id = "brightmag"
-name = "Focus Magnifier during Bright Monitoring"
+name = "Bright Monitoring with the Focus Magnifier"
 version = "1.0.0"
 category = "display"
-summary = "Lets the Focus Magnifier open while Bright Monitoring is on."
-use = "Turn on Bright Monitoring, then activate Focus Magnifier: it now opens instead of being blocked while Bright Monitoring is active."
+summary = "Keeps Bright Monitoring on when the Focus Magnifier opens."
+use = "For photos with manual focus. Switch Bright Monitoring on with its custom key, then open the Focus Magnifier: Bright Monitoring now stays on, where the camera used to switch it off. While the magnifier is open the Bright Monitoring key itself does nothing, as before: close the magnifier to switch it on or off. Movies are not touched: the camera has no Bright Monitoring there."
 class = "code"
 when = ["session"]
 routes = ["card", "ram"]

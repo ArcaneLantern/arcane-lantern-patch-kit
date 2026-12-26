@@ -1,9 +1,9 @@
 id = "ntsc-pal-popup-off"
-name = "Suppress NTSC/PAL boot popup"
+name = "Skip the NTSC/PAL start message"
 version = "1.0.0"
 category = "display"
-summary = "Suppresses the Running in NTSC / Running in PAL modal popup on warm standby/resume cycles. Cold boot runs before session RAM patches apply."
-use = "Applies on warm standby/resume cycles: when the camera resumes in the non-native video system, the Running in NTSC or Running in PAL modal popup is skipped instead of waiting for confirmation. A full cold boot (battery pulled or fresh power-on before session RAM patches run) still shows the stock popup."
+summary = "Leaves out the message Running on NTSC / Running on PAL when it would come again. The first start after a battery change still shows it. NTSC/PAL itself does not change."
+use = "Nothing to set. It is for a camera whose NTSC/PAL Selector is not on the usual system of its region: that camera shows Running on NTSC or Running on PAL when it starts. The first switch-on after a battery change still shows it, because it comes before the card's changes are in place. At a normal switch-on later, Sony's own code leaves it out by itself, as far as we can read, so you will often see no difference. What this takes away is the message coming again, for example when you switch the camera off and straight on again soon after a battery change. NTSC/PAL, your settings and your recordings stay as they are."
 class = "code"
 when = ["session"]
 routes = ["card", "ram"]

@@ -13,7 +13,7 @@ from catalib import Elf, Refused
 RECIPE = {
     "feature": "ntsc-pal-popup-off",
     "version": 1,
-    "build": "f814b2a9d63c401e8e7a5c3b9f02d468",
+    "build": "55ed5f60ff6417e86acddd1a54250adb",
 }
 
 FILES = ["appFw.so"]

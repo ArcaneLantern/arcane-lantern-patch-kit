@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 #
-# The Noise Reduction menu's places in the A7S III 5.01 (ILCE-7SM3). The menu's own places are the Open Gate menu's
+# The Noise Reduction and Roll Lock menu's places in the A7S III 5.01 (ILCE-7SM3). The menu's own places are the Open Gate menu's
 # (../../../open-gate-menu/src/bodies/ILCE-7SM3-5.01.toml). What each key is: ILCE-7M4-6.02.toml.
 
 model = "ILCE-7SM3"
 firmware = "5.01"
 magic = 0x3153524e                      # "NRS1"
-design = "nrsw_s3_v1"
+design = "nrsw_s3_v3"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x412c56
@@ -43,10 +44,35 @@ count = 1
 stock = 0
 value = 1
 
+[roll.gate]                             # the Roll Lock, five places, in the order they are written. beq -> nop: the roll filter always takes
+at = 0x97e968                           # Sony's own path for a held axis
+old = "5ed0"
+new = "00bf"
+
+[roll.xy_a]                             # ldrh r2, [r2] -> movs r2, #0
+at = 0x97f456
+old = "1288"
+new = "0022"
+
+[roll.xy_b]                             # ldrh r0, [r0] -> movs r0, #0
+at = 0x97f462
+old = "0088"
+new = "0020"
+
+[roll.angle_1]                          # ldrsh.w r0, [r0] -> mov.w r0, #0 (the instruction's first half)
+at = 0x97f470
+old = "b0f9"
+new = "4ff0"
+
+[roll.angle_2]                          # the same
+at = 0x97f47e
+old = "b0f9"
+new = "4ff0"
+
 [item]
 data_index = 0x708
 option0 = 5610
-sep_alias = 5621
+sep_alias = 5623
 on_text = 0x200a024
 off_text = 0x200a00f
 
@@ -56,7 +82,5 @@ at = 0x20
 old = 0x1c5dd98
 
 [mode_change]
-slot = 0x59176b8
-old = 0x33ea754
 sub = 0x28a1430
 outer = 0x28a14a8

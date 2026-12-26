@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 #
-# The Noise Reduction menu's places in the A7 IV 6.02 (ILCE-7M4). The menu's own places are the Open Gate menu's
+# The Noise Reduction and Roll Lock menu's places in the A7 IV 6.02 (ILCE-7M4). The menu's own places are the Open Gate menu's
 # (../../../open-gate-menu/src/bodies/ILCE-7M4-6.02.toml). Everything is checked against the camera's own files when the block is built
 # (src/nrmenu.py). appFw.so addresses as there; switch and left addresses are the coprocessor's RAM (cpapp-b.bin's place in it).
 
 model = "ILCE-7M4"
 firmware = "6.02"
 magic = 0x374d524e                      # the block's first word ("NRM7")
-design = "nrsw_v1"
+design = "nrsw_v3"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x431756
@@ -51,10 +52,35 @@ count = 1
 stock = 0
 value = 1
 
-[item]                                  # five items from data_index on (their menu ids are the same numbers), eleven options from option0 on
+[roll.gate]                             # the Roll Lock, five places, in the order they are written. beq -> nop: the roll filter always takes
+at = 0x9b54b6                           # Sony's own path for a held axis
+old = "5ed0"
+new = "00bf"
+
+[roll.xy_a]                             # ldrh r2, [r2] -> movs r2, #0
+at = 0x9b5fa4
+old = "1288"
+new = "0022"
+
+[roll.xy_b]                             # ldrh r0, [r0] -> movs r0, #0
+at = 0x9b5fb0
+old = "0088"
+new = "0020"
+
+[roll.angle_1]                          # ldrsh.w r0, [r0] -> mov.w r0, #0 (the instruction's first half)
+at = 0x9b5fbe
+old = "b0f9"
+new = "4ff0"
+
+[roll.angle_2]                          # the same
+at = 0x9b5fcc
+old = "b0f9"
+new = "4ff0"
+
+[item]                                  # six items from data_index on (their menu ids are the same numbers), thirteen options from option0 on
 data_index = 0x708
 option0 = 5610
-sep_alias = 5621
+sep_alias = 5623
 on_text = 0x200a024                     # Sony's own "On" and "Off" of its two-row items, in the camera's language
 off_text = 0x200a00f
 
@@ -63,8 +89,6 @@ record = 0x59723f0
 at = 0x20
 old = 0x1c9efbc
 
-[mode_change]                           # model::sequence_mode_transition::run(): its word in the class's table, the routine, and the getters
-slot = 0x59cb6b8                        # of the mode it leaves (2 stills, 3 movie) and of the outer state (0: normal)
-old = 0x34896a8
-sub = 0x28ece20
+[mode_change]                           # the getters of the mode Sony's mode change leaves (2 stills, 3 movie) and of the outer state (0: normal)
+sub = 0x28ece20                         # the word the block takes is worked out from the class's own table (nrmenu.py, step_end)
 outer = 0x28ece98

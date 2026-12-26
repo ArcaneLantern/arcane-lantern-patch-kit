@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
 # Copyright (C) 2026 Maximapple
-"""Third-party battery percentage display in appFw.so (caution popups left stock)."""
+"""Third-party battery percentage display in appFw.so (caution popups left stock).
 
+The variants up to pct_2 are words only. pct_3_screens adds a third word and a small block of code in the loader's code slot, so that
+the number shows on every screen: its places, checks and records are in src/battery_screens.py, its code in src/battery.c."""
+
+import importlib.util
 import struct
 import sys
 from pathlib import Path
@@ -10,10 +15,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import catalib
 from catalib import Elf, Refused
 
+
+def _from_src(name):
+    """A module of this feature's own src/. Loaded by its path and not with `import`, which would give a second copy of the catalogue in the
+    same process (the tests make some) the module of the first."""
+    spec = importlib.util.spec_from_file_location("third_party_battery_pct_" + name, Path(__file__).resolve().parent / "src" / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+battery_screens = _from_src("battery_screens")
+
 RECIPE = {
     "feature": "third-party-battery-pct",
-    "version": 1,
-    "build": "f201563851fd7d6a55b6c9a3f7131d43",
+    "version": 2,
+    "build": "05605117fbb232ce35ede73ea614cadb",
 }
 
 FILES = ["appFw.so"]
@@ -38,6 +55,13 @@ VARIANTS = {
         # ILME-FX3 / FX3A / FX30: 2 translator sites (#0x24; no total_amount translator)
         "pct_imms": [0x24, 0x24],
         "pct_ctx_idxs": (0, 1),
+    },
+    "pct_3_screens": {
+        # the same three bodies with the number on every screen: the two sites of pct_2, the site behind the screens that show the
+        # percentage as text (#0x30), and the block
+        "pct_imms": [0x24, 0x24, 0x30],
+        "pct_ctx_idxs": (0, 1, 2),
+        "block": battery_screens,
     },
 }
 
@@ -100,6 +124,10 @@ def verify(i, data):
     for idx in v["pct_ctx_idxs"]:
         spans.append((pct_sites[idx] - 16, 16, "pct_ctx_%d" % idx))
 
+    if "block" in v:
+        v["block"].verify(i, data)
+        spans += v["block"].spans(i)
+
     _non_overlapping(spans)
 
 
@@ -132,10 +160,19 @@ def modules(i, read):
     ops = [_guard(read, 0, 16)]
     for idx in v["pct_ctx_idxs"]:
         ops.append(_guard(read, pct_sites[idx] - 16, 16))
+    guards, block, hooks = v["block"].records(i, read) if "block" in v else ([], [], [])
+    ops += guards + block
     for va in pct_sites:
         ops.append(_write_mov_zero(read, va))
+    ops += hooks
 
     return [{"name": i["design"], "kind": "app-code", "ops": ops}]
+
+
+def target_extra(i):
+    """The loader's code slot, for the variant with a block; nothing for the others."""
+    _vname, v = _variant(i)
+    return v["block"].target_extra(i) if "block" in v else {}
 
 
 if __name__ == "__main__":

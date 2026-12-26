@@ -1,23 +1,61 @@
-# Electronic level on Histogram DISP screen (`histogram-level-overlay`)
+# Level on the histogram screen (`histogram-level-overlay`)
 
 Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-only, see [LICENSE](../../../LICENSE) and [NOTICE](../../../NOTICE).
 
-Enables Sony's native dual-axis electronic level on both EVF (`No419_Digitallevel`) and LCD (`No242_Digitallevel`) Histogram DISP screens (and Waveform V2 where present) via **2 `.rodata` visibility-byte flips** (`0x00 -> 0x01`) in `appFw.so` — zero code caves, zero hooks, and zero UXC edits.
+The DISP button goes through the camera's shooting screens. One of them has the level, another the histogram, and none has both. This
+feature puts the camera's own level on the histogram screen as well.
 
-**Based on:** Erlla / Hearts-Ace Method 20 (`sony-a7m4-custom-firmware` commit `54794f1`, GPL-3.0-only), distilled from menu-gated branch hooks into direct 2-byte RAM-only visibility-table flips across 12 non-FX BIONZ XR bodies.
+**How to use it:** Press DISP until the histogram shows: the camera's level is now on that screen too, in the viewfinder and on the rear screen. If the histogram screen never comes, switch it on first in the camera's menu, under DISP (Screen Disp) Set. Right after a battery change the level may be missing there: press DISP until you are round again. It is there as long as this feature is on the card; there is no switch for it in the camera. The other screens, your settings, pictures and clips stay as they are.
 
-**How to use it:** Cycle DISP on the EVF or rear LCD to the Histogram screen: Sony's dual-axis electronic level is now shown on that screen (and Waveform V2 where present).
+It is for twelve cameras: A1, A1 II, A6700, A7 IV, A7C II, A7CR, A7R V, A7S III, A9 III, FX2, ZV-E1 and ZV-E10 II. The ZV-E1 and ZV-E10 II
+have no viewfinder, so there you see it on the rear screen only. The FX3, FX3A, FX30 and FX6 are left out: their program has no such tables
+(see below).
 
 ## How it works
 
-Each covered `appFw.so` stores two `.rodata` DISP visibility tables (4-col/4-col on the 6 compact/stacked bodies, 5-col/8-col on the 6 full-frame 5/8-col bodies):
+The camera application (`appFw.so`) builds the shooting display from a list of parts, one list for the viewfinder and one for the rear
+screen. Beside each list it keeps a table: a row for each part, and in it a byte for each screen of the DISP button, 1 for "shown". The
+level's row begins `00 00 01 00`: hidden with all information and with none, shown on the level's own screen, hidden on the histogram's.
 
-- The Histogram row is `00 00 01 00` (4-col), `00 00 01 00 01` (5-col), or `00 00 01 00 01 01 01 01` (8-col), bracketed immediately above and below by all-`01` rows.
-- The recipe guards the ELF header (`0x0..0x10`) and every remaining byte of each row around column index 3 (non-overlapping with the writes), then flips the two visibility bytes at `row + 3` from `0x00` to `0x01`.
+The change is that fourth byte, from 00 to 01, once in each table. Two bytes in all, and none of them is code. Nothing is saved in the
+camera.
 
-Cinema Line bodies (`ILME-FX3 7.02`, `ILME-FX3A 2.02`, `ILME-FX30 6.01`, `ILME-FX6 6.02`) are not covered because their `appFw.so` builds lack these DISP visibility tables and dispatchers.
+- The recipe finds the level's row by Sony's own names. The names of the parts stand in the file in the order of the rows, and one pointer in
+  the file leads to the start of each table. If the names, the pointer, the histogram's row and the rows around the level do not all agree, it
+  refuses.
+- It guards the start of the file and the rest of both rows.
+- The A7 IV, A7C II, A7CR, A7R V, A7S III and FX2 have more screens than these four, one more in the viewfinder and four on the rear screen.
+  On those Sony's own tables show the level and the histogram together.
+
+## What the emulation shows, and what it does not
+
+`src/emu_level.py` runs Sony's own functions that read the two tables, from each body's own `appFw.so`, with the stock bytes and with the
+change: every way through them, 2,568 cases on the twelve bodies. In every case:
+
+- the level is shown wherever the stock camera shows it, and wherever it shows the histogram, and nowhere else;
+- every other part of the display (278 to 585 in each list) is shown exactly as before.
+
+Wrong forms of the change (a byte left out, another screen, another part's row) are noticed, 48 of 48 on three of the bodies.
+
+What it does not show: the picture itself. The camera asks three more things before it shows a part, among them the exposure mode; they do
+not ask about the DISP screen, as read on the A7 IV. So the level should come on the histogram screen in the modes in which the camera has it
+on its own screen. **Whether it follows the camera there as it does on its own screen, nobody has told us yet. If yours stands still on the
+histogram screen, please [report it](../../../README.md#reporting), and do not trust it there.**
+
+    python catalogue/features/histogram-level-overlay/src/emu_level.py --firmware-root <folder with the extracted updates>
+
+It needs the Python package `unicorn`. The catalogue's own check and tests do not need it and do not run it.
 
 ## Status
 
-- **OFFLINE-EMULATED ONLY — not yet tested on physical hardware.**
-- Covered bodies (12): `ILCE-1 4.00`, `ILCE-1M2 4.00`, `ILCE-6700 2.00`, `ILCE-7CM2 2.01`, `ILCE-7CR 2.01`, `ILCE-7M4 6.02`, `ILCE-7RM5 4.00`, `ILCE-7SM3 5.01`, `ILCE-9M3 4.00`, `ILME-FX2 1.01`, `ZV-E1 2.02`, `ZV-E10M2 1.02`.
+- **Not yet run on a camera in this form.** The same idea with a switch in the camera's menu ran on an A7 IV with Erlla's custom firmware; a
+  picture there shows the level and the histogram together.
+- The whole emulation of the start-up loader has a record per body in `catalogue/cameras/<MODEL>/<FW>/runs/`; a body without one is `test`.
+
+## Attribution
+
+By **Maximapple** (`GPL-3.0-only`): the recipe, the two rows on all twelve bodies, and their test. The idea is the *Level on Histogram* switch
+of [Erlla/sony-a7m4-custom-firmware](https://github.com/Erlla/sony-a7m4-custom-firmware) (method 20, GPL-3.0), which was ported there from
+[Hearts-Ace/sony-a7r5-custom-firmware](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware). Those change the camera's code; this one
+changes its tables, and has no code of theirs. The proof by Sony's names (`views` in the recipe), the emulation and this text are by Arcane
+Lantern.

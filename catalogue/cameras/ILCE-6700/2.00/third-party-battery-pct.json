@@ -15,8 +15,8 @@
  "firmware": "2.00",
  "recipe": {
   "file": "features/third-party-battery-pct/recipe.py",
-  "version": 1,
-  "build": "f201563851fd7d6a55b6c9a3f7131d43"
+  "version": 2,
+  "build": "05605117fbb232ce35ede73ea614cadb"
  },
  "inputs": {
   "design": "battpct_only_a6700_v1",

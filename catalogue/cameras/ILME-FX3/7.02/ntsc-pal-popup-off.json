@@ -16,7 +16,7 @@
  "recipe": {
   "file": "features/ntsc-pal-popup-off/recipe.py",
   "version": 1,
-  "build": "f814b2a9d63c401e8e7a5c3b9f02d468"
+  "build": "55ed5f60ff6417e86acddd1a54250adb"
  },
  "inputs": {
   "design": "ntscpal_fx3_v1",

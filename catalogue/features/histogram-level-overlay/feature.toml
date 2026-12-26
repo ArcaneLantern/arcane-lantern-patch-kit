@@ -1,9 +1,9 @@
 id = "histogram-level-overlay"
-name = "Electronic level on Histogram DISP screen"
+name = "Level on the histogram screen"
 version = "1.0.0"
 category = "display"
-summary = "Enables Sony's dual-axis electronic level on EVF and LCD Histogram DISP screens via two .rodata visibility-byte flips in appFw.so."
-use = "Cycle DISP on the EVF or rear LCD to the Histogram screen: Sony's dual-axis electronic level is now shown on that screen (and Waveform V2 where present)."
+summary = "Shows the camera's own level on the histogram screen of the DISP button too, in the viewfinder and on the rear screen."
+use = "Press DISP until the histogram shows: the camera's level is now on that screen too, in the viewfinder and on the rear screen. If the histogram screen never comes, switch it on first in the camera's menu, under DISP (Screen Disp) Set. Right after a battery change the level may be missing there: press DISP until you are round again. It is there as long as this feature is on the card; there is no switch for it in the camera. The other screens, your settings, pictures and clips stay as they are."
 class = "data"
 when = ["session"]
 routes = ["card", "ram"]

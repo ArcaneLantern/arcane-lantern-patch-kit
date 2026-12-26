@@ -9,7 +9,7 @@ sent over USB, so a camera can try it with nothing written to its storage.
 
 **Status: version 1.9 is the current version (2026-12-17): built for all sixteen bodies, each build through the whole emulation on
 its body's own files (the installed route included). On the A7 IV it runs installed since 2026-12-17 (section 32.3). Its RAM-only try has
-run on testers' cameras (an FX3 7.02, three FX30 6.01, two more A7 IVs, an A7R V 4.00, two A7C II 2.01, an FX6 6.02, a ZV-E1 2.02;
+run on testers' cameras (an FX3 7.02, three FX30 6.01, two more A7 IVs, an A7R V 4.00, an A7S III 5.01, three A7C II 2.01, an FX6 6.02, a ZV-E1 2.02;
 section 32.4); one of those FX30s, the FX3 and the ZV-E1 have it installed, by their testers' reports (sections 32.5, 32.6, 32.9). One
 A7C II's tester says it is installed there too; that start's own report is not read yet (section 32.7).** 1.9 takes the two facts only a camera gives out of
 the build: the install library writes them from the camera (section 32 of [DESIGN.md](DESIGN.md)), so every body has the install,
@@ -116,7 +116,7 @@ and the tests that run the camera's own code need the extracted update. `test_re
 catalogue's card for a body (its features whose modules reach only the camera application) with the loader's own interpreter on
 the emulation's model of that body, and holds every changed byte to the records; then the card again (ALREADY, nothing changed),
 each choice in its other states, each module's writes failing part-way (put back), and spoilt places and guards (refused). It has
-passed on the A7 IV, the A7C II and the A7S III. `test_interp*.py` compare with the kit's helper and designs in the maintainers'
+passed on all sixteen bodies. `test_interp*.py` compare with the kit's helper and designs in the maintainers'
 working tree instead, an older and independent reference; they need it.
 
 **The whole-loader emulation, per body: [emu/](emu/README.md).** `python -B loader/emu/emu.py MODEL/FW --firmware <its update>`

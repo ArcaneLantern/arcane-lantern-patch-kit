@@ -3,11 +3,12 @@
 #
 # The Noise Reduction menu's places in the FX2 1.01 (ILME-FX2). The menu's own places are the Open Gate menu's
 # (../../../open-gate-menu/src/bodies/ILME-FX2-1.01.toml). What each key is: ILCE-7M4-6.02.toml.
+# No [roll]: the stabiliser's code of this body is newer, and the change that locks the roll axis has not been agreed for it.
 
 model = "ILME-FX2"
 firmware = "1.01"
 magic = 0x3146524e                      # "NRF1"
-design = "nrsw_fx2_v1"
+design = "nrsw_fx2_v3"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x506fb4
@@ -56,7 +57,5 @@ at = 0x20
 old = 0x1f31abc
 
 [mode_change]
-slot = 0x5b09a50
-old = 0x373e880
 sub = 0x2be6b88
 outer = 0x2be6c00

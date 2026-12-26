@@ -4,11 +4,12 @@
 # The Noise Reduction menu's places in the FX6 6.02 (ILME-FX6). The menu's own places are the Open Gate menu's
 # (../../../open-gate-menu/src/bodies/ILME-FX6-6.02.toml), but the page: the items are listed last in Sony's own Noise Suppression page
 # (Shooting). What each key is: ILCE-7M4-6.02.toml. The FX6 has no stills mode: a choice is written while the picture runs.
+# No [roll]: as far as we know this camera's sensor does not move, so a roll lock would do nothing (its program does hold the same code).
 
 model = "ILME-FX6"
 firmware = "6.02"
 magic = 0x3658524e                      # "NRX6"
-design = "nrsw_fx6_v1"
+design = "nrsw_fx6_v3"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x40f024
@@ -30,7 +31,7 @@ at = 0x9da90c                           # change of the other bodies would leave
 old = "41f2a801515a"
 new = "40f28001c9b2"
 
-[item]                                  # five leaves and eleven options, free in every list Sony's start-up fills (0x62f, 0x164e and 0x164f
+[item]                                  # five leaves and eleven options, free in every list Sony's start-up fills (0x62f and 0x1638 to 0x163a
 data_index = 0x62a                      # are the Open Gate item's)
 option0 = 0x1643
 on_text = 0x20056f1                     # Sony's own "On"; "Off" is the Open Gate item's
@@ -49,7 +50,5 @@ at = 0x68
 old = 0xcdb134
 
 [mode_change]
-slot = 0x2ecccd8
-old = 0x1fc65f4
 sub = 0x14d3de4
 outer = 0x14d3e5c

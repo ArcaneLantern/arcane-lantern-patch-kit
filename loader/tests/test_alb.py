@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 """Tests of the bundle format ALB1: the PC tool (tools/alb.py) against the camera-side check (core/alb.c, core/ed25519.c).
 ArcaneLantern Boot, session AL1, 2026-12-05. Nothing here touches a camera.

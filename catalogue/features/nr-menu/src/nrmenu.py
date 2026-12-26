@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
-"""nrmenu.py: build the Noise Reduction menu's block (nr.c) for one body, and make it a card module.
+"""nrmenu.py: build the Noise Reduction and Roll Lock menu's block (nr.c) for one body, and make it a card module.
 
     python catalogue/features/nr-menu/src/nrmenu.py build bodies/ILCE-7M4-6.02.toml --firmware DIR --out inputs.json
     python catalogue/features/nr-menu/src/nrmenu.py pool  bodies/ILCE-7M4-6.02.toml --firmware DIR --out pool.h
 
-A body file here holds the noise reduction's places and the places of the hooks; the menu's own places (Movie Settings' page record, the
-containers, a row's template) come from the Open Gate menu's body file for the same camera, through its builder (../../open-gate-menu/src/
+A body file here holds the places in the coprocessor's program and the places of the hooks; the menu's own places (Movie Settings' page record,
+the containers, a row's template) come from the Open Gate menu's body file for the same camera, through its builder (../../open-gate-menu/src/
 ogmenu.py), so both features stand on one set of checked places. --firmware is the body's extracted update: appFw.so, libObj.so, and the
 coprocessor's program cpapp-b.bin, which the camera loads into its coprocessor's RAM at CP_BASE.
 
@@ -17,11 +18,27 @@ THE FOUR SWITCHES, each one instruction of the coprocessor's program (Thumb-2), 
   color       `ldrb r2, [r1, r2]` (the row's enable byte) becomes `movs r2, #0`: Sony's value for a row that is off.
   high_iso    the gain the second pass looks its tables up with is cut to its low byte (`uxtb`), which lies before the tables' first
               point, so the pass works as at the lowest ISO, where its strengths are 0.
+THE ROLL LOCK (a body file with [roll]; the change is Maximapple's, "4-Axis Anamorphic IBIS Roll Lock"), five instructions of the stabiliser's
+part of the same program, in the order they are written:
+  gate              `beq` after the filter's first check becomes `nop`: the roll filter always takes the path Sony's own code has for a held
+                    axis, which sets its results to 0 and clears its memory.
+  xy_a, xy_b        `ldrh` becomes `movs #0`: the function that hands out the filter's first two values gives 0 for both.
+  angle_1, angle_2  `ldrsh.w r0, [r0]` becomes `mov.w r0, #0` (its first half; the second is the same in both): the two functions that hand
+                    out the roll angle give 0.
+Pitch, yaw, X and Y have filters and functions of their own, which are not touched. check_roll compares the whole of Sony's code around the
+places, the hold path and the three functions, with what it is on every body, and the filter's results the two name with each other.
+
+AFTER A MODE CHANGE the block takes one word of the class of Sony's mode change step: the one its thread deletes the step through, right after
+it ran (step_end checks both the class, by Sony's own name for it, and the thread). The word of the class's run function is the Open Gate
+menu's, so the two menus go on one card.
+
 The changed bytes were run through the camera's own code on all bodies (the coprocessor's jobs, emulated): the same registers and block
-as with Sony's own "off" value. None has run on a camera when this is written: see the README.
+as with Sony's own "off" value; for the roll lock, Sony's own hold and 0 from the three functions (emu_nr_block.py, group roll). What has run
+on a camera: see the README.
 """
 
 import argparse
+import hashlib
 import struct
 import sys
 from pathlib import Path
@@ -39,6 +56,13 @@ CP_BASE = 0x108000                                     # where cpapp-b.bin lies 
 PARTS = ("temporal", "luminance", "color", "high_iso")
 TITLES = ("Noise Reduction", "NR: Temporal", "NR: Luminance", "NR: Color", "NR: High ISO")
 ROWS = (3, 2, 2, 2, 2)                                 # On, Off, Custom; On, Off
+ROLL_TITLE = "Roll Lock"                               # one more item, On and Off, on a body with [roll]
+ROLL = {"gate": ("5ed0", "00bf"), "xy_a": ("1288", "0022"), "xy_b": ("0088", "0020"), "angle_1": ("b0f9", "4ff0"), "angle_2": ("b0f9", "4ff0")}
+ROLL_AT = {"xy_b": 0x0C, "angle_1": 0x1A, "angle_2": 0x28}   # the places after xy_a, in the three functions that lie one behind the other
+ROLL_SHAPE = {                                         # shape() of Sony's code: how far before the gate or xy_a it begins, its length, its digest
+    "filter": (0x14, 212, "a332d57f76e312695925e56c43054b56c7b72901cff5c8004edded5097325081"),
+    "getters": (0x08, 54, "c83909dac92160f3e0e20103603c8e40629b0eb864225857857688b98f935c28")}
+LEFT = 0xFF                                            # nr.c: a place whose line is no line of the program's
 TINY = ["-mcmodel=tiny", "-fomit-frame-pointer"]       # the block is within a page: one instruction per address
 IMAGE_AT = 0x100                                       # the items' records in the block's first data page
 FEATURE = "catalogue/features/nr-menu/src/nrmenu.py"
@@ -119,9 +143,102 @@ def lefts(body):
     return out
 
 
+def items(body):
+    """(titles, rows) of the body's items: the five of the noise reduction, and the roll lock's where the body file has its places."""
+    return (TITLES + (ROLL_TITLE,), ROWS + (2,)) if "roll" in body else (TITLES, ROWS)
+
+
+def rolls(body, files, taken):
+    """[(line, place in the line, on bytes, the line's stock bytes)] of the roll lock's places, in the order they are written (ROLL's), checked against
+    cpapp-b.bin; none on a body without [roll]. `taken`: the lines of the noise reduction's switches."""
+    if "roll" not in body:
+        return []
+    need(set(body["roll"]) == set(ROLL), "[roll] has the five places %s" % ", ".join(ROLL))
+    out, at = [], {}
+    for name, (old, new) in ROLL.items():
+        s = body["roll"][name]
+        at[name] = a = s["at"]
+        need((s["old"], s["new"]) == (old, new) and not a % 2, "roll %s: %s becomes %s" % (name, old, new))
+        need(files.cp_at(a, 2) == bytes.fromhex(old), "roll %s: cpapp-b.bin does not hold %s at %#x" % (name, old, a))
+        need(a & ~63 not in taken, "roll %s: its line is one of the noise reduction's" % name)
+        out.append((a & ~63, a & 63, bytes.fromhex(new), files.cp_at(a & ~63, 64)))
+    check_roll(files, at)
+    return out
+
+
+def shape(code):
+    """(a digest of Thumb-2 code with its addresses left out, the addresses it builds in the order they are whole): what movw and movt load and where bl
+    and b.w go is not in the digest, all else is."""
+    h, out, low, built, k = struct.unpack("<%dH" % (len(code) // 2), code), [], {}, [], 0
+    while k < len(h):
+        a, wide = h[k], h[k] >> 11 >= 0x1D
+        b = h[k + 1] if wide else 0
+        if a & 0xFB70 == 0xF240 and not b & 0x8000:          # movw, movt: i:imm4:imm3:imm8
+            v, r = (a & 15) << 12 | (a >> 10 & 1) << 11 | (b >> 12 & 7) << 8 | b & 0xFF, b >> 8 & 15
+            if a & 0x80:
+                built.append(v << 16 | low.get(r, 0))
+            else:
+                low[r] = v
+            a, b = a & ~0x040F, b & ~0x70FF
+        elif a & 0xF800 == 0xF000 and b & 0x9000 == 0x9000:   # bl, b.w
+            a, b = 0xF000, b & 0xD000
+        out += [a, b] if wide else [a]
+        k += 2 if wide else 1
+    return hashlib.sha256(struct.pack("<%dH" % len(out), *out)).hexdigest(), built
+
+
+def check_roll(files, at):
+    """The code around the five places is the one the rules name (module text), on every body: the filter's first 212 bytes (its check, the gate, the
+    path for a held axis to its jump to the end) and the three functions, all but the addresses in them; and both name the same results."""
+    need(all(at[n] == at["xy_a"] + o for n, o in ROLL_AT.items()), "the roll lock's places are not at their distances in the three functions")
+    built = {}
+    for name, (back, n, want) in ROLL_SHAPE.items():
+        got, built[name] = shape(files.cp_at(at["gate" if name == "filter" else "xy_a"] - back, n))
+        need(got == want, "roll lock: Sony's %s is not the code the change was made for" % name)
+    v = built["getters"][0]
+    need(built["getters"] == [v, v + 2, v + 4, v + 4], "roll lock: the three functions do not hand out one record")
+    need(built["filter"][0] == v and built["filter"][2] == v + 4, "roll lock: the held path does not clear what the functions hand out")
+
+
+def step_end(body, files):
+    """Where Sony's mode change step ends: {slot, old: the word of its class the step is deleted through and Sony's function there; table, run: the
+    class's function table (steps.py: found by the class's name) and its run function; first, last, reg: the piece of Sony's step thread that runs
+    a step, and where it notes that none is at work, with the register that holds the step}.
+
+    The thread notes the step it has taken as the one at work (its own field +0x88), runs it, deletes it and clears the note, both calls through
+    the class of the step itself. So the word is called once for each mode change, on the same thread, when Sony's routine has ended."""
+    try:
+        s = ogmenu.sony(body["menu"], files)
+    except ogmenu.steps.Wrong as e:
+        raise Refused(str(e))
+    table = s.t["mode"]
+    end, gone = (s.rv.get(table + ogmenu.steps.END + o) for o in (0, 8))
+    code = lambda pc, n: [files.u32(pc + 4 * k) for k in range(n)]
+    # the deleting function: the class's destructor, then the memory given back as its last jump
+    w = code(gone, 16) if gone and gone < files.seg0_end else []
+    jump = next((k for k, x in enumerate(w) if x >> 26 == 0x05), 0)
+    calls = [s.call(gone + 4 * k) for k in range(jump + 1) if w[k] >> 26 in (0x25, 0x05)]
+    need(jump and len(calls) == 2 and calls[0] == end, "the mode change step's class: +0x18 is not the function that deletes a step")
+    found = []
+    for r in range(19, 29):
+        call = lambda o: struct.pack("<4I", 0xF9400000 | r << 5, 0xF9400001 | o // 8 << 10, 0xAA0003E0 | r << 16, 0xD63F0020)
+        at = -1                                          # ldr x0, [xR]; ldr x1, [x0, #run or #delete]; mov x0, xR; blr x1
+        while (at := files.app.find(call(ogmenu.steps.RUN - ogmenu.steps.END), at + 1, files.seg0_end)) >= 0:
+            gone_at = files.app.find(call(8), at + 16, at + 0x100)
+            if at % 4 or gone_at < 0:
+                continue
+            taken = [x >> 5 & 31 for x in code(at - 0x60, 0x18) if x & 0xFFFFFC1F == 0xF9000000 | 0x88 // 8 << 10 | r]         # str xR, [xT, #0x88]
+            clear = [k for k, x in enumerate(code(gone_at + 16, 4)) if taken and x == 0xF9000000 | 0x88 // 8 << 10 | taken[-1] << 5 | 31]
+            through = 0xD65F03C0 not in code(at + 16, (gone_at - at) // 4 - 4)           # no return between the two
+            if taken and clear and through:
+                found.append((at, gone_at + 16 + 4 * clear[0], r))
+    need(len(found) == 1, "Sony's step thread: %d places that run a step and delete it" % len(found))
+    return {"slot": table + ogmenu.steps.END + 8, "old": gone, "table": table, "run": s.run["mode"], "first": found[0][0], "last": found[0][1], "reg": found[0][2]}
+
+
 class Image:
-    """The five items' records as they will lie in the block's first data page (from IMAGE_AT on), and what the block fills in: fix entries
-    (page offset, kind, value): "page" the page's address + an offset, "block" the block's + a symbol, "label" a label's number."""
+    """The items' records as they will lie in the block's own data pages (from IMAGE_AT on), and what the block fills in: fix entries (offset, kind,
+    value): "page" the pages' address + an offset, "block" the block's + a symbol, "label" a label's number."""
 
     def __init__(self):
         self.b, self.fix = bytearray(), []
@@ -144,33 +261,34 @@ def menu_of(body, files):
     desc, rows = (ogmenu.fx6_images if sub else ogmenu.item_images)(m, files, len(a["takeover"]["rows"]) if take else 2)
     rb = lay["row_bytes"]
     d, r = bytearray(desc), bytearray(rows[rb:2 * rb])                  # row 1: no text of Sony's in it
+    titles, counts = items(body)
     if not sub:
         # the key events: those of Movie Settings' own items, which stand for "no key" there (the Open Gate item's are its custom key's)
         kids = [files_ptr(files, a["page"] + 0x78 + sh + 16 * k) for k in range(8)]
         ev = {files.at(k + 0x18, 8) for k in kids}
         need(len(ev) == 1 and len(set(struct.unpack("<II", next(iter(ev))))) == 1, "Movie Settings' first items have no one pair of empty key events")
         d[0x18:0x20] = next(iter(ev))
-    n = sum(ROWS)
+    n = sum(counts)
     if take:
         host = hosts(body, files, a["takeover"], lay)
         leaf_no = [h["leaf"] for h in host]
-        opts = [h["option0"] + k for h, c in zip(host, ROWS) for k in range(c)]
+        opts = [h["option0"] + k for h, c in zip(host, counts) for k in range(c)]
     else:
-        leaf_no, opts = list(range(it["data_index"], it["data_index"] + 5)), list(range(it["option0"], it["option0"] + n))
+        leaf_no, opts = list(range(it["data_index"], it["data_index"] + len(counts))), list(range(it["option0"], it["option0"] + n))
     need(a["item"]["data_index"] not in leaf_no, "the items' numbers are the Open Gate item's")
     need(not set(opts) & set(range(a["item"]["option0"], a["item"]["option0"] + (8 if not take else len(a["takeover"]["rows"])))), "the options are the Open Gate item's")
     on, off = it.get("on_text"), it.get("off_text", a["off_text"])
     need(all(t is None or t >> 24 == 2 for t in (on, off)), "on_text, off_text: texts of Sony's")
-    # the labels' order: the five titles, Custom, On
+    # the labels' order: the items' titles, Custom, On
     im = Image()
     page = lambda at, to: im.fix.append((at, 0, to))
     block = lambda at, name: im.fix.append((at, 1, name))
     label = lambda at, k: im.fix.append((at, 2, k))
-    descs = [im.add(bytes(d)) for _ in ROWS]
+    descs = [im.add(bytes(d)) for _ in counts]
     rows_at = [im.add(bytes(r)) for _ in range(n)]
     help_at, rows_ptr, fn = (0x04, lay["rows_at"], 0x68) if sub else (0x0C, 0x58 + sh, 0x70 + sh)
     j = 0
-    for i, c in enumerate(ROWS):
+    for i, c in enumerate(counts):
         label(descs[i], i)
         label(descs[i] + help_at, i)
         im.put(descs[i] + lay["leaf_count_at"], "<I", c)
@@ -189,7 +307,7 @@ def menu_of(body, files):
                 if k == 1 or (k == 0 and on):
                     im.put(w + o, "<I", off if k else on)
                 else:
-                    label(w + o, 5 if k else 6)
+                    label(w + o, len(titles) + (0 if k else 1))
             if lay["row_ptrs"]:
                 block(w + lay["cond_at"], "nr_one")
                 block(w + lay["inhibit_at"], "nr_zero")
@@ -202,13 +320,13 @@ def menu_of(body, files):
         ins += b"".join(struct.pack("<4I", tk["group_table"] + 4 * h["leaf"], h["group"], a["item"]["group"], 0) for h in host)
         j = 0
         for i, h in enumerate(host):
-            for k in range(ROWS[i]):
+            for k in range(counts[i]):
                 ins += struct.pack("<4I", tk["option_array"] + 8 * opts[j], h["rows"] + rb * k, rows_at[j], 0)
                 j += 1
         ins += b"".join(struct.pack("<4I", tk["leaf_array"] + 8 * h["leaf"], h["leaf_va"], descs[i], 0) for i, h in enumerate(host))
     else:
         same = [(o, o) for o in opts]
-        item_of = [no for no, c in zip(leaf_no, ROWS) for _ in range(c)]
+        item_of = [no for no, c in zip(leaf_no, counts) for _ in range(c)]
         lists = {"leaf": list(zip(leaf_no, descs)), "opt": list(zip(opts, rows_at)), "om": list(zip(opts, item_of)), "oa": same,
                  "al": same + [(it.get("sep_alias"), a["item"].get("sep_option"))], "dm": [(x, x) for x in leaf_no], "md": [(x, x) for x in leaf_no],
                  "dg": [(x, a["item"]["group"]) for x in leaf_no]}
@@ -222,11 +340,15 @@ def menu_of(body, files):
                     page(at + 16 * k + 8, to)
             ins += struct.pack("<IIHHHH", a["inserters"][name], a["containers"][name], at, len(lists[name]), wide, 0)
     kids_at = im.add(b"".join(struct.pack("<QQQ" if sub else "<QQ", no, *([0] * (2 if sub else 1))) for no in leaf_no))
-    for i in range(5):
+    for i in range(len(counts)):
         page(kids_at + (24 if sub else 16) * i + 8, descs[i])
-    need(kids_at + (24 * (a["page_count0"] + 8) if sub else 0) <= 0x1000 and IMAGE_AT + len(im.b) <= 0x1000, "the items do not fit the data page")
+    # the page's children with all menus' items: Sony's, up to three of the other menus', ours. The block's own pages hold the records (and
+    # on a sub-page the whole list of children); the constant pages come after them
+    most = a["page_count0"] + 3 + len(counts)
+    konst_at = -(-max(IMAGE_AT + len(im.b), kids_at + (24 * most if sub else 0)) // 0x1000) * 0x1000
+    need(konst_at <= 0x2000, "the items do not fit two data pages")
     out = ["#define HAVE_TAKEOVER %d" % take, "#define HAVE_SUBPAGE %d" % sub, "#define PAGE_VA 0x%xUL" % a["page"], "#define PAGE_COUNT0 %dU" % a["page_count0"],
-           "#define PAGE_COUNT_OFF 0x%xUL" % a["page_count_off"], "#define PAGE_MAX %dU" % (a["page_count0"] + 8),
+           "#define PAGE_COUNT_OFF 0x%xUL" % a["page_count_off"], "#define PAGE_MAX %dU" % most, "#define KONST_AT 0x%xUL" % konst_at,
            "#define PAGE_KIDS_AT 0x%xUL" % (0x10 if sub else 0x70 + sh), "#define KIDS_AT 0x%xUL" % kids_at,
            "#define IMAGE_AT 0x%xUL" % IMAGE_AT, "#define IMAGE_LEN 0x%xUL" % len(im.b), "#define NFIX %du" % len(im.fix), "#define NINS %du" % (len(ins) // 16)]
     if sub:
@@ -238,8 +360,8 @@ def menu_of(body, files):
                 "#define RC_VA 0x%xUL" % c["row"], "#define LEAF_NO0 %dU" % leaf_no[0]]
     else:
         out += ["#define PAGE_VIS_AT 0x%xUL        /* the page's own visibility function, called once before the items are added */" % (a["page"] + 0x20)]
-        need(not any(files.at(a["page"] + 0x70 + sh + 16 * a["page_count0"], 16 * 8)), "Movie Settings' next child slots are not free")
-    return out, im, ins, opts
+        need(not any(files.at(a["page"] + 0x70 + sh + 16 * a["page_count0"], 16 * (most - a["page_count0"]))), "Movie Settings' next child slots are not free")
+    return out, im, ins, opts, konst_at
 
 
 def files_ptr(files, va):
@@ -251,10 +373,11 @@ def files_ptr(files, va):
 
 
 def hosts(body, files, tk, lay):
-    """The FX3's branch: five leaves the body never shows, whose numbers and rows' numbers the items take: checked in the two plain arrays."""
+    """The FX3's branch: leaves the body never shows, one for each item, whose numbers and rows' numbers the items take: checked in the two plain arrays."""
     out, seen = [], set()
-    need(len(body["host"]) == 5, "five [[host]] entries")
-    for h, n in zip(body["host"], ROWS):
+    counts = items(body)[1]
+    need(len(body["host"]) == len(counts), "%d [[host]] entries" % len(counts))
+    for h, n in zip(body["host"], counts):
         no, leaf = h["leaf"], files_ptr(files, tk["leaf_array"] + 8 * h["leaf"])
         need(no not in seen, "a hidden leaf twice")
         seen.add(no)
@@ -269,27 +392,32 @@ def hosts(body, files, tk, lay):
 
 
 def pool(body, files):
-    """(pool.h, a function of the block's symbols that gives the constant data pages)."""
+    """(pool.h, a function of the block's symbols that gives the constant data pages, where they begin in the block's data)."""
     m = body["menu"]
     a, lo, cp = m["appfw"], m["libobj"], m["coprocessor"]
-    place = lambda line, at, old, new, part: struct.pack("<I4B10s10s", line, at, len(new), part, 0, old, new)
+    place = lambda line, at, old, new, part, ref: struct.pack("<I4B10s10s", line, at, len(new), part, ref, old, new)
     so, mo = files.data[lo.get("lib", "libObj.so")], files.data[lo.get("mktext_lib", lo.get("lib", "libObj.so"))]
     if "mktext_symbol" in lo:
         v, d_, _t = files.symbol(lo["mktext_lib"], lo["mktext_symbol"])
         need(d_ and v == lo["mktext"], "%s does not define the text maker at %#x" % (lo["mktext_lib"], lo["mktext"]))
-    menu, im, ins, opts = menu_of(body, files)
-    sw, lf, run, rfr = switches(body, files), lefts(body), body["mode_change"], a["rec_frame_rate"]["items"]
-    names = list(TITLES) + ["Custom"] + ([] if body["item"].get("on_text") else ["On"])
+    menu, im, ins, opts, konst_at = menu_of(body, files)
+    sw, lf, run, end, rfr = switches(body, files), lefts(body), body["mode_change"], step_end(body, files), a["rec_frame_rate"]["items"]
+    rl = rolls(body, files, {ln for ln, *_ in sw})
+    need(not {ln for ln, *_ in rl} & {ad & ~63 for ad, *_ in lf}, "a line of the roll lock's holds an earlier step's byte")
+    lines = list(dict.fromkeys((ln, st) for ln, _at, _new, st in sw + rl))    # each line once: the switches' four first, in their order
+    names = list(items(body)[0]) + ["Custom"] + ([] if body["item"].get("on_text") else ["On"])
     # the constant pages: the block reads them, nothing writes them after the loader
     text = lambda t: t.encode("ascii") + b"\0"
     parts = [("S_ALLOC", text("_Z9dmm_allocjPj")), ("S_FREE", text("_Z8dmm_freej")), ("S_XFER", text("sen_dma_transfer")),
              ("S_INST", text("_ZN2ux6resmgr15ResourceManager15sys_getInstanceEv")), ("S_MEM", text("/dev/mem")), ("S_SELF", text("/proc/self/mem")),
              *([("S_MKTEXT", text(lo["mktext_symbol"]))] if "mktext_symbol" in lo else []), ("K_RFR", b"".join(struct.pack("<II", *x) for x in rfr)), ("K_OPTS", struct.pack("<%dI" % len(opts), *opts)),
              ("K_GTEXT", so[lo["inst"]:lo["inst"] + 28] + mo[lo["mktext"]:lo["mktext"] + 32]), ("K_LABELS", b"".join(map(text, names))),
-             ("K_INS", ins), ("K_LINES", b"".join(st for _ln, _at, _new, st in sw)),
-             # the coprocessor's places: the four parts' instructions, then what an earlier step may have left
-             ("K_PLACES", b"".join(place(ln, at, st[at:at + len(new)], new, p) for p, (ln, at, new, st) in enumerate(sw)) +
-                          b"".join(place(ad & ~63, ad & 63, bytes([was]) * n, bytes([left]) * n, p) for ad, n, p, was, left in lf)), ("K_IMAGE", bytes(im.b)), ("K_FIX", bytes(8 * len(im.fix)))]
+             ("K_INS", ins), ("K_LINES", b"".join(st for _ln, st in lines)),
+             # the coprocessor's places: the four parts' instructions, then what an earlier step may have left, then the roll lock's instructions
+             ("K_PLACES", b"".join(place(ln, at, st[at:at + len(new)], new, p, lines.index((ln, st))) for p, (ln, at, new, st) in enumerate(sw)) +
+                          b"".join(place(ad & ~63, ad & 63, bytes([was]) * n, bytes([left]) * n, p, LEFT) for ad, n, p, was, left in lf) +
+                          b"".join(place(ln, at, st[at:at + len(new)], new, len(PARTS), lines.index((ln, st))) for ln, at, new, st in rl)),
+             ("K_IMAGE", bytes(im.b)), ("K_FIX", bytes(8 * len(im.fix)))]
     off, konst = {}, bytearray()
     for name, data in parts:
         off[name] = len(konst)
@@ -303,15 +431,15 @@ def pool(body, files):
     pool_h = ["/* Generated by %s for the %s %s. Do not edit. */" % (FEATURE, body["model"], body["firmware"]),
            "#define MAGIC 0x%08xu" % body["magic"], "#define APPFW_DLSYM 0x%xUL" % a["dlsym"],
            "#define APPFW_SYSTEM_MODE 0x%xUL" % a["system_mode"] if "system_mode" in a else "#define NO_SYSMODE 1",
-           "#define RUN_OLD 0x%xUL             /* the mode change routine, and the two getters of the mode it leaves */" % run["old"],
+           "#define END_OLD 0x%xUL             /* the function that deletes a mode change step, and the two getters of the mode it leaves */" % end["old"],
            "#define MODE_SUB 0x%xUL" % run["sub"], "#define MODE_OUTER 0x%xUL" % run["outer"],
            "#define NRFR %du" % len(rfr), "#define NLABELS %du" % len(names),
            "#define BUF_PHYS_LO 0x%xUL" % cp["buffer_phys"][0], "#define BUF_PHYS_HI 0x%xUL" % cp["buffer_phys"][1],
            "#define LIBOBJ_INST 0x%xUL" % lo["inst"], "#define LIBOBJ_MKTEXT 0x%xUL" % lo["mktext"], "#define LIBOBJ_IMPL 0x%xUL" % lo["impl"],
            "#define HAVE_MKTEXT_SYM %d" % ("mktext_symbol" in lo),
-           "#define NPLACE %du" % (4 + len(lf)),
-           *menu, "/* the constant data pages, from H.data + 0x1000 (K_LINES: the parts' lines as in the camera's own cpapp-b.bin) */", *("#define %s 0x%xUL" % x for x in off.items())]
-    return "\n".join(pool_h) + "\n", constants
+           "#define HAVE_ROLL %d" % bool(rl), "#define NROLL %du" % len(rl), "#define NPLACE %du" % (len(sw) + len(lf) + len(rl)),
+           *menu, "/* the constant data pages, from H.data + KONST_AT (K_LINES: the lines as in the camera's own cpapp-b.bin) */", *("#define %s 0x%xUL" % x for x in off.items())]
+    return "\n".join(pool_h) + "\n", constants, konst_at
 
 
 def compile_block(pool_text):
@@ -354,16 +482,17 @@ def dialog_jump(m, files):
 
 def module_header(body, files, image, sym):
     """What pb2mod.module takes: the Open Gate module's guards on Movie Settings' record, the dialog's jump where the body needs it, the
-    block, and two pointers: the hook's and the mode change routine's."""
+    block, and two pointers: the hook's and the mode change step's."""
     m = body["menu"]
     lay = ogmenu.LAYOUTS[m["appfw"]["layout"]]
-    H = ogmenu.module_header({**m, "appfw": {k: v for k, v in m["appfw"].items() if k != "dialog"}}, files, image, {"og_page_vis": 0})
+    H = ogmenu.module_header({**m, "appfw": {k: v for k, v in m["appfw"].items() if k != "dialog"}}, files, image,
+                             {"og_page_vis": 0, **{"og_run_" + k: 0 for k in ogmenu.steps.CLASSES}})   # its pointers are not used here
     dlg = dialog_jump(m, files)
     if dlg:
         at, old, new = dlg
         H["s0"] += [{"off": at - 16, "kind": 0, "stock": files.at(at - 16, 16), "changed": b""}, {"off": at, "kind": 1, "stock": old, "changed": new},
                     {"off": at + 4, "kind": 0, "stock": files.at(at + 4, 16), "changed": b""}]
-    hk, run, e = body["hook"], body["mode_change"], catalib.Elf(files.app)
+    hk, end, e = body["hook"], step_end(body, files), catalib.Elf(files.app)
     rel = ogmenu.relocated(files.app)
     # the hook's record before the pointer: the 16-byte halves, or what of them is no pointer
     clean = lambda o, n: not rel & set(range(hk["record"] + o, hk["record"] + o + n))
@@ -371,7 +500,7 @@ def module_header(body, files, image, sym):
     guards = [{"off": hk["record"] + o, "kind": 0, "stock": files.at(hk["record"] + o, n), "changed": b""} for o, n in parts]
     need(sum(n for _o, n in parts) >= 16, "the hook's record holds too little that can be checked")
     ptr = []
-    for va, old, new in ((hk["record"] + hk["at"], hk["old"], sym["nr_hook"]), (run["slot"], run["old"], sym["nr_run"])):
+    for va, old, new in ((hk["record"] + hk["at"], hk["old"], sym["nr_hook"]), (end["slot"], end["old"], sym["nr_end"])):
         need(e.relative(va) == old, "the pointer at %#x is not the one the body file names" % va)
         ptr.append({"va": va, "old": old, "new": new})
     if lay.get("subpage"):                               # the page is the items' own: its hook, whose record is guarded already
@@ -396,16 +525,16 @@ def build(body_path, firmware):
     import records
     body = load_body(body_path)
     files = Files(body["menu"], firmware)
-    text, constants = pool(body, files)
+    text, constants, konst_at = pool(body, files)
     code, sym = compile_block(text)
     image, konst = block_image(body, code), constants(sym)
     m = pb2mod.module(module_header(body, files, image, sym), body["design"], "code")
     # the constant data pages, before anything of Sony's points at the block
     k = next(i for i, o in enumerate(m["ops"]) if o["op"] == "ptr" and o["file"] == "appFw.so")
-    m["ops"][k:k] = [{"op": "write", "space": "app", "file": ".data", "addr": hex(0x1000 + o), "old": bytes(len(konst[o:o + 4096])).hex(),
+    m["ops"][k:k] = [{"op": "write", "space": "app", "file": ".data", "addr": hex(konst_at + o), "old": bytes(len(konst[o:o + 4096])).hex(),
                       "new": konst[o:o + 4096].hex()} for o in range(0, len(konst), 4096)]
     modules, allocs = import_design.convert({"targets": [{"modules": [m]}]}, records.Stock(files.app))
-    # core interface 3: the first whose data slot has room for this block's three pages beside the other menus' (platform/core_api.json)
+    # core interface 3: the first whose data slot has room for this block's three or four pages beside the other menus' (platform/core_api.json)
     inputs = {"design": body["design"], "design_build": body.get("design_build"),
               "from": "%s: nr.c with %s and the Open Gate menu's body file" % (FEATURE, Path(body_path).name),
               "core_api_min": 3, "allocs": allocs, "modules": modules, "note": body.get("note", "")}

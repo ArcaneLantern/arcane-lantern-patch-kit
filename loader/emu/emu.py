@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 """emu.py: the loader's whole emulation on ONE BODY'S OWN FILES (loader/RULES.md section 5: a body gets the loader only after its build
 passes this). NOTHING HERE TOUCHES A CAMERA.

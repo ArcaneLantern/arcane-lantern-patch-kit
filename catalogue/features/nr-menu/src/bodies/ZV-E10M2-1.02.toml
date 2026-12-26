@@ -3,11 +3,12 @@
 #
 # The Noise Reduction menu's places in the ZV-E10 II 1.02 (ZV-E10M2). The menu's own places are the Open Gate menu's
 # (../../../open-gate-menu/src/bodies/ZV-E10M2-1.02.toml). What each key is: ILCE-7M4-6.02.toml.
+# No [roll]: the stabiliser's code of this body is newer, and the change that locks the roll axis has not been agreed for it.
 
 model = "ZV-E10M2"
 firmware = "1.02"
 magic = 0x3245524e                      # "NRE2"
-design = "nrsw_e10_v1"
+design = "nrsw_e10_v3"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x480ea4
@@ -41,7 +42,5 @@ at = 0x20
 old = 0x1b52178
 
 [mode_change]
-slot = 0x5080440
-old = 0x2ffb30c
 sub = 0x268c704
 outer = 0x268c754

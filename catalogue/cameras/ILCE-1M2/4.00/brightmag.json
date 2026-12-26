@@ -15,16 +15,29 @@
  "firmware": "4.00",
  "recipe": {
   "file": "features/brightmag/recipe.py",
-  "version": 2,
-  "build": "f435c9a91ff6ad5a85943551da6c6397"
+  "version": 3,
+  "build": "98830f2c5ae59a90e8d2a88369e321ac"
  },
  "inputs": {
-  "design": "brightmag_a1m2_v1",
-  "feature_index": 3,
-  "getter": "0x1682bb8",
-  "caller": "0x19c7278",
-  "table": "0x33b0d40",
-  "site": "0x33b0d4c"
+  "design": "brightmag_a1m2_v2",
+  "names": "0x53341b0",
+  "ranges": "0x3e26d78",
+  "by_source": "0x4d7df00",
+  "kinds": "0x22e81b4",
+  "rule": "0x4e40a30",
+  "slots": [
+   {
+    "slot": "0x5834308",
+    "block": "0x50990d0",
+    "actions": "0x44913f0"
+   },
+   {
+    "slot": "0x5834310",
+    "block": "0x5098c20",
+    "actions": "0x4490e70"
+   }
+  ],
+  "key_only": null
  },
  "files": {
   "appFw.so": "d04cc70b41382a147ef5c67d7e86ba706d66526aee17619767b07cbb416b77ca"
@@ -35,7 +48,7 @@
   "version_txt": "34023_06.2025100701",
   "modules": [
    {
-    "name": "brightmag_a1m2_v1",
+    "name": "brightmag_a1m2_v2",
     "kind": "patchset",
     "ops": [
      {
@@ -49,37 +62,62 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x1682bb8",
-      "bytes": "a00202d0011085b960e900d000003591007861b8c0035fd6"
+      "addr": "0x4e40a38",
+      "bytes": "630a0000a4050000"
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x19c7278",
-      "bytes": "50eef29780000035"
+      "addr": "0x50990d8",
+      "bytes": "02000000"
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x33b0d40",
-      "bytes": "000000000100000001000000"
-     },
-     {
-      "op": "write",
-      "space": "app",
-      "file": "appFw.so",
-      "addr": "0x33b0d4c",
-      "old": "01000000",
-      "new": "00000000"
+      "addr": "0x44913f0",
+      "bytes": "00010000955500009455000006020000630a0000630a0000"
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x33b0d50",
-      "bytes": "01000000"
+      "addr": "0x5098c28",
+      "bytes": "02000000"
+     },
+     {
+      "op": "guard",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x4490e70",
+      "bytes": "00010000955500009455000006020000630a0000630a0000"
+     },
+     {
+      "op": "ptr",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x5834308",
+      "old": {
+       "file": "appFw.so",
+       "off": "0x50990d0"
+      },
+      "new": {
+       "off": "0x0"
+      }
+     },
+     {
+      "op": "ptr",
+      "space": "app",
+      "file": "appFw.so",
+      "addr": "0x5834310",
+      "old": {
+       "file": "appFw.so",
+       "off": "0x5098c20"
+      },
+      "new": {
+       "off": "0x0"
+      }
      }
     ]
    }

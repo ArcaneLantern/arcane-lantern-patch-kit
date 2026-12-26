@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
 
-"""Noise Reduction menu recipe: Noise Reduction and its four parts, each On or Off, in the camera's own movie menu.
+"""Noise Reduction and Roll Lock menu recipe: Noise Reduction and its four parts, and the Roll Lock, each On or Off, in the camera's own movie menu.
 
 The module's card records, as src/nrmenu.py builds them, through the shared records recipe (catalogue/tools/records.py): every
 place in appFw.so is checked against the camera's own file, its stock bytes read back from it. The coprocessor's places are in the

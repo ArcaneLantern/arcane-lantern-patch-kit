@@ -15,8 +15,8 @@
  "firmware": "2.01",
  "recipe": {
   "file": "features/histogram-level-overlay/recipe.py",
-  "version": 1,
-  "build": "cc39e1a0fc904cee55c83d6d6675e879"
+  "version": 2,
+  "build": "c0ce9cc37f30be4fc58cf3cbe1087567"
  },
  "inputs": {
   "design": "histlevel_a7cr_v1",
