@@ -77,8 +77,8 @@ def apply(model, data, cp, av, fail_cp=0, how="native", pages=None, core=4, wind
         if how == "native":
             r = subprocess.run([str(OUT / "alapply.exe"), "snapcp.bin", "snapcp_out.bin"], capture_output=True, text=True, cwd=str(OUT), env=env)
         else:
-            r = subprocess.run(["wsl.exe", "-e", "bash", "-c", "cd '%s' && ASAN_OPTIONS=detect_leaks=0 ALAPPLY_CORE_API=%d ALAPPLY_TRY_OK=0 ./alapply_san snapcp.bin snapcp_out.bin"
-                                % (TI.wsl_path(OUT), core)], capture_output=True, text=True)
+            r = subprocess.run(TI.bash_cmd("cd '%s' && ASAN_OPTIONS=detect_leaks=0 ALAPPLY_CORE_API=%d ALAPPLY_TRY_OK=0 ./alapply_san snapcp.bin snapcp_out.bin"
+                                           % (TI.wsl_path(OUT), core)), capture_output=True, text=True)
         if r.returncode:
             return ["CRASH %s %s" % (r.returncode, r.stderr[-800:])], {}, {}
         lines, new = r.stdout.splitlines(), 0
