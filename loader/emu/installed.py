@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
 
 """installed.py: the INSTALLED route's cases of the loader's emulation for one body, the WSL side. inner.py runs them after the
 RAM-only cases; emu.py has made the kit, the cards and the emulation's keyed copies of the install and status libraries. Nothing here
