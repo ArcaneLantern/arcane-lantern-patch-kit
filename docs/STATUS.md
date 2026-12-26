@@ -32,7 +32,7 @@ On macOS the app cannot take a camera's Mass Storage interface yet: macOS's own 
 
 ## Why did the camera restart?
 
-On the full app's SD loader screen, “Why did the camera restart?” reads the log that the camera's image processor keeps over a restart, and says in plain words whether the camera restarted by itself, and why. It is real, for the 16 bodies with a start-up loader: one read-only library goes to the camera in the same kind of session as the loader's jobs. It has passed an emulator with each body's own code. No camera has run it from the app; the USB kits' read of the same log has run on ten of the sixteen.
+It stands after the three steps on the Set up the loader screen, so in the Setup edition too, and on the full app's SD loader screen. It reads the log that the camera's image processor keeps over a restart, and says in plain words whether the camera restarted by itself, and why. It is real, for the 16 bodies with a start-up loader: one read-only library goes to the camera in the same kind of session as the loader's jobs. It has passed an emulator with each body's own code. No camera has run it from the app; the USB kits' read of the same log has run on ten of the sixteen.
 
 ## Everything else
 

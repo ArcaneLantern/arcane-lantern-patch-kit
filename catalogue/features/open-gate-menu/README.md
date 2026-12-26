@@ -226,8 +226,8 @@ yet, a change of mode no longer crashed giovaaaaar's camera (that kit's issue 14
 **SteadyShot.** SonyHax found on their own FX3 that with SteadyShot Off in movies the restart did not come ([fx3-open-gate-research](https://github.com/SonyHax/fx3-open-gate-research)).
 The FX3 of issue 22 was on Standard. So start with Off. Titu63's and ProjectFaceroll's reports do not say what theirs was set to.
 
-**No camera has run this way from the menu.** If yours restarts, set the item to Off, and tell us. The app can read why: *SD loader*, *Read the log*, before you switch the
-camera off. `loader/DESIGN.md` section 44 has the details.
+**No camera has run this way from the menu.** If yours restarts, set the item to Off, and tell us. The app can read why, before you switch the
+camera off: *Read the log*, after the loader's three steps. `loader/DESIGN.md` section 44 has the details.
 
 ## A band or a purple picture after going from stills to movie
 

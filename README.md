@@ -9,8 +9,8 @@ One app for every camera the Arcane Lantern kits support, on Windows, macOS and 
 - **Card bundle**: build an `ALANTERN.BIN` for the start-up loader, sign it with your own key, or open someone else's bundle with their public key, check it the way the camera would, and remake it as your own.
 - **Extensions**: add changes the kit doesn't ship (a look from a `.cube`, a display colour, a menu value), from anyone, and build them into your card. Anyone can make one or port one; see [docs/extensions](docs/extensions/README.md).
 - **Keys**: create and back up your own signing keys, keep a list of trusted public keys.
-- **Set up the loader**: the start-up loader in three steps: your camera, a try in the camera's RAM that a battery pull undoes, then the install. Install opens for a camera once its own try worked, you marked it working and you sent its report. The same screen is the whole of **Arcane Lantern Setup**, a small edition of this app ([below](#the-setup-edition)).
-- **SD loader**: the loader's tools for maintainers: status, the probe, and in developer mode a try, install and remove with a typed card key. It also reads, from the camera's own log, why the camera restarted.
+- **Set up the loader**: the start-up loader in three steps: your camera, a try in the camera's RAM that a battery pull undoes, then the install. Install opens for a camera once its own try worked, you marked it working and you sent its report. The same screen is the whole of **Arcane Lantern Setup**, a small edition of this app ([below](#the-setup-edition)). After the steps it can read, from the camera's own log, why the camera restarted.
+- **SD loader**: the loader's tools for maintainers: status, the probe, and in developer mode a try, install and remove with a typed card key. It reads why the camera restarted, too.
 - **Pico**: flash a Raspberry Pi Pico 2 as a stand-alone hardware patcher, with wiring and battery-power guides.
 - **Support matrix, Updates, Sessions**: which feature works on which camera and firmware, catalogue updates from this repository, and a full log of every run.
 - **Reports**: after a run, say whether it worked; or report a problem or an idea from Sessions, Support or the command palette ([Reporting](#reporting)).
@@ -21,7 +21,7 @@ Patches, camera data and menus come from the data catalogue in this repository (
 
 ## Download
 
-Installers for Windows, macOS and Linux are on the [releases page](https://github.com/ArcaneLantern/arcane-lantern-patch-kit/releases), from 0.3.1 on (0.3.0 was tagged without any). There are two editions of the same program: **Arcane Lantern Setup**, the start-up loader's three steps and nothing else, which is the one to start with, and **Arcane Lantern Patch Kit**, every screen. The installers are not code-signed yet, so Windows and macOS warn about an unknown publisher; each release lists its files' SHA-256. [docs/GUIDE.md](docs/GUIDE.md) says what you need and what each step does.
+Installers for Windows, macOS and Linux are on the [releases page](https://github.com/ArcaneLantern/arcane-lantern-patch-kit/releases), from 0.3.1 on (0.3.0 was tagged without any). There are two editions of the same program: **Arcane Lantern Setup**, only the page with the start-up loader's three steps, which is the one to start with, and **Arcane Lantern Patch Kit**, every screen. The installers are not code-signed yet, so Windows and macOS warn about an unknown publisher; each release lists its files' SHA-256. [docs/GUIDE.md](docs/GUIDE.md) says what you need and what each step does.
 
 ## Build and run
 
@@ -51,7 +51,7 @@ The window title always shows the version (`Arcane Lantern Patch Kit 0.3.2`, `Ar
 
 ### The Setup edition
 
-One codebase, two builds. **Arcane Lantern Setup** holds the start-up loader's three steps and nothing else: no demo screen, no sidebar. `vite --mode setup` reads `apps/desktop/.env.setup` (`VITE_EDITION=setup`, `src/lib/edition.ts`), and `src-tauri/tauri.setup.conf.json` changes the full app's Tauri settings for it: its name, its own identifier (so the two install side by side) and its window. Both editions keep the card key in the full app's data folder, so either one signs cards for the same installed loader.
+One codebase, two builds. **Arcane Lantern Setup** is one page: the start-up loader's three steps, and "Why did the camera restart?" after them. No demo screen, no sidebar. `vite --mode setup` reads `apps/desktop/.env.setup` (`VITE_EDITION=setup`, `src/lib/edition.ts`), and `src-tauri/tauri.setup.conf.json` changes the full app's Tauri settings for it: its name, its own identifier (so the two install side by side) and its window. Both editions keep the card key in the full app's data folder, so either one signs cards for the same installed loader.
 
 ## Layout
 
