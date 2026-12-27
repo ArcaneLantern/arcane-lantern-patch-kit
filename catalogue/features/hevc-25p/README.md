@@ -48,7 +48,7 @@ differs is XAVC S 4K at 4:2:2 10-bit, set 2 to set 7.
   chooses the parameter set was then run as described above: in all 675 cases it gives the FX2's answers, with and without the change.
 
 - **The eleven of pull request 7:** the contributed files, built again here from their own places and equal byte for byte. On the A7S III, FX3
-  and ZV-E10 II the contributed guards ran 560 to 2,960 bytes past the end of the two functions, into places `cardspeed-off` changes, so
+  and ZV-E10 II the contributed guards ran 560 to 2,960 bytes past the end of the two functions, into places `cardspeed-off` then changed, so
   the two could not be on one card. Their second versions (`hevc25_a7s3_v2`, `hevc25_fx3_v2`, `hevc25_zve10m2_v2`) guard the two whole
   functions and nothing after them. `catalogue.py check` now looks for such an overlap between any two features of a body.
 - **A7R V 4.00:** lynchseattle's design, imported with `catalogue/tools/import_design.py` from the tables of the contribution.

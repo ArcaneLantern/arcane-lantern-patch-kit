@@ -1,9 +1,9 @@
 id = "cardspeed-off"
-name = "SD card speed check off (not finished)"
+name = "SD card speed check off"
 version = "1.0.0"
 category = "recording"
-summary = "Not finished: it only takes away the camera's warning about a card that is too slow. The recording then stops at once and leaves no file. Leave it off for now."
-use = "Not finished: leave it off for now. On a card that is too slow for a format, the camera lets you choose the format, but the recording stops as soon as it starts and leaves no file (seen on an A6700). The camera checks the card a second time when a recording starts, and this feature does not reach that check yet. Use a card of the speed the camera asks for. With it on, the camera also no longer holds a new recording back while it is still writing the last one: wait until the card light is off before you record again."
+summary = "At your own risk: the camera no longer refuses a card that is too slow for the format. On such a card pictures can be lost, or the recording stops by itself."
+use = "For a card just below the speed the camera asks for, such as a V60 card for XAVC S-I 4K. Choose the format and record as usual. If the card can't keep up, pictures are missing, or the recording stops and the clip can be lost. So first record a test as long as your longest take, and watch it on a computer. For a take that matters use a card of the speed the camera asks for. Use a card of 64 GB or more (SDXC). Only the speed check is off: a full or a locked card is still refused. To get the check back, write the card without this feature and take the battery out for 10 seconds."
 class = "code"
 when = ["session"]
 routes = ["card", "ram"]

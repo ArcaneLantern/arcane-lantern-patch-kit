@@ -199,13 +199,20 @@ they were contributed. Arcane Lantern shortened the guards of three of them
 design hevc25p_a7r5_v1 (a7rv-open-gate-test, pull request 9), under the same
 terms.
 
-The SD card speed-class gate bypass feature (catalogue/features/cardspeed-off/
-and its 16 camera files) is by Maximapple, licensed under GPL-3.0-only as it
-was contributed (this repository, pull request 8). It patches appFw.so's
-inhibit_map and Slot 1/2 GetMovieRecStatus wrappers from Maximapple's reading
-of each firmware's appFw.so; it is separate from the libmpr.so card-speed
-steps in the public kits (fx30-open-gate-test, zve1-open-gate-test pull
-request 32) and from Erlla/sony-a7m4-custom-firmware
+The SD card speed check off feature (catalogue/features/cardspeed-off/ and
+its 15 camera files) is by Maximapple, licensed under GPL-3.0-only as it was
+contributed (this repository, pull request 8). The contribution patched
+appFw.so's inhibit_map and Slot 1/2 GetMovieRecStatus wrappers from
+Maximapple's reading of each firmware's appFw.so. Since recipe version 2 a
+routine takes the check out of the recorder, libmpr.so, instead: the two
+instructions of Arcane Lantern's step cardspeed (fx30-open-gate-test), which
+Maximapple brought to the ZV-E1 and ran there (zve1-open-gate-test, pull
+request 32). The routine, its builder and the emulation
+(catalogue/features/cardspeed-off/src/) are Arcane Lantern's; the places of
+the first form in places.toml are Maximapple's. Maximapple's cardspeed400,
+which recorded on antodellarte's A6700 (a6700-open-gate-test, pull request
+27), changes the same check in another way and is not used here. The feature
+is separate from Erlla/sony-a7m4-custom-firmware
 methods/14-bypass-media-speed-check (GPL-3.0).
 
 The Bright Monitoring with the Focus Magnifier feature

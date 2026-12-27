@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+# Copyright (C) 2026 Maximapple (contributor; see NOTICE)
+#
+# Card speed check off: the places in each camera's appFw.so. build_cardspeed.py checks every one of them against the camera's own file before it builds
+# anything (check(), by_name()). The places in the recorder (libmpr.so) are not here: the routine finds its functions by their names, and build_cardspeed.py
+# finds the two instructions in the check itself.
+#
+# room     where the routine goes: inside the relocation table (.rela.dyn), which the program is finished with once it has started
+# state    8 bytes in the zero rest of the last page of the program's data
+# event    Sony's function for an event
+# call     the instruction in it that calls `rules`: it becomes the call of the routine
+# rules    runs the rules of all settings that have changed
+# model    gives the place of the settings, for `ask`
+# ask      asks the recorder about both card slots with the settings as they are, and keeps the answer
+# cause1   the small function that gives the place of the answer for slot 1, and that place
+# cause2   the same for slot 2
+# mode     the same for the exposure mode in use: only on the FX3, FX3A and FX30, whose `ask` is told it
+# dlsym    the program's entry for this function of the C library
+# before   what version 1 of the feature, by Maximapple, changed: in the small function that translates the recorder's answer, and in the function that takes
+#          it, behind its call for slot 1 (0x28 further on for slot 2). The emulation runs it beside this version. The builder finds the question by the second
+# names    Sony's tables of the settings' names, on the cameras the Open Gate menu has no body file for (open-gate-menu/src/steps.py says what each table is)
+
+["ILCE-7M4/6.02"]
+design = "cardspeed_off_a7iv_v2"
+room = [0x1707000, 0x1707400]
+state = 0x8f5ffd0
+event = 0x1f0581c
+call = 0x1f05858
+rules = 0x252fc78
+model = 0x258271c
+ask = 0x264ccc8
+cause1 = [0x290ec24, 0x802eb60]
+cause2 = [0x290ec4c, 0x802eb88]
+dlsym = 0x17166a0
+before = [0x3603800, 0x3619e84]
+
+["ILCE-7CM2/2.01"]
+design = "cardspeed_off_a7c2_v2"
+room = [0x164f000, 0x164f400]
+state = 0x98a1f20
+event = 0x1e78dbc
+call = 0x1e78df8
+rules = 0x24cb494
+model = 0x251dd4c
+ask = 0x25e5448
+cause1 = [0x287f388, 0x7eae260]
+cause2 = [0x287f3b0, 0x7eae288]
+dlsym = 0x165e810
+before = [0x355469c, 0x3570528]
+
+["ILCE-7CR/2.01"]
+design = "cardspeed_off_a7cr_v2"
+room = [0x164f000, 0x164f400]
+state = 0x98a1f20
+event = 0x1e78e9c
+call = 0x1e78ed8
+rules = 0x24cb658
+model = 0x251df04
+ask = 0x25e56d0
+cause1 = [0x287f74c, 0x7eae260]
+cause2 = [0x287f774, 0x7eae288]
+dlsym = 0x165e8f0
+before = [0x3554b84, 0x3570a10]
+
+["ILCE-7RM5/4.00"]
+design = "cardspeed_off_a7r5_v2"
+room = [0x16cb000, 0x16cb400]
+state = 0x8e83f20
+event = 0x1ec670c
+call = 0x1ec6748
+rules = 0x24eff98
+model = 0x2542a30
+ask = 0x260d000
+cause1 = [0x28c5a44, 0x7f608a8]
+cause2 = [0x28c5a6c, 0x7f608d0]
+dlsym = 0x16dac90
+before = [0x357015c, 0x35867e0]
+
+["ILCE-7SM3/5.01"]
+design = "cardspeed_off_a7s3_v2"
+room = [0x16c9000, 0x16c9400]
+state = 0x8ecdf20
+event = 0x1ec462c
+call = 0x1ec4668
+rules = 0x24ede44
+model = 0x2540a08
+ask = 0x260b0dc
+cause1 = [0x28c3224, 0x7fc5870]
+cause2 = [0x28c324c, 0x7fc5898]
+dlsym = 0x16d8d60
+before = [0x3569f9c, 0x3580620]
+
+["ILCE-1/4.00"]
+design = "cardspeed_off_a1_v2"
+room = [0x1354000, 0x1354400]
+state = 0x8bf2f20
+event = 0x1b63b58
+call = 0x1b63b94
+rules = 0x2110ff0
+model = 0x2157aac
+ask = 0x220d290
+cause1 = [0x2455c78, 0x728ca58]
+cause2 = [0x2455ca0, 0x728ca80]
+dlsym = 0x1362720
+before = [0x2f185a4, 0x2f339cc]
+names = { names = 0x4d2c3c0, types = 0x3a5bf80, ranges = 0x3a8e640, records = 0x4c65ee0, record_bytes = 48, kept = 8 }
+
+["ILCE-1M2/4.00"]
+design = "cardspeed_off_a1m2_v2"
+room = [0x1551000, 0x1551400]
+state = 0x932ef20
+event = 0x1d211e0
+call = 0x1d2121c
+rules = 0x233db3c
+model = 0x238a380
+ask = 0x24483ec
+cause1 = [0x26ac994, 0x7977f60]
+cause2 = [0x26ac9bc, 0x7977f88]
+dlsym = 0x155fe80
+before = [0x320513c, 0x3220c74]
+names = { names = 0x53341b0, types = 0x3df3178, ranges = 0x3e26d78, records = 0x5265660, record_bytes = 48, kept = 8 }
+
+["ILCE-9M3/4.00"]
+design = "cardspeed_off_a9m3_v2"
+room = [0x17ad000, 0x17ad400]
+state = 0x9573f20
+event = 0x1f6091c
+call = 0x1f60958
+rules = 0x251b334
+model = 0x2562d58
+ask = 0x26193a0
+cause1 = [0x28662c4, 0x7bccfa0]
+cause2 = [0x28662ec, 0x7bccfc8]
+dlsym = 0x17bc4e0
+before = [0x3348cec, 0x3364128]
+names = { names = 0x4f80ed8, types = 0x3b53808, ranges = 0x3b86920, records = 0x4eb7cf0, record_bytes = 48, kept = 8 }
+
+["ILCE-6700/2.00"]
+design = "cardspeed_off_a6700_v2"
+room = [0x175d000, 0x175d400]
+state = 0x148e8f20
+event = 0x26d1584
+call = 0x26d15b8
+rules = 0x2ce66d0
+model = 0x2d1b0bc
+ask = 0x2d93cc0
+cause1 = [0x2f86dc0, 0x8d62640]
+cause2 = [0x2f86de8, 0x8d62654]
+dlsym = 0x176b3d0
+before = [0x350f7ec, 0x3526d74]
+
+["ZV-E1/2.02"]
+design = "cardspeed_off_zve1_v2"
+room = [0x17d0000, 0x17d0400]
+state = 0x9691f20
+event = 0x1f7b6ac
+call = 0x1f7b6e8
+rules = 0x2569808
+model = 0x25b4624
+ask = 0x266c81c
+cause1 = [0x28c429c, 0x7e86780]
+cause2 = [0x28c42c4, 0x7e867a8]
+dlsym = 0x17de7c0
+before = [0x342900c, 0x3443ff8]
+
+["ZV-E10M2/1.02"]
+design = "cardspeed_off_e10m2_v2"
+room = [0x1602000, 0x1602400]
+state = 0xb7b9f20
+event = 0x1d94b7c
+call = 0x1d94bb8
+rules = 0x2364aa8
+model = 0x23acbb8
+ask = 0x2462a04
+cause1 = [0x26a9a74, 0x9fc1310]
+cause2 = [0x26a9a9c, 0x9fc1338]
+dlsym = 0x16106c0
+before = [0x3162648, 0x317c9c4]
+
+["ILME-FX2/1.01"]
+design = "cardspeed_off_fx2_v2"
+room = [0x1982000, 0x1982400]
+state = 0xa04af20
+event = 0x21af410
+call = 0x21af44c
+rules = 0x28388b0
+model = 0x288cb48
+ask = 0x29582b4
+cause1 = [0x2c07354, 0x86a39c8]
+cause2 = [0x2c0737c, 0x86a39f0]
+dlsym = 0x1991230
+before = [0x38ef7e8, 0x390b614]
+
+["ILME-FX3/7.02"]
+design = "cardspeed_off_fx3_v2"
+room = [0x1585000, 0x1585400]
+state = 0x9dc5f20
+event = 0x21916b0
+call = 0x21916e4
+rules = 0x2738378
+model = 0x2767814
+ask = 0x27cbcfc
+cause1 = [0x2941da4, 0x83430a8]
+cause2 = [0x2941dcc, 0x83430bc]
+mode = [0x293d90c, 0x831e9c4]
+dlsym = 0x1592cc0
+before = [0x2e50468, 0x2e6a540]
+
+["ILME-FX3A/2.02"]
+design = "cardspeed_off_fx3a_v2"
+room = [0x1585000, 0x1585400]
+state = 0x9dc5f20
+event = 0x21916b0
+call = 0x21916e4
+rules = 0x2738378
+model = 0x2767814
+ask = 0x27cbcfc
+cause1 = [0x2941de8, 0x83430a8]
+cause2 = [0x2941e10, 0x83430bc]
+mode = [0x293d950, 0x831e9c4]
+dlsym = 0x1592cc0
+before = [0x2e504a4, 0x2e6a57c]
+
+["ILME-FX30/6.01"]
+design = "cardspeed_off_fx30_v2"
+room = [0x1585000, 0x1585400]
+state = 0x9dc9f20
+event = 0x21912a4
+call = 0x21912d8
+rules = 0x2738004
+model = 0x27674a0
+ask = 0x27cb988
+cause1 = [0x2941a30, 0x83470b0]
+cause2 = [0x2941a58, 0x83470c4]
+mode = [0x293d598, 0x83229cc]
+dlsym = 0x15930e0
+before = [0x2e53424, 0x2e6d4fc]

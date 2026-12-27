@@ -4396,3 +4396,62 @@ to a clean yes, so nothing is said about it.
 **What is needed.** A card can name `appFw.so` only (`loader/core/policy.h`). The change in `libmpr.so` needs a small routine of its own in the camera application, with its guards and its way back, as the Open Gate item
 has one for the recorder's tables. A mark that is already in the kept word when the routine comes in has to go too, or the first recording after a switch-on is refused. It is not written. Until then the feature's
 name and text say that it is not finished.
+
+
+## 51. The card speed feature reaches the recorder (2026-12-27, issue 41; emulated only)
+
+**What it does now.** Version 2 (`cardspeed_off_*_v2`, 15 bodies) takes the mark of section 50 away where it is made. A routine of 948 bytes in the camera application (952 on the FX3, FX3A and FX30) puts a NOP in the place of
+the two stores in `RateCheck::GetMediaTransferRateInh`, once. Nothing of version 1's changes is left. In `appFw.so` one word of Sony's changes, and it is written last: the call with which the application's function for an event begins.
+The feature's page has the routine, the table of places and the emulation in detail; here is why it is built this way.
+
+**Which USB step it follows.** The two stores are the ones Arcane Lantern's step `cardspeed` takes out on the FX30 (fx30-open-gate-test, 27 November 2026; no run reported). Maximapple brought that step to the ZV-E1 and recorded XAVC S-I 4K with it
+on a V60 card (zve1-open-gate-test, pull request 32: clips of 300 and 288 pictures, all there). Maximapple's `cardspeed400`, with which the A6700 of section 50 had recorded, is another change of the same check: it lowers the class for the
+formats up to 400 Mb/s to V30, and the faster ones stay refused. Both steps write the recorder's code from inside the application, through `/proc/self/mem`, as the routine does. On the ZV-E1 it was these same two instructions, so
+the change and the way of writing it have both run on a camera. What has not is the routine that does it from the card.
+
+**Two ways were weighed.** (a) Take the two stores out once, with old-value guards. (b) Leave the check alone and clear the marks before each recording, with Sony's own functions. (b) would have to run on every way to a recording, because the
+recorder's update makes the mark again whenever the card or a setting changes, and the application would still refuse the REC button by the answer it keeps itself. (a) has one trap: the marks that are there already. So it is (a), and then the old
+answers are cleared once, in both places that keep one:
+- **The recorder's** (`mpr::s_movieRecStatus`, 0x88 bytes: a status word for each of four slots, and one for all together, for recording on both cards at once). `mpr::GetMovieRecStatusForUpdate` takes the lock and gives a copy,
+  `mpr::SetMovieRecStatus` stores it, gives the lock back, and leaves word for the application if something is different. The routine clears 0xF800 in between. Waiting for the lock also waits for an update that is still at work with the old check.
+- **The application's** (`movie_recording_inhibit_cause_by_system_and_media_rate_slot1` and `_slot2`; Sony's names for the values are 0 not inhibited, 1 unavailable setting, 2 to 6 need over 80, 240, 480, 720 and 1600 Mb/s media). It is asked for
+  only when a setting or the card changes. The routine calls Sony's own question once more, and Sony's rules then run as always.
+
+**Where Sony asks too.** The changed word is at the beginning of `presenter_controller_manager::process_event`, the function that hands each event to the application's controllers. Sony's own code asks the same question from those controllers' functions
+(`master_controller.cpp`, for example when the exposure mode changes). On 11 bodies the way there was followed from call to call, through each class's table and its list of functions. On the A6700, FX3, FX3A and FX30 the same manager takes up the list
+that holds them, when it opens a screen. So the routine asks on the thread that asks anyway, and before anything has been locked. The recorder's word to the application is put on a list for another thread after its lock has been given back, so nothing can
+wait for itself there.
+
+**A question that is not answered.** At some moments Sony's question ends before it asks the recorder (a movie that goes to HDMI or a stream only). While one of the two answers is still 2 to 6, the routine asks again at the 2nd, 4th, 8th, 16th event, and
+so on, so it costs next to nothing if an answer stays.
+
+**Where it lies.** Not in the loader's slots for code: with every feature on the card they are full on the FX2 and the A7C II (64 KiB). It lies in the relocation table of `appFw.so`, which the dynamic linker has used up before the program starts, as the
+routines of the shutter angle and the preview cycle do, in a part none of them uses. `catalogue/tests/test_cardspeed_off.py` holds that no other feature of a body writes or guards that room or the 8 bytes of state. No record of the card may cover the
+state either: a guard there would no longer hold when the interpreter looks at the module a second time.
+
+**What it can't undo.** A module that is in place is never taken back while the camera runs, so the way back is the battery. If one of the two stores can't be written, or doesn't read back, both are put back and the feature does nothing.
+
+**Version 1 switched off one rule too many.** The recorder's third answer, "not while the card is still being written to", is not about speed. Version 1 took it out with the same change. Version 2 leaves it alone.
+
+**What the check asks for, by its own code.** The numbers are the same on all 15 bodies, found by running each body's own function at rates around each limit: 80, more than 120, 400, 600, 1350 and 2700 Mb/s. The classes for more than 400 and more than
+600 also refuse a card that is not exFAT. XAVC S-I asks for more than 600 (V90) with Proxy Recording off, and for more than 1350 (CFexpress VPG200) with it on, in 4K and in HD, also on bodies that take SD cards only. The FX30 kit's page had left
+open what makes that difference.
+
+**How the places are held.** Addresses say nothing about what is kept there, so the two answers and their values are held to Sony's own names, with the tables the Open Gate builder reads (`steps.py`). The question must be the one function that looks at
+both answers, gets a new one from the recorder, and does nothing else. The builder's first form took some wrong functions for it; it was tightened until none got through. Of 230 wrong places a body (266 on the FX3, FX3A and FX30) it now takes 3 to 5,
+and each of those is another free place for the routine or its state. The two stores are not in any table: they are found in the camera's own `libmpr.so`, by the five marks that all go through them, and the routine carries a sum over the whole check.
+
+**The emulation** (`src/emu_cardspeed.py`) links the camera's own `appFw.so` and `libmpr.so` to each other as the camera does, puts the card's records on the first, and runs Sony's code for the whole way: a card is registered, the recorder's update runs, the
+application asks, and `mpr::RecStart` looks for a slot. The camera as it is, version 1 and version 2 get the same cards and settings. With a card that is just too slow, for each of 2,020 to 2,950 kinds of movie a body: the camera as it is refuses, version 1
+finds no slot, version 2 finds one, right after a switch-on too, and leaves the same words in both files' memory as a fast card. A fast card, no card, a full or a locked one, one that is taken out, and two cards give what they give without the feature. With one bit
+of the check changed, a name missing or a write that fails, everything is as before. 4,674 to 5,929 checks a body, none failed. With one instruction of the routine left out at a time, 173 of 181 are noticed on the A7 IV and 175 of 182 on the FX3;
+the rest set registers that nothing looks at.
+
+**The loader** takes the new cards on all 16 bodies. Its whole emulation (`loader/emu/emu.py`) passes on 15 (119 or 120 checks a body, the FX6 without the feature among them), and the A7 IV's own passes too (111). `loader/tests/test_records.py`
+passes on all 16. The card carried the body's other features too: in the emulation all that the card builder takes (on five bodies it refuses `screen-cycle`), in the interpreter's test all that write to the camera application only.
+
+**The FX6 has no file any more.** On the 15 bodies two functions ask the check: the recorder's update and `mpr::GetMovieRecStatus`. On the FX6 it is four, among them `mpr::ExecReady`, at the start of a recording, and `mpr::ChangeMovieRecMedia`. What else may
+refuse a recording there has not been worked out.
+
+**Not known.** What comes after the slot is found, and what a camera does when a card really can't keep up: only a camera shows that. What the recorder does at 4 GB on a FAT32 card that it used to refuse. Whether a CFexpress card without a VPG class (an
+NVMe drive in an adapter), which counts as V30, records.
