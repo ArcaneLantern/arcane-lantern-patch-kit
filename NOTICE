@@ -430,6 +430,12 @@ register and the step's true length. The other twelve places and the second
 check are Arcane Lantern's; Maximapple read the same 13 places on their own, and
 turbojosh22 the FX30's, who also ran the correction there (this repository,
 issue 44).
+The FX3's way into open gate without the playback button (src/menu.c THE DETOUR,
+src/steps.py _detour, their cases in src/emu_block.py, and the three places in
+src/bodies/ILME-FX3-7.02.toml) is by Stormbreaker-248 (this repository, issue 22;
+https://github.com/Stormbreaker-248/fx3-patch-kit), licensed under GPL-3.0-only
+as it was contributed. They ran it on their FX3. Maximapple read the same places
+and the order of the requests, and Athiril named the check before NONE.
 The camera's own stop behind the ZV-E10 II's restarts was read in its program
 by jeromykovatana and donisioloswijk122-oss (zve10ii-open-gate-test, issue 3)
 and by preston-inter (issue 9 there). Maximapple found the same stop in the
