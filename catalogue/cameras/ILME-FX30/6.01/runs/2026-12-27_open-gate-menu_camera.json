@@ -1,0 +1,25 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_fx30_v6",
+ "date": "2026-12-27",
+ "on": "camera",
+ "who": "tester (issue 40)",
+ "route": "card",
+ "result": "works",
+ "seen": "On one FX30 6.01 (NTSC), from the card with the loader installed; the card was made from next-0.3.2 at 709800d. 4K 3:2, chosen on stills, was in place in movie. Switched off and on with the power switch, the camera came up in the normal 16:9 movie view; on stills and straight back in movie, without opening the menu, the size was in place again and a valid 4K 3:2 clip was recorded, in the tester's words (the rate is not said). The item answers as quickly as Sony's own menu, and a choice takes at the first press; the version before took seconds (ogmenu_fx30_v5, the same camera). 4K 3:2 clips play in the camera without freezing; they fill the screen instead of keeping 3:2, the tester says. Not tried with this version: 5.7K, the other sizes, and the longer name of a choice that waits.",
+ "ref": "https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/40",
+ "video": "ntsc",
+ "applied": true,
+ "app": "0.3.2",
+ "loader": "1.9"
+}

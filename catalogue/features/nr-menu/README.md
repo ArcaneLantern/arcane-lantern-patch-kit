@@ -19,7 +19,7 @@ stops the sensor stabiliser from turning the sensor, for anamorphic lenses.
 The noise reduction items change movies and the live view, not photos. Roll Lock has nothing to do with them: Noise Reduction Off, On or
 Custom never touches it.
 
-**The version here has not run on a camera yet, and nobody has seen Roll Lock hold the picture still.** The menu's first version, without Roll
+**Nobody has reported yet how the version here works on a camera, and nobody has seen Roll Lock hold the picture still.** The menu's first version, without Roll
 Lock, worked on one FX30, in its tester's words. Roll Lock's five changes ran on one ZV-E1, from the USB kit's step: the camera went on as
 usual, but whether the roll was locked could not be told on its screen (see the end of this page). Every body below is `emulated`.
 
@@ -183,7 +183,7 @@ Maximapple's exists they are the same, and on the A7CR they are the tools' own.
 - The first version, `nrsw_fx30_v1`, on one FX30 (6.01) in a try in RAM on 24 December 2026; it works, in the tester's words (issue 34).
   Every body has had three versions since: the second takes another word of Sony's step, the third brings Roll Lock, the fourth takes any piece of memory (above).
 - The third, `nrsw_*_v3`, on two cameras in tries in RAM on 26 December 2026: an A7C II, where no choice was taken (issue 32), and an FX30, whose tester wrote nothing about it
-  (issue 40). No camera has run the fourth.
+  (issue 40). The fourth went in place on an A7 IV on PAL on 27 December, in a try in RAM (issue 45); whether it takes a choice there has not been reported.
 - Roll Lock's five changes as a USB step, on Maximapple's own ZV-E1 (2.02) on 5 December 2026 (zve1-open-gate-test, pull request 58). With
   SteadyShot on, the live view and movie mode ran on without trouble, and so did putting the change back. The difference could not be told on the
   camera's screen without an anamorphic lens. No recording was compared.

@@ -1,0 +1,9 @@
+camera run, 2026-12-26, ILCE-7CM2 2.01, tester (issue 46): the start-up loader's RAM-only try, from the app's report (https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/46)
+NOTE  build alboot 1.9 c1f47589f24da1952bff608077f8a2f6; app 0.3.2; the model and firmware picked in the app
+NOTE  video NTSC; the dial on stills at the start; the run finished
+NOTE  read by a maintainer, 2026-12-27: the log in the issue ends with the gate's own lines (the guards hold; INJECT done; looked, landed; applied 1, there already 0, skipped 1, of 2; the camera application stayed up 60 seconds; END). The numbers of the app's catalogue and of both camera files in the report are those of 4f46ed9. The camera of issue 28 again.
+RAN   open-gate-menu (ogmenu-c2-v6, ogmenu_c2_v6): put in place
+RAN   open-gate-menu (ogmenu-pal-c2-v6, ogmenu_c2_v6): skipped (for another state of the camera)
+SEEN  The try: everything on the card for this camera was put in place (1 module(s)); 1 left out, meant for another setting such as the other video system; the camera stayed up a minute.
+NOT   the install, a power-on start from an installed loader, a switch-off and switch-on: this is the RAM-only try alone; nothing is said about recording yet
+RESULT works on the tester's word (1 applied, 1 skipped, of 2); a RAM-only try counts for the loader only, not for the features on its card

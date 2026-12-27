@@ -2801,6 +2801,8 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
 | 41 | A6700 2.00 (on PAL) | the app's reading of the report, no gate lines in the issue: the card speed feature, the PAL Open Gate menu (`ogmenu_a67_v5`) and the shutter angle (`shutterangle_a67_v1`) put in place, the NTSC menu skipped; 3 applied, 1 skipped, of 4; stayed up a minute | partly: 4K 3:2, 5.7K 3:2 and HD from 6K recorded and the shutter angle works; the menu gets slow after movie and back (47.1), and XAVC S-I does not record on a card that is too slow (section 50) |
 | 42 | A7S III 5.01 (the camera of issue 36 again) | the app's reading of the report, no gate lines in the issue: twelve of the thirteen features the catalogue has for this camera on one card (not the Preview cycle); the PAL Open Gate menu skipped; 13 applied, 1 skipped, of 14; stayed up a minute | works; what each feature does is not said |
 | 43 | A6700 2.00 (another tester's, on NTSC) | INJECT done; the NTSC Open Gate menu (`ogmenu_a67_v5`) applied, the PAL one skipped; stayed up 60 seconds | works: 5.7K 3:2 at 24p in XAVC S-I 4K, two clips of 4 and 16 seconds, every picture decoded and none repeated; 4K 3:2, zooming, long takes and playback not tried |
+| 45 | A7 IV 6.02 (a third tester's, on PAL) | the app's reading of the report, no gate lines in the issue: eleven features on one card (Big 6, the De-Squeeze menu, the level on the histogram screen, the Log and gamut rows' two modules, the Noise Reduction menu, the open gate memory, the PAL Open Gate menu, the rear screen fill, the Preview cycle, the shutter angle, the battery percentage), the NTSC Open Gate menu skipped; 12 applied, 1 skipped, of 13; stayed up a minute | works; what each feature does is not said |
+| 46 | A7C II 2.01 (the camera of issue 28 again) | the guards hold; INJECT done; looked, landed; the NTSC Open Gate menu (`ogmenu_c2_v6`) applied, the PAL one skipped; stayed up 60 seconds | works; nothing about the sizes yet |
 
 - **What this shows.** On the FX3 and the FX30 the starter, the gate, the inject and the interpreter ran on a camera as they ran
   in the emulation, with a card of one menu module; on two more A7 IVs the coprocessor writer ran too, and on one of them the PAL menu module was put in place, which the owner's NTSC camera never takes. All five were on Windows.
@@ -2851,6 +2853,9 @@ report, and sent the lines of a status read made after the first power-on start.
   catalogue, what the gate did with it, and the loader as installed (`apps/desktop/src/lib/setup.ts` `startOfLog`, read by
   the same rules as the core reads a try's report). `import-report` already took such a report: tried on this issue's text
   with that block, it writes the FX30's record.
+- **A second FX30 since** (issue 40, on NTSC, told in the tester's own words on 27 December). 1.9 was installed there from a Mac, with USB code
+  of Maximapple's that is not in the app yet. Then the card alone was written again, from `next-0.3.2` at `709800d` (sequence 3), and the installed loader took it
+  without a new install: `ogmenu_fx30_v6` ran from it (47.1). The start's own lines were not sent.
 
 ### 32.6 An FX3 installed, and the Open Gate menu's fault there (2026-12-22, a tester's problem report)
 
@@ -4093,7 +4098,7 @@ stream numbers with the stock ones; the change does not touch either, no other b
 **Checked.** The code that turns the menu's choice into a parameter set was run from this body's file, at both places, for every file format, colour depth and frame rate: 675 cases, the same answers as the FX2's,
 where HEVC was recorded, with and without the change. The one answer that changes is XAVC S 4K at 4:2:2 10-bit, from set 2 to set 7. The whole loader emulation ran again with this feature on the A7C II's card.
 
-## 47. The Open Gate item did not see a change of mode (2026-12-27, issues 22 and 44; an FX3 and an FX30 have run the correction)
+## 47. The Open Gate item did not see a change of mode (2026-12-27, issues 22, 40 and 44; an FX3 and two FX30s have run the correction)
 
 **What happened.** The test build of 26 December (commit `8dd09be`) was the first with the way in through playback (section 44). On Stormbreaker-248's FX3 (7.02, PAL) a chosen 4K 3:2 never went in:
 the picture stayed 16:9 and the clip was 3840 x 2160. They read the item's own memory over USB: the choice was still waiting, and none of the moments of section 44 had been noticed.
@@ -4178,6 +4183,10 @@ sluggish after a change to movie and back. Section 33.2 is about the first such 
 Counted in the block's emulator, one answer of the getter is 111 transfers from the coprocessor's memory on the FX30, where it was 84 in `ogmenu_fx30_v1`, and 163 on the A6700 (191 on PAL). For
 comparison: 73 on the A7 IV, 133 on the FX3, 151 on the ZV-E10 II; nobody has reported a slow menu there. Sony's transfer function (`sen_dma_transfer`) sends the coprocessor a request for the range before each
 transfer, so what one costs also depends on how busy the coprocessor is. How long one takes has not been measured on a camera.
+
+**On the camera since** (27 December). The same FX30 ran `ogmenu_fx30_v6` with this change: "The multi-second delay is completely gone", the item is as quick as Sony's own menu, and a choice takes at the
+first press. So there the reads were what made it slow. With 4K 3:2 in place it was switched off and on with the power switch and came up in Sony's 16:9 movie view; on stills and straight back in movie, without the
+menu, the size was in place again and recorded. No A6700 has reported on its version yet.
 
 The FX30's item had no short memory. The A6700's had the one second of 33.2, and that is not enough: on an open page Sony's menu goes on asking, and the block read the camera once a second. In 20 seconds
 that is 20 whole reads and 3,820 transfers (PAL), on stills before movie and after it alike. So the item itself does no more after movie. That each transfer takes longer then is a guess.
