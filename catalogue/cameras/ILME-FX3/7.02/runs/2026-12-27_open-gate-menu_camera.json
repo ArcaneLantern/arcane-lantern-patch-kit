@@ -1,0 +1,24 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_fx3_v6n",
+ "date": "2026-12-27",
+ "on": "camera",
+ "who": "Stormbreaker-248 (issue 22)",
+ "route": "card",
+ "result": "works",
+ "seen": "On one FX3 7.02 on PAL with a third-party battery, from the card for every start with the loader installed and no computer: ogmenu-pal-fx3-v6n was in place 34 seconds after a cold boot (17 of 17 places) and the camera stayed up; the item was still there after several restarts. 4K 3:2 (25p) chosen in movie went in by itself, without the playback button, and Off brought 16:9 back; two choices, two changes, no error by the block's own words. The clips were recorded in a try in RAM of the same version earlier the same night: 3840 x 2560 (948 pictures), 4224 x 2816 (792) and, with Off, 3840 x 2160 (780), at 25p, every picture decoded, none lost. In that try Off had to be chosen twice once; it did not come back later. No clip was recorded from this card. A battery display of the tester's own was on the same card.",
+ "ref": "https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/22",
+ "video": "pal",
+ "applied": true,
+ "loader": "1.9"
+}

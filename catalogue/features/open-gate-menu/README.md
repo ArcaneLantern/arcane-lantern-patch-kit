@@ -130,7 +130,7 @@ choice that waits came in after that. All the rest is emulated (`catalogue.py ma
 | 4K 3:2 at 29.97p | an FX30 on NTSC in a try in RAM: one clip of 285 pictures, 4:2:2 10-bit (turbojosh22, issue 44) | A7 IV: 14 minutes, 25,320 pictures, none lost (Max-Sum, pull request 36 there); A7S III (mlafx, pull request 32 there); ZV-E1: XAVC S-I 4K for about a minute (LK-Filmmaker, issue 66 there) with Maximapple's steps, whose encoder bytes are the ones here; FX3A: sizzune, with ImweBa's loader; FX2: one clip of 50 seconds in XAVC S 4K 4:2:0 8-bit, 1,500 pictures, none lost (yanispap, pull request 36 there). The sensor and encoder bytes of that run are the ones this item writes. FX30: gudelgado1's, with their own tool, in XAVC S 4K 4:2:2 10-bit and XAVC S-I 4K, none lost. No A6700, and no FX3 at this size |
 | 4K 3:2 at 59.94p (A7R V) | not yet | an A7R V on NTSC (lynchseattle, pull request 10 there), XAVC HS 4K 4:2:2 10-bit: one clip of 6 minutes 20 seconds, 22,800 pictures, none lost, no restart. 50p has not run |
 | 4K 3:2 at 50p (FX30, A6700) | not yet | FX30 on PAL (t2r05, issues 13 and 29 there): on firmware 6.00 XAVC S 4K for up to 2 minutes 49 seconds and XAVC HS 4K 4:2:0 10-bit for up to 11 minutes 46 seconds, on 6.01 25 clips in XAVC HS 4K 4:2:0 10-bit of up to 50 seconds; no picture lost. Two A6700s on PAL, with the kit's older window: XAVC HS 4K 4:2:2 10-bit, one clip of 18 seconds with all its 912 pictures (InhyukChoi03, issue 28 there), and XAVC S 4K 4:2:2 10-bit (TaoirTTV, issue 3 there); no long clips |
-| 4.2K 3:2 | not yet | ZV-E1: two on NTSC at 24p (lostfoundead, AndrewCis), two at 29.97p with Maximapple's steps (ff-mish, and LK-Filmmaker for about a minute at 295 Mb/s; issue 66 there), three on PAL (Maximapple, Jungly78, and danyelurdea777 with one take of 4 minutes, 6,012 pictures, none lost); A7S III at 24p and 29.97p (mlafx); FX3 at 24p and 29.97p (SamuelAleks, issue 15 there) and at 25p, 17 seconds (Titu63); FX3A at 29.97p, 375 pictures, none lost (Sanm7r, issue 8 of the FX3's kit) |
+| 4.2K 3:2 | FX3 at 25p on PAL (issue 22): in a try in RAM through playback one take of 20 minutes, 30,120 pictures, none lost, and by the way below without the playback button 792 pictures, none lost | ZV-E1: two on NTSC at 24p (lostfoundead, AndrewCis), two at 29.97p with Maximapple's steps (ff-mish, and LK-Filmmaker for about a minute at 295 Mb/s; issue 66 there), three on PAL (Maximapple, Jungly78, and danyelurdea777 with one take of 4 minutes, 6,012 pictures, none lost); A7S III at 24p and 29.97p (mlafx); FX3 at 24p and 29.97p (SamuelAleks, issue 15 there) and at 25p, 17 seconds (Titu63); FX3A at 29.97p, 375 pictures, none lost (Sanm7r, issue 8 of the FX3's kit) |
 | 5K 3:2 | not yet | A7 IV (Max-Sum), with an earlier form of one step |
 | 5.7K 3:2 | A7 IV (17 December 2026), A7C II in a try in RAM (issue 28), A6700 on PAL in a try in RAM (issue 41): smooth at one focal length, it stuttered heavily while the lens zoomed; another A6700 on NTSC in a try in RAM, at 24p in XAVC S-I 4K: two clips of 4 and 16 seconds, 4:2:2 10-bit, none repeated (garethharman, issue 43); an FX30 on NTSC in a try in RAM, at 24p in XAVC HS 4K 4:2:2 10-bit: four clips, the longest 10 minutes 49 seconds on a V60 card, 15,552 pictures, none repeated (turbojosh22, issue 44) | A7 IV and A7C II at 24p and 25p (an A7C II for more than six minutes: lucacuzzavaglio, issue 3 there); FX2s at 24p (zayday2255, Khromabberation) and at 25p (yanispap, 912 pictures); two ZV-E10 IIs at 24p; FX30s at 24p (one clip of 75 minutes, one of 57 in XAVC HS 4K) and at 25p; an A6700 at 25p with the read-out this item has now, in XAVC S-I 4K: 372 pictures, none lost (TaoirTTV, pull request 8 there), and A6700s with the kit's enlarged one (resaviewsgit, antodellarte) |
 | 6.9K 1.6x | not yet | A7 IV at 24p (20 November 2026), with an earlier encoder step; the one here has not run |
@@ -215,6 +215,11 @@ On these three a size does not go in on the way from stills into movie. That way
 3. Press the playback button. Now the size goes in, while the sensor's picture is stopped.
 4. Press the shutter button halfway to go back to movie, and record. The item's name is plain `Open Gate` again: the size is in place. Do not start an open-gate clip on the playback screen (below).
 
+**On the FX3 the camera does steps 3 and 4 by itself** (Stormbreaker-248, 27 December 2026). A size, or Off, chosen in movie is in place a few seconds after the choice, with no button pressed. The
+item asks for Sony's own option `NEUTRAL`, which ends movie as the way to playback does, puts the size in right after that step, and asks for `NONE`, which starts movie
+from the beginning. It asks for `NONE` only while `NEUTRAL` is both asked for and in place. While it does so the item's name can
+say `go to playback` for a moment: there is nothing to press. If the name stays that way (after a choice on stills, after a wake, or when a screen of Sony's holds an option), the four steps still work. The FX3A and the ZV-E10 II do not have this.
+
 **Do steps 3 and 4 again after each switch-on and after each time in a stills mode.** The camera is then in its own 16:9 mode and the item reads Off, but it
 remembers the size (its name says `go to playback`) until you choose Off or take the battery out. On stills no size is ever in place on these bodies. Everything else is as on the others: with settings a size is not
 made for it is not taken, or goes Off.
@@ -244,7 +249,19 @@ The FX3 of issue 22 was on Standard when it restarted, and on Off when it record
 
 **One camera has run this way from the menu: the FX3 of issue 22** (Stormbreaker-248, 26 December 2026; 7.02, PAL, XAVC S 4K at 25p, SteadyShot Off, a try in RAM with this item alone). 4K 3:2 went
 in with the four steps above. The camera recorded 3840 x 2560 twice, 456 and 984 pictures, all complete down to the last line, and with the item Off again a normal 16:9 clip. No pink picture, no restart.
-Which of the three keeps the restart away there is not known: the way in, the cure for the receiver (next section) or SteadyShot Off. Not tried yet: 4.2K, NTSC, long takes and the installed loader. No FX3A and no ZV-E10 II has run it.
+Which of the three keeps the restart away there is not known: the way in, the cure for the receiver (next section) or SteadyShot Off. No FX3A and no ZV-E10 II has run it.
+
+**The same FX3 on 27 December 2026** (PAL, XAVC S 4K at 25p, SteadyShot Off), no restart in any of these:
+
+| Version | How | What was recorded |
+|---|---|---|
+| `ogmenu_pal_fx3_v5` | a try in RAM, through playback | 4K 3:2: 20 minutes 6 seconds, 30,144 pictures; 4.2K 3:2: 20 minutes 5 seconds, 30,120 pictures |
+| `ogmenu_pal_fx3_v6n` | a try in RAM, no playback button | 4K 3:2: 948 pictures; then 4.2K 3:2: 792; then Off, 16:9 again: 780 |
+| `ogmenu_pal_fx3_v6n` | the card for every start, loader 1.9 installed, no computer | nothing: the size went in and out by itself after a cold boot, and the item was there after several restarts |
+
+Every picture of the five clips was decoded: no error, no gap in the time stamps, no picture twice. The block's own words showed all three levels at the chosen state and no error. In the try in
+RAM of `v6n`, Off had to be chosen twice once: after the first time the item still showed 4.2K. It did not come back later, and the reason is not known. Not tried yet: NTSC, 24p and
+30p, and a recording from the card for every start.
 
 If yours restarts, set the item to Off, and tell us. The app can read why, before you switch the
 camera off: *Read the log*, after the loader's three steps. `loader/DESIGN.md` sections 44 and 47 have the details.
@@ -511,6 +528,9 @@ puts it in place again.
 **The way in through playback** (FX3, FX3A, ZV-E10 II) is one line of a body file, `way_in = "playback"`. The block is then compiled with another run function for Sony's mode step
 (`menu.c`, FROM_PLAYBACK). The builder takes the line only for a body whose sizes leave the player's instructions alone, or name the one step that changes them (`[player]`, on the ZV-E10 II). The
 emulator runs all the other cases on a block with the usual way in, and cases of its own on the block that goes on the card.
+
+**The way without the playback button** (FX3) is three more lines there, `ask_neutral`, `ask_none` and `option_to` (`menu.c`, THE DETOUR). `steps.py` holds the two functions to what they ask for, and the
+field to the place where Sony's step stores its option. The places were found by Stormbreaker-248 and read by Maximapple and Athiril too (issue 22).
 
 **The third row on the FX3, FX3A and FX30.** These bodies have no free leaf in Movie Settings, so the item takes over a hidden one, Viewfinder
 Magnifi., which has two rows. The third row, and the FX30's fourth, is borrowed from another hidden leaf of Sony's menu (`moved` in the body file). That leaf stays
