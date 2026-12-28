@@ -17,7 +17,9 @@ state). They go into the data slot, in pages of their own behind the item's page
 
     python catalogue/features/open-gate-menu/src/ogmenu.py pool BODY --family ntsc|pal --firmware DIR --tables DIR[;DIR] --out pool.h
     python catalogue/features/open-gate-menu/src/ogmenu.py build BODY --firmware DIR --tables DIR[;DIR] --out inputs.json
+    python catalogue/features/open-gate-menu/src/ogmenu.py why BODY --family ntsc|pal --tables DIR[;DIR] 15-0A7
 
+`why` says what a code in the item's row Off means, "Off (code 15-0A7)": with the body file and the tables of the version the camera has.
 BODY is a file of bodies/ (e.g. bodies/ILCE-7M4-6.02.toml). Building needs zig cc (the ziglang package; AL_ZIG_PYTHON names another
 Python that has it) and the loader's converters (loader/tools).
 """
@@ -63,6 +65,14 @@ _h = lambda s: [int(x, 16) for x in re.findall(r"0x[0-9a-fA-F]+", s)]
 CODE_SUM0 = 0x57F14A2CC573327E                        # the start of the sum over an instruction page (menu.c code_page_ok): any value does
 KONST_SUM0 = 0x472BCBD5D9FC4B00                       # the start of the sum over the tables in the data slot (menu.c konst_ok): any value does
 LABEL_BYTES = 28                                      # a label's place in the tables (menu.c takes it from pool.h)
+# what a code in the row Off is made of (menu.c WHY IT IS OFF): who asked, and what was wrong
+WHO = ("the person's choice", "the way into Movie", "a change of the File Format, the frame rate or S&Q", "the recorder being opened anew", "a change of Super 35",
+       "the way out of Movie", "the item, putting it right", "the item, looking")
+WRONG = {4: "the raw write buffer's words could not be put", 5: "a place is not as in the state of the others", 6: "a guard is not as in the camera's file",
+         7: "no transfer buffer", 8: "a stored record was not found", 9: "a place could not be read", 10: "a place could not be written, all was put back",
+         11: "a place could not be written, nor all put back", 12: "libmpr.so was not found", 13: "the camera's memory was being worked on all the time",
+         14: "the item's own tables are not as they were built"}
+AREA_NAME = {A_CP: "coprocessor", A_REC: "the mode's stored record", A_AV: "av-cam.bin", A_LM: "libmpr.so", A_CODE: "av-cam.bin's instructions"}
 
 
 def code_sum(page):
@@ -268,7 +278,7 @@ class Family:
         for h in self.hooks:
             need(len(h) == 2 and all(x in self.step_order for x in h) and self.step_order.index(h[0]) < self.step_order.index(h[1]),
                  "%s: hooks names pairs [code step, hook step] of `order`, the code first" % fam)
-        self.stock, self.val, self.level, self.rank = {}, [{} for _ in self.states], {}, {}
+        self.stock, self.val, self.level, self.rank, self.wrote = {}, [{} for _ in self.states], {}, {}, {}      # wrote: each byte's steps, for why()
         # the instruction pages of av-cam.bin the states' steps change (Tables.ad19): each page's bytes in the file, the kernel address the
         # file runs at, and the boundary a mapping keeps its offset from. `late`: the tables of such a step, which its kit writes after its
         # instructions and puts back before them (a decoder row that needs the instructions' larger memory)
@@ -281,6 +291,7 @@ class Family:
             self.av_window = (min(lo, self.av_window[0]), max(hi, self.av_window[1])) if self.av_window else (lo, hi)
 
         def put(key, lv, k, old, new, step=None):
+            self.wrote.setdefault(key, {})[step] = None
             if key in self.val[k]:                          # an earlier step of this state wrote it: this one goes on top of it ("From-state" in
                 #                                           # its header), or beside it (a step for another frame rate that makes the same change)
                 beside = self.stock[key] == old and self.val[k][key] == new and self.level[key] == lv
@@ -853,6 +864,49 @@ def labels(appfw, rows, title="Open Gate"):
     return [title, *rows, "%s: go to %s" % (title, way)]
 
 
+def reasons(appfw):
+    """What the row Off says in place of Sony's own text while a chosen state is not there (menu.c reason()): a text for each bit of unfit(), in its
+    order, then for the power switch and for a choice that comes while the camera is busy."""
+    own = {"codec": "Codec", "video_format": "Video Format", "frame_rate": "Frequency", "scan_mode": "Imager Scan Mode", "sq": "S&Q", "proxy": "Proxy Rec"}
+    of = [own[w["name"]] for w in appfw["format_words"]] if "format_words" in appfw else ["File Format", "frame rate", "S&Q", "APS-C S35"]
+    return ["Off (%s)" % x for x in [*of, "RAW Output", "power switch", "camera busy"]]
+
+
+def why(F, text):
+    """What a code of the row Off says: [who asked, what was wrong, where]. `text`: "15-0A7", or the whole "Off (code 15-0A7)"."""
+    m = re.fullmatch(r"(?:Off \(code )?([0-9A-F])([0-9A-F])-([0-9A-F]{3})\)?", text.strip())
+    need(m, "not a code of the row Off: %s" % text)
+    who, wrong, at = (int(x, 16) for x in m.groups())
+    need(who < len(WHO) and wrong in WRONG, "a code the item does not have: %s" % text)
+
+    def place(area, a, n):
+        name = AREA_NAME.get(area) or "the stored record of mode %#x" % F.more[area - A_REC2]
+        by = dict.fromkeys(s for i in range(n) for s in F.wrote.get((area, a + i), ()))
+        return "%s %#x, %d byte%s%s" % (name, a, n, "s" * (n > 1), " (%s)" % ", ".join(str(s) for s in by) if by else "")
+
+    def span(n):
+        need(0 < n <= len(F.spans), "a code of another version of the item: it has no place %d" % n)
+        area, a, length, level = F.spans[n - 1]
+        return "level %d: %s" % ({L19: 19, L16: 16, L5: 5}[level], place(area, a, length))
+    if not at:
+        where = ""
+    elif wrong == 6:
+        need(at <= len(F.gspans) + len(F.code_sums), "a code of another version of the item: it has no guard %d" % at)
+        where = place(*F.gspans[at - 1]) if at <= len(F.gspans) else "av-cam.bin's instructions, the page at %#x" % list(F.code_sums)[at - 1 - len(F.gspans)]
+    elif wrong == 4:
+        where = {1: "the manager's pointers", 2: "a unit of the buffer is in use", 3: "a record", 4: "the parent, or the new size does not fit", 5: "a word has neither value",
+                 6: "a write failed, all was put back", 7: "a write failed, and the putting back"}.get(at, "answer %d" % at)
+    elif at & 0x800:
+        where = "a byte of no state in " + span(at & 0x7FF)
+    elif at & 0x400:
+        lv = [at >> s & 7 for s in (6, 3, 0)]
+        need(max(lv) < len(F.states), "a code of another version of the item: it has no state %d" % max(lv))
+        where = "levels 19, 16 and 5 in different states: %s" % ", ".join(F.states[k][1] if k else "Off" for k in lv)
+    else:
+        where = span(at)
+    return [WHO[who], WRONG[wrong], where]
+
+
 def pool(body, F, files, tables, title="Open Gate"):
     """pool.h of one family and the tables it names: (text, the tables' bytes, the labels, av-cam window low, length)."""
     a = body["appfw"]
@@ -865,7 +919,8 @@ def pool(body, F, files, tables, title="Open Gate"):
     need(bool(ck) != bool(lay.get("takeover") or sub),
          "a body names custom-key tables unless its item takes over a hidden leaf or is on the FX6's branch (none found there)")
     lab = labels(a, [s[1] for s in F.states[1:]], title)
-    need(all(len(s) < LABEL_BYTES and s.isascii() for s in lab), "a label is %d characters or more" % LABEL_BYTES)
+    say = reasons(a)
+    need(all(len(s) < LABEL_BYTES and s.isascii() for s in lab + say), "a label is %d characters or more" % LABEL_BYTES)
     for (_n, row, _d), takes in zip(F.states[1:], F.takes[1:]):          # a row says which frame rates its gate is made for
         rates = [r for r in steps.RATE[F.fam] if any(r in x for x in takes.values())] if takes else steps.RATE[F.fam][:1]
         need(row.endswith(" (%sp)" % "/".join(r[:-1] for r in rates)), "the row %s does not name its frame rates, %s" % (row, "/".join(rates)))
@@ -918,7 +973,9 @@ def pool(body, F, files, tables, title="Open Gate"):
            "#define AVCAM_PHYS 0x%xUL" % body["avcam"]["phys"], "#define AV_LO 0x%xUL" % av_lo, "#define AV_LEN 0x%xUL" % av_len,
            '#define LM_SYM "%s"' % body["libmpr"]["symbol"], "#define LM_SYMVAL 0x%xUL" % lm_symbol(body, files),
            "#define NST %du" % n, "#define NSPAN %du" % len(F.spans), "#define IMGLEN %du" % len(F.order), "#define NGSPAN %du" % len(F.gspans),
-           "#define NLABELS %du" % len(lab), "#define LABEL_BYTES %dU" % LABEL_BYTES,
+           "#define NLABELS %du" % len(lab + say), "#define LABEL_BYTES %dU" % LABEL_BYTES,
+           "#define NWHY %du                   /* the last labels: why it is Off; the last two of them: the power switch, busy */" % len(say),
+           "#define WHY_SLEPT %du" % (len(say) - 2), "#define WHY_BUSY %du" % (len(say) - 1),
            "#define HAVE_CODE %d" % bool(F.code_file),
            *(["#define NCODE %du                  /* the pages of av-cam.bin whose instructions a state changes, and the sum of each */" % len(F.code_file),
               "#define CODE_KVA 0x%xUL" % F.code_kva, "#define CODE_ALIGN 0x%xUL" % F.code_align, "#define CODE_SUM0 0x%xUL" % CODE_SUM0,
@@ -936,8 +993,8 @@ def pool(body, F, files, tables, title="Open Gate"):
              if fw else []),
            "static const u32 ALIAS[NST] = { %s };" % ", ".join(str(x) for x in option_numbers(body, n)),
            "static const u32 VALUE[NST] = { %s };" % ", ".join(str(k) for k in range(n)),
-           "/* the labels: %s */" % ", ".join(lab),
-           K.add("LABELS", "struct label", b"".join(s.encode("ascii").ljust(LABEL_BYTES, b"\0") for s in lab)),
+           "/* the labels: %s */" % ", ".join(lab + say),
+           K.add("LABELS", "struct label", b"".join(s.encode("ascii").ljust(LABEL_BYTES, b"\0") for s in lab + say)),
            "static const u32 G_INST[7] = { %s };" % ", ".join("0x%08x" % w for w in struct.unpack_from("<7I", so, lo["inst"])),
            "static const u32 G_MKTEXT[8] = { %s };" % ", ".join("0x%08x" % w for w in struct.unpack_from("<8I", mo, lo["mktext"]))]
     if "mktext_symbol" in lo:                                           # the maker found by its own export (menu.c MKTEXT_SYM)
@@ -1020,6 +1077,7 @@ def pool(body, F, files, tables, title="Open Gate"):
     fns = ["#define ROW_FNS 1", "#define ROW_COND_AT 0x%xU" % lay["cond_at"], "#define ROW_INHIBIT_AT 0x%xU" % lay["inhibit_at"]] \
         if lay["row_ptrs"] else ["#define ROW_FNS 0"]
     out += fns + ["#define ROW_BYTES %dU" % lay["row_bytes"], "#define ROW_TEXT_AT 0x%xU" % lay["text_at"], "#define ROW_HELP_AT 0x%xU" % lay["help_at"],
+            *["#define OFF_%s 0x%xu" % (k, struct.unpack_from("<I", rows, lay[at])[0]) for k, at in (("TEXT", "text_at"), ("HELP", "help_at"))],      # Sony's own, row Off's
             K.add("TPL_DESC", "u8", desc), K.add("TPL_ROWS", "u8", rows)]
     need(len(desc) == it["desc_len"] and len(rows) == n * lay["row_bytes"], "the item's records have another length")
     need(it["rows_off"] + n * lay["row_bytes"] <= 0x1000 - 0x40 and it["desc_off"] + it["desc_len"] <= it["rows_off"], "the item does not fit its data page")
@@ -1251,6 +1309,11 @@ def main(argv=None):
         p.add_argument("--out", required=True)
         if name == "pool":
             p.add_argument("--family", required=True)
+    p = sub.add_parser("why")
+    p.add_argument("body")
+    p.add_argument("--tables", required=True)
+    p.add_argument("--family", required=True)
+    p.add_argument("code", help="what stands in the row Off's brackets, without the word code: 15-0A7")
     a = ap.parse_args(argv)
     dirs = [Path(x) for x in a.tables.split(";") if x]
     try:
@@ -1260,6 +1323,8 @@ def main(argv=None):
             text, *_ = pool(body, Family(body, a.family, tables), files, tables)
             catalib.write_text(a.out, text)
             print("%s: pool.h of the %s %s, %s" % (a.out, body["model"], body["firmware"], a.family))
+        elif a.cmd == "why":
+            print("\n".join(x for x in why(Family(load_body(a.body), a.family, Tables(dirs)), a.code) if x))
         else:
             inputs, report = build(a.body, a.firmware, dirs)
             catalib.write_text(a.out, catalib.dumps(inputs))

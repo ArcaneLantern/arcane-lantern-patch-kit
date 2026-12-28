@@ -57,7 +57,8 @@ On the A7CR, the A6700 and the A7S III the item
   size of that item on the body. If anything else is there it changes nothing, and the item goes back to what it was. It does the same when a
   step fails;
 - needs no other feature. With any Open Gate size chosen, Off gives back that item's own preview;
-- can be chosen for photos and movies, but not in playback and not while the camera records.
+- can be chosen for photos and movies, but not in playback and not while the camera records. On PAL with XAVC HS 4K it takes no choice in movie either, because Sony's Rec Frame Rate is greyed there for good:
+  choose the shape in photo mode, or with another File Format set.
 
 The other six designs read nothing that differs between the Open Gate sizes, so they do the same with each of them. On the A7 IV, A7C II, FX2,
 ZV-E1 and ZV-E10 II the first choice, 3:2, is the preview of the Open Gate item in movie mode, not the camera's own. If Open Gate goes Off

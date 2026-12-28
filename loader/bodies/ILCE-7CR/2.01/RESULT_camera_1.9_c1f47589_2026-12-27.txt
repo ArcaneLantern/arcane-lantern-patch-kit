@@ -1,0 +1,10 @@
+camera run, 2026-12-27, ILCE-7CR 2.01, tester (issue 51): the start-up loader's RAM-only try, from the app's report (https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/51)
+NOTE  build alboot 1.9 c1f47589f24da1952bff608077f8a2f6; app 0.3.2; the model and firmware picked in the app
+NOTE  video not said; the dial on stills at the start; the run lost
+NOTE  read by a maintainer, 2026-12-28: the first A7CR. The app is the Setup edition of the second test build of 0.3.2, on Windows; the numbers of its catalogue and of the camera file are those of 4f46ed9. The NTSC item was put in place, so the camera was on NTSC. The issue has the app's reading of the try, not the gate's own lines: when the app went to read the report once more, the camera was between two USB modes, and that run ended without a step.
+NOTE  the same person sent a second report an hour later (issue 52). Its run reached the camera and found no report there any more, so its words are the app's first reading again. It is not counted as a second try.
+RAN   open-gate-menu (ogmenu-cr-v5, ogmenu_cr_v5): put in place
+RAN   open-gate-menu (ogmenu-pal-cr-v5, ogmenu_cr_v5): skipped (for another state of the camera)
+SEEN  The try: everything on the card for this camera was put in place (1 module(s)); 1 left out, meant for another setting such as the other video system; the camera stayed up a minute.
+NOT   the install, a power-on start from an installed loader, a switch-off and switch-on: this is the RAM-only try alone; what the feature does is not said
+RESULT works on the tester's word (1 applied, 1 skipped, of 2); a RAM-only try counts for the loader only, not for the features on its card

@@ -412,7 +412,7 @@ class Steps:
     def rate_items(self, items, formats, takes):
         """appfw.rec_frame_rate: `items`, a predicate (is it the one the camera shows?) and an availability (is it greyed?) each; `formats`,
         the File Format each is for. Sony has one for each File Format and greys it while the camera records; in Movie the block takes no
-        choice then (menu.c sony_inhibit). So every one Sony has must be here: without it the block would not notice a recording in that
+        choice then (menu.c sony_busy). So every one Sony has must be here: without it the block would not notice a recording in that
         format, nor would the De-Squeeze menu's, which goes by the same list. Each is worked out from the camera's own file: both are functions of one leaf's record (+0x70 and +0xa8, on
         the A6700's branch 0x10 earlier), the predicate compares the File Format with this one number, and the availability is the greying
         byte in the record of that format's own frame rate setting, by Sony's names."""
@@ -450,19 +450,23 @@ class Steps:
             need(not any(n in (x or ()) for x in takes) or self.format_number(n) in formats, "rec_frame_rate: a state takes %s, and no item of Sony's is for it" % n)
 
     def all_rate_items(self, flag):
-        """Every Rec Frame Rate item of Sony's menu, {(predicate, availability)}: any leaf whose availability is a short function that asks one of the
-        frame rate settings for its record and reads the greying byte there. Found among all pairs of pointers that lie as in a leaf."""
-        code, rates, seen = self.f.seg0_end, set(), {}
-        for name, p in self.prm.items():
-            if name.startswith("setting_movie_rec_frame_rate_") and self.u32(self.s["types"] + 8 * p) == 0:
-                rates.add(self.place(self.number(name)))
+        """Every Rec Frame Rate item of Sony's menu, {(predicate, availability)}: any leaf that is greyed by one of the frame rate settings."""
+        return self.items_greyed_by({self.place(self.number(name)) for name, p in self.prm.items()
+                                     if name.startswith("setting_movie_rec_frame_rate_") and self.u32(self.s["types"] + 8 * p) == 0}, flag)
 
-        def greys(fn):
+    def items_greyed_by(self, records, flag):
+        """{(predicate, availability)} of every leaf whose availability is a short function that asks one of these settings' records, and no other,
+        and reads the greying byte there. Found among all pairs of pointers that lie as in a leaf."""
+        code, out = self.f.seg0_end, set()
+        if not hasattr(self, "asks"):
+            self.asks = {}                                                      # {availability: (the records it asks, the bytes it reads), or None}
+
+        def short(fn):
             given, read = [], []
             for pc in range(fn, min(fn + 160, code), 4):
                 w = self.u32(pc)
                 if w == RET:
-                    return len(given) == 1 and given[0] in rates and read == [flag]
+                    return given, read
                 if w & 0xFFC00000 == 0x39400000:
                     read.append(w >> 10 & 0xFFF)
                 elif w >> 26 == 0x25:
@@ -470,16 +474,27 @@ class Steps:
                     got = self.gives(to) if 0 <= to < code else None
                     if got:
                         given.append(got)
-            return False
-        out = set()
+            return None
         for place, shown in self.rv.items():
             greyed = self.rv.get(place + 0x38)
             if greyed and not (shown | greyed) & 3 and 0 < shown < code and 0 < greyed < code:
-                if greyed not in seen:
-                    seen[greyed] = greys(greyed)
-                if seen[greyed]:
+                if greyed not in self.asks:
+                    self.asks[greyed] = short(greyed)
+                a = self.asks[greyed]
+                if a and len(a[0]) == 1 and a[0][0] in records and a[1] == [flag]:
                     out.add((shown, greyed))
         return out
+
+    def format_item(self):
+        """Sony's File Format item, for menu.c sony_busy(): (the function that says whether it is greyed, that byte's place). Sony greys the item while
+        the camera records or is busy in another way, as it does its Rec Frame Rate items, but not for a setting that leaves no frame rate
+        to choose. Found like those; there must be one such function."""
+        if not hasattr(self, "greyed_format"):
+            flag, at = {8: 0x14, 4: 8}[self.s["kept"]], self.place(self.number("setting_file_format"))
+            fns = {greyed for _shown, greyed in self.items_greyed_by({at}, flag)}
+            need(len(fns) == 1, "Sony's File Format item: %d functions say whether it is greyed" % len(fns))
+            self.greyed_format = fns.pop(), at + flag
+        return self.greyed_format
 
     # ---- pool.h
     def defines(self, family, takes):
@@ -498,6 +513,7 @@ class Steps:
             out += ["#define RAW_OUT 0x%xUL" % self.raw_set, "#define RAW_DEV 0x%xUL" % self.raw_dev]
         if self.words:
             return out
+        out += ["#define FORMAT_GREYED 0x%xUL             /* Sony's File Format item: whether it is greyed */" % self.format_item()[0]]
         used = [n for n in FORMATS if any(n in (x or ()) for x in takes)]
         number = {n: self.format_number(n) for n in used}
         need([number.get(n, v) for n, v in zip(FORMATS, NUMBERS)] == list(NUMBERS), "the File Formats' numbers: %s" % number)

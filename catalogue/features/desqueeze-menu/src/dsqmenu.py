@@ -279,8 +279,8 @@ def check_gate(body, places, blocks):
         labels = ogmenu.labels(gate["appfw"], [s["label"] for s in gate["families"][fam]["states"][1:]])      # one more than there are states
         wide = [k for k, s in enumerate(gate["families"][fam]["states"]) if s.get("shape") == "16:9"]
         sizes = gate_sizes(code, tables, body["coprocessor"]["outsize"], labels, wide)
-        # behind the labels: the step's words, its guards {address, length, 16 bytes, 0}, and last the item's record and its rows
-        at = up(tables.find(b"Open Gate\0") + ogmenu.LABEL_BYTES * len(labels))
+        # behind the labels and the reasons: the step's words, its guards {address, length, 16 bytes, 0}, and last the item's record and its rows
+        at = up(tables.find(b"Open Gate\0") + ogmenu.LABEL_BYTES * len(labels + ogmenu.reasons(gate["appfw"])))
         words = [struct.unpack_from("<I4s4s", tables, at + 12 * k) for k in range(len(screen))]
         at, end = up(at + 12 * len(words)), len(tables) - gate["appfw"]["item"]["desc_len"] - lay["row_bytes"] * (len(labels) - 1)
         guards = [struct.unpack_from("<IB19s", tables, k) for k in range(at, end, 24)]

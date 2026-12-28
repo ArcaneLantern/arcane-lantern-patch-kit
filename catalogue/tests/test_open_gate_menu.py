@@ -300,6 +300,14 @@ class BodyFiles(unittest.TestCase):
         none = cameras(re.search(r"Two bodies have no RAW output: the ([^.]+)\.", PAGE)[1])
         self.assertEqual(sorted(none), sorted(name_of(b) for b in BODIES.values() if "raw_out" not in b["appfw"]["steps"]))
 
+    def test_the_page_names_every_reason_the_row_off_can_show(self):
+        """The words come from the body files (Sony's own names of its settings): each one a person can meet is on the page, and no other."""
+        said = {x for b in BODIES.values() for x in O.reasons(b["appfw"])}
+        self.assertTrue(said and all(x.startswith("Off (") for x in said), said)
+        page = set(re.findall(r"`(Off \([^`]+\))`", PAGE))
+        self.assertEqual({x for x in page if not x.startswith("Off (code ")}, said)
+        self.assertTrue(page - said, "the page shows no code")
+
     def test_the_page_s_hot_pixel_bodies_are_the_body_files(self):
         """The bodies in the page's table are those whose every size has the step; four need a second one with it, whose routine
         and call go in before the first one's branches."""
@@ -400,9 +408,10 @@ class CameraFiles(unittest.TestCase):
     def test_the_labels_lie_in_the_tables_in_the_rows_order(self):
         for b in BODIES.values():
             for m, f in zip(cell_of(b)["target"]["modules"], b["families"].values()):
-                # behind the rows' texts, the title while a choice waits: it names the way that puts the choice in place
+                # behind the rows' texts, the title while a choice waits: it names the way that puts the choice in place; then why a size is Off
                 way = "thumbnails" if b["model"] == "ILME-FX6" else "playback" if b["model"] in ("ILME-FX3", "ILME-FX3A", "ZV-E10M2") else "stills"
-                labels = b"".join(x.encode("ascii").ljust(28, b"\0") for x in ["Open Gate"] + [s["label"] for s in f["states"][1:]] + ["Open Gate: go to " + way])
+                labels = b"".join(x.encode("ascii").ljust(28, b"\0") for x in ["Open Gate"] + [s["label"] for s in f["states"][1:]] + ["Open Gate: go to " + way]
+                                  + O.reasons(b["appfw"]))
                 self.assertEqual(alloc(m, "data").count(labels), 1, m["name"])
 
     def test_only_the_page_s_and_the_steps_pointers_of_sony_s_are_changed(self):
@@ -557,6 +566,53 @@ class Builder(unittest.TestCase):
         self.assertEqual([O.option_numbers(body, n) for n in (2, 3)], [[2360, 2361], [2360, 2361, 2397]])
         self.assertEqual([O.moved_rows(body, n) for n in (2, 3)], [0, 1])
         self.assertEqual(O.option_numbers({"appfw": {"item": {"option0": 5600}}}, 4), [5600, 5601, 5602, 5603])
+
+    def test_a_code_in_the_row_off_names_who_asked_what_was_wrong_and_where(self):
+        """The block shows a failure as a code (menu.c WHY IT IS OFF). With the body file and the kit's tables it becomes a place again, and the steps that write it."""
+        F, menu = made_up(), (FEATURE / "src" / "menu.c").read_text(encoding="utf-8")
+        errors = [x.strip() for x in re.search(r"enum \{ (E_OK, [^}]+) \}", menu)[1].split(",")]
+        self.assertEqual({k: v for k, v in enumerate(errors) if v not in ("E_OK", "E_MODE", "E_ALIAS", "E_FORMAT")}.keys(), O.WRONG.keys())      # the rest are no codes
+        asked = [x.strip() for x in re.search(r"enum \{ (BY_ENTER = 1, [^}]+) \}", menu)[1].split(",")]
+        self.assertEqual(len(O.WHO), len(asked) + 1)                              # and the person's choice, 0
+        name = {5: "level 5", 16: "level 16", 19: "level 19"}
+        for n, (area, at, length, level) in enumerate(F.spans, 1):
+            who, wrong, where = O.why(F, "Off (code 15-%03X)" % n)
+            self.assertEqual((who, wrong), (O.WHO[1], O.WRONG[5]))
+            self.assertTrue(where.startswith(name[{O.L19: 19, O.L16: 16, O.L5: 5}[level]] + ": "), where)
+            self.assertIn("%#x, %d byte" % (at, length), where)
+        said = " ".join(O.why(F, "6A-%03X" % n)[2] for n in range(1, len(F.spans) + 1))
+        self.assertEqual({x for x in ("wide", "tall", "size", "more", "file") if x in re.findall(r"\w+", said)}, {"wide", "tall", "size", "more", "file"})
+        self.assertEqual(O.why(F, "15-801")[2], "a byte of no state in " + O.why(F, "15-001")[2])
+        self.assertEqual(O.why(F, "15-442")[2], "levels 19, 16 and 5 in different states: Wide (24p), Off, Tall (24p)")
+        self.assertEqual({O.why(F, "16-%03X" % n)[2] for n in range(1, len(F.gspans) + 1)}, {"coprocessor 0x2010, 2 bytes", "av-cam.bin 0x110, 1 byte"})
+        self.assertEqual(O.why(F, "77-000"), [O.WHO[7], O.WRONG[7], ""])
+        for bad in ("15-%03X" % (len(F.spans) + 1), "16-%03X" % (len(F.gspans) + 1), "15-4C0", "15-1", "95-001", "13-001", "1x-001", ""):
+            with self.subTest(bad), self.assertRaises(O.Refused):
+                O.why(F, bad)
+
+    def test_sony_s_file_format_item_is_found_by_the_setting_that_greys_it(self):
+        """menu.c sony_busy() asks it whether the camera records. An item is a leaf whose second function asks one setting for its record and reads the greying byte."""
+        ret, byte, call = 0xD65F03C0, lambda at: 0x39400000 | at << 10, lambda here, to: 0x94000000 | (to - here) // 4 & 0x3FFFFFF
+        fns = {0x100: [call(0x100, 0x900), byte(0x14), ret], 0x200: [call(0x200, 0xA00), byte(0x14), ret],               # the File Format's, and another setting's
+               0x300: [call(0x300, 0x900), byte(0x10), ret], 0x400: [call(0x400, 0x900), call(0x404, 0xA00), byte(0x14), ret],      # another byte; two settings
+               0x500: [call(0x500, 0x900), byte(0x14)] + [0xD503201F] * 40 + [ret]}                                           # too long to be one
+        code = {fn + 4 * k: w for fn, ws in fns.items() for k, w in enumerate(ws)}
+
+        def finder(*greyed):
+            s = steps.Steps.__new__(steps.Steps)
+            s.f = type("File", (), {"seg0_end": 0x1000})
+            s.s, s.u32, s.number, s.place = {"kept": 8}, lambda va: code.get(va, 0), lambda name: name, lambda n: 0x5000
+            s.gives = {0x900: 0x5000, 0xA00: 0x6000}.get
+            s.rv = {k: v for i, fn in enumerate(greyed) for k, v in ((0x10000 + 0x100 * i, 0x10 + 4 * i), (0x10038 + 0x100 * i, fn))}
+            return s
+        self.assertEqual(finder(*fns).items_greyed_by({0x5000}, 0x14), {(0x10, 0x100)})
+        self.assertEqual(finder(*fns).items_greyed_by({0x5000, 0x6000}, 0x14), {(0x10, 0x100), (0x14, 0x200)})
+        self.assertEqual(finder(*fns).format_item(), (0x100, 0x5014))
+        self.assertEqual(finder(0x100, 0x100).format_item(), (0x100, 0x5014))       # two leaves with one function
+        code.update({0x600: call(0x600, 0x900), 0x604: byte(0x14), 0x608: ret})
+        for why, greyed in (("none", (0x200, 0x300)), ("two", (0x100, 0x600))):
+            with self.subTest(why), self.assertRaises(steps.Wrong):
+                finder(*greyed).format_item()
 
     def test_a_setting_s_values_become_a_mask(self):
         self.assertEqual([O.fmt_mask({"codec": [1, 2]}, "codec"), O.fmt_mask(None, "codec")], ["0x6U", "0xffffffffU"])

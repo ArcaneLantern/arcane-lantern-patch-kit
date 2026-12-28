@@ -1,0 +1,10 @@
+camera run, 2026-12-27, ILCE-7SM3 5.01, tester (issue 50): the start-up loader's RAM-only try, from the app's report (https://github.com/ArcaneLantern/arcane-lantern-patch-kit/issues/50)
+NOTE  build alboot 1.9 c1f47589f24da1952bff608077f8a2f6; app 0.3.2; the model and firmware picked in the app
+NOTE  video not said; the dial on stills at the start; the run finished
+NOTE  read by a maintainer, 2026-12-28: a second A7S III. The app is the Setup edition of the second test build of 0.3.2, on macOS; the numbers of its catalogue and of all three camera files are those of 4f46ed9. The issue has the app's reading of the report and one line of the log (the link was too long for more). How the camera was reached from a Mac is not said: the app itself cannot take a camera's Mass Storage interface there (docs/STATUS.md).
+RAN   big6 (big6-s3-v1, big6_s3_v1): put in place
+RAN   open-gate-menu (ogmenu-s3-v5, ogmenu_s3_v5): put in place
+RAN   open-gate-menu (ogmenu-pal-s3-v5, ogmenu_s3_v5): skipped (for another state of the camera)
+SEEN  The try: everything on the card for this camera was put in place (2 module(s)); 1 left out, meant for another setting such as the other video system; the camera stayed up a minute.
+NOT   the install, a power-on start from an installed loader, a switch-off and switch-on: this is the RAM-only try alone; what the two features do is not said
+RESULT works on the tester's word (2 applied, 1 skipped, of 3); a RAM-only try counts for the loader only, not for the features on its card

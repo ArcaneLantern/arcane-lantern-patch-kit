@@ -2796,13 +2796,17 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
 | 18 | FX6 6.02 (it names itself ILME-FX6V) | the card read, INJECT done, the one module left out by its own condition, twice; stayed up 60 seconds | a problem report, about the menu that did not appear (section 35); the loader's steps passed |
 | 30 | ZV-E1 2.02 | the De-Squeeze menu, the Log and gamut rows' two modules and the NTSC Open Gate menu applied, the PAL one skipped; 4 applied, 1 skipped, of 5; stayed up 60 seconds | works |
 | 34 | FX30 6.01 (the tester of issue 9 again) | looked, landed; the Noise Reduction menu (`nrsw_fx30_v1`), the NTSC Open Gate menu (`ogmenu_fx30_v3`) and the battery percentage applied, the PAL menu skipped; 3 applied, 1 skipped, of 4; stayed up 60 seconds | works, "Opengate(with playback)" named: what issue 9 had missed |
-| 36 | A7S III 5.01 | the guards hold; INJECT done; looked, landed; Big 6, the Log and gamut rows' two modules and the Open Gate menu (`ogmenu_s3_v1`) applied, of 4; stayed up 60 seconds | works. In the tester's later words Open Gate and Big 6 work and Log R and Log A4 change the picture; opening the Open Gate item sometimes showed two broken lines, "then it crashes and reopens" (cause not found) |
+| 36 | A7S III 5.01 | the guards hold; INJECT done; looked, landed; Big 6, the Log and gamut rows' two modules and the Open Gate menu (`ogmenu_s3_v1`) applied, of 4; stayed up 60 seconds | works. In the tester's later words Open Gate and Big 6 work and Log R and Log A4 change the picture; opening the Open Gate item sometimes showed two broken lines, "then it crashes and reopens". By later words it was the way into movie after a size was picked on stills; with the second test build of 0.3.2 it no longer happens (issue 42). No log of such a restart was read, so the cause is not proven |
 | 37 | A7C II 2.01 (a third tester's) | the guards hold; INJECT done; looked, landed; the NTSC Open Gate menu (`ogmenu_c2_v1`) applied, the PAL one skipped; stayed up 60 seconds | works: 4K 3:2 at 24p, one clip of 11 seconds, 264 of 264 pictures decode; 5.7K and long clips not tried |
 | 41 | A6700 2.00 (on PAL) | the app's reading of the report, no gate lines in the issue: the card speed feature, the PAL Open Gate menu (`ogmenu_a67_v5`) and the shutter angle (`shutterangle_a67_v1`) put in place, the NTSC menu skipped; 3 applied, 1 skipped, of 4; stayed up a minute | partly: 4K 3:2, 5.7K 3:2 and HD from 6K recorded and the shutter angle works; the menu gets slow after movie and back (47.1), and XAVC S-I does not record on a card that is too slow (section 50) |
-| 42 | A7S III 5.01 (the camera of issue 36 again) | the app's reading of the report, no gate lines in the issue: twelve of the thirteen features the catalogue has for this camera on one card (not the Preview cycle); the PAL Open Gate menu skipped; 13 applied, 1 skipped, of 14; stayed up a minute | works; what each feature does is not said |
+| 42 | A7S III 5.01 (the camera of issue 36 again) | the app's reading of the report, no gate lines in the issue: twelve of the thirteen features the catalogue has for this camera on one card (not the Preview cycle); the PAL Open Gate menu skipped; 13 applied, 1 skipped, of 14; stayed up a minute. A second report the same day, with the second test build of 0.3.2: eleven features, 12 applied, 1 skipped, of 13 | works. Of the second: "The newer patch on 0.3.2 has fixed all of these issues for me" |
 | 43 | A6700 2.00 (another tester's, on NTSC) | INJECT done; the NTSC Open Gate menu (`ogmenu_a67_v5`) applied, the PAL one skipped; stayed up 60 seconds | works: 5.7K 3:2 at 24p in XAVC S-I 4K, two clips of 4 and 16 seconds, every picture decoded and none repeated; 4K 3:2, zooming, long takes and playback not tried |
 | 45 | A7 IV 6.02 (a third tester's, on PAL) | the app's reading of the report, no gate lines in the issue: eleven features on one card (Big 6, the De-Squeeze menu, the level on the histogram screen, the Log and gamut rows' two modules, the Noise Reduction menu, the open gate memory, the PAL Open Gate menu, the rear screen fill, the Preview cycle, the shutter angle, the battery percentage), the NTSC Open Gate menu skipped; 12 applied, 1 skipped, of 13; stayed up a minute | works; what each feature does is not said |
 | 46 | A7C II 2.01 (the camera of issue 28 again) | the guards hold; INJECT done; looked, landed; the NTSC Open Gate menu (`ogmenu_c2_v6`) applied, the PAL one skipped; stayed up 60 seconds | works; nothing about the sizes yet |
+| 48 | FX30 6.01 (a sixth tester's), from a Mac | the app's reading of the report (Setup 0.3.1), no gate lines in the issue: 0.3.1's NTSC Open Gate menu (`ogmenu_fx30_v1`) put in place, the PAL one skipped; 1 applied, 1 skipped, of 2; stayed up a minute. When the app went to read the report once more, the camera was between two USB modes | works; what the item does is not said |
+| 49 | FX3 7.02 (another camera), from a Mac | the guards hold; INJECT done; looked, landed; HEVC at 25p, the Noise Reduction menu, the NTSC / PAL notice, the NTSC Open Gate menu (`ogmenu_fx3_v5`) and the battery percentage applied, the PAL Open Gate menu skipped; 5 applied, 1 skipped, of 6; stayed up 60 seconds | works; what each feature does is not said |
+| 50 | A7S III 5.01 (another tester's), from a Mac | the app's reading of the report, no gate lines in the issue: Big 6 and the NTSC Open Gate menu (`ogmenu_s3_v5`) put in place, the PAL one skipped; 2 applied, 1 skipped, of 3; stayed up a minute | works; what the two do is not said |
+| 51, 52 | A7CR 2.01, the first | the app's reading of the report, no gate lines in the issue: the NTSC Open Gate menu (`ogmenu_cr_v5`) put in place, the PAL one skipped; 1 applied, 1 skipped, of 2; stayed up a minute. Two reports of one try, it seems: when the app went to read the report once more, the camera was between two USB modes (51), and an hour later it had no report any more (52) | works; what the item does is not said |
 
 - **What this shows.** On the FX3 and the FX30 the starter, the gate, the inject and the interpreter ran on a camera as they ran
   in the emulation, with a card of one menu module; on two more A7 IVs the coprocessor writer ran too, and on one of them the PAL menu module was put in place, which the owner's NTSC camera never takes. All five were on Windows.
@@ -2817,7 +2821,8 @@ A RAM-only try counts for the loader only: no feature's run record comes from th
   and this repository's loader files (issue 44: the NTSC Open Gate menu applied, the PAL one skipped, both times; section 47). All three cameras stayed up 60 seconds.
 - **What the reports showed about the app.** The sentence "applied 9 of 10 module(s) (1 for another state of the camera)" was
   read as a failure by two people; the try's report was read before the gate's 60 seconds were over by one; and macOS could not
-  claim the camera's Mass Storage interface at all (its own disk driver holds it). Those are the app's faults, not the loader's.
+  claim the camera's Mass Storage interface at all (its own disk driver holds it). Those are the app's faults, not the loader's. The reports of issues 48, 49 and 50
+  came from the app on Macs all the same; how the interface was free there is not said.
 - **What issue 37 showed about the card reader.** The tester's first try ended with "no ALANTERN.BIN on any card", and the file was there.
   The card's top folder still held the records of 2,185 deleted files, and by the tester's reading the file's own record came after them,
   at 6,580. `core/fatro.c` looks at the first 4,096 records of the top folder (`MAX_ROOT_ENTRIES`), deleted ones counted, and then says
@@ -4464,3 +4469,92 @@ refuse a recording there has not been worked out.
 
 **Not known.** What comes after the slot is found, and what a camera does when a card really can't keep up: only a camera shows that. What the recorder does at 4 GB on a FAT32 card that it used to refuse. Whether a CFexpress card without a VPG class (an
 NVMe drive in an adapter), which counts as V30, records.
+
+## 52. The Open Gate item: a choice in movie, the way after a sleep, and why a size is Off (2026-12-28, issues 16 and 44; emulated only)
+
+**What testers found.** Both ran the item in tries in RAM, after the correction of section 47.
+- alexdknv's A7R V (4.00, PAL, issue 16). 4K 3:2 at 25p, chosen on stills, stayed in movie and recorded 3840 x 2560. 4K 3:2 at 50p did not stay: in one session it was in place on stills and Off in movie,
+  in the next it was Off on stills as soon as it was chosen. And in XAVC HS 4K the item took no choice in movie at all.
+- turbojosh22's FX30 (6.01, NTSC, issue 44). All three sizes record. After the power switch, awake on stills with the menu closed, the first way into movie recorded 3840 x 2160 with both 3:2 sizes, and the
+  second had the size again. HD from 6K was there at once.
+When a size was Off, nothing on either camera said why. So two faults are corrected here, and the item says from now on what keeps a size out.
+
+**A choice in movie.** The item refuses one while the camera records. It had asked Sony's Rec Frame Rate item for that: listed and greyed meant busy. On PAL, XAVC HS 4K has one rate left, 50p, where the
+camera offers no 100p. Sony's rules then force it and grey the item for good (on the A7R V, which has no 100p there, the rule at 0x5132fc0). The item saw a recording all the time. We found this on 27
+December in that camera's file; Maximapple read the same from the report.
+
+Sony's rules were read out of `appFw.so` for these items on the twelve bodies that have a frame rate item for each File Format (all but the FX6):
+- 14 causes grey a Rec Frame Rate item and the File Format item alike. Eleven of them mean that the camera is at work: a recording, a card being written to, the self-timer of a movie, a stream that
+  connects, runs or stops, a preview, a still lock. With the other three nothing goes to the card: a stream or HDMI alone.
+- 51 causes grey a Rec Frame Rate item and not the File Format item. All are settings: a format with one rate left, the rate of RAW output, the quality of a stream, Sony's cinematic mode.
+So busy now means that a listed Rec Frame Rate item is greyed and the File Format item too (`menu.c`, `sony_busy()`). `steps.py` finds the function that answers for the File Format item (`format_item()`):
+its availability function asks that one setting's record and reads the greying byte there, as those of the frame rate items do. There is exactly one on each of the twelve bodies, or the build ends. The FX6
+has no such item, and there the question is as before. The FX3's way without the playback button (below) stays with the stricter question: it asks for another mode only while no frame rate item is greyed.
+Otherwise the choice waits for the playback button.
+
+**After a sleep.** The item puts a size in only from a state it knows. If a part of a level was at Off and the rest at the size, it refused the size and put everything to Off, which is right. But it left
+it at that, and the next try came with the next way into movie. Stormbreaker-248 replayed this in the emulator with three causes, and each gives turbojosh22's result: one block of level 19 back at Sony's
+bytes, one block of level 16 kept, and writes to level 16 that fail until movie has run once. Maximapple had named the refusal of a half-written level from the same report.
+
+Now a size that was refused because a level is only partly there, or because one write or one look failed, has a second go in the same step as soon as Off is whole (`settle()`). That covers the first two
+causes. The third ends at Off as before. There is no second go when a guard does not hold, the recorder's library or a stored record is not found, the raw write buffer is in use, or a write that failed
+could not be taken back. A choice on stills from a half state goes through Off in the same way. Which cause it was on that FX30 is not known.
+
+**Why a size is Off.** The block keeps one word: who asked, what was wrong, and the place (12 bits). The row Off shows it: a setting that is against the size by its name, the first if there are several;
+the power switch; a busy camera; and anything else as a code, `Off (code 15-0A7)`, which `ogmenu.py why` turns back into the place and its step. The feature's page has the list.
+- *The text.* The row's text and its help are two words of the item's own row, a record of Sony's form. Sony's menu code takes them from the record each time it draws the row, which was checked with that
+  code on the A7 IV, FX3, FX30 and FX6. So the block changes these two words, and nothing of Sony's. Whether a real screen shows the change at once is not known; the name of the item, which changes the
+  same way, does (section 47.2).
+- *When it is made.* The fixed texts are made with the item's other labels. A code's text is made when Sony builds the menu the next time, because the text maker may be called only there. Each text keeps
+  its place until the battery is out: the maker lets go of what a place held before, and a row on screen could still point to it. There is room for four codes. A fifth shows Sony's own word.
+- *What it is about.* The size that was picked last, whether it was taken or refused. The code of a size that failed stands until the size is in place, a setting is against it, or Off is chosen. When
+  putting Off fails after that, the first code stays. A size that goes Off on the way out of movie by design (section 44) has no reason, and the row has Sony's own word.
+- *What does not wait any more.* A size that did not go in is not shown as chosen. Before, the row went on showing it while the recorder had 16:9. Now the row is Off with the reason, the item's name says
+  where to go, and every way in is another try.
+- *What does not show any more.* Once the item has been used, a size whose levels are not all whole never shows as in place.
+
+**The A7R V's 50p.** Why it goes Off is not known. Its state is that of 25p with three steps more: `og60_a7r5_v6` on level 5, `ogfile2560_60p_a7r5_v1` and `encmem_a7r5_v1` on level 19. Read or run in its
+file, and ruled out: that Sony's program writes any of these places on the way; that PAL's 50p uses another sensor record, or that its 72 bytes of sizes are made anew (the table is filled once, at the
+start, and the bytes are those Sony's own calculator gives); that Sony's rules change the File Format, the rate or Super 35 on the way from stills to movie and back; that the recorder's library is used
+differently at 50p. What is left: a write that fails at a place only 50p has, a level that is only partly there, a step of Sony's through starting up, or a setting that changes for a moment. A person's
+photo of the row will tell these apart. The same bytes recorded over USB on an A7R V on NTSC at 59.94p (lynchseattle, 6 minutes 20 seconds).
+
+**The FX3 without the playback button** is Stormbreaker-248's work (issue 22, pull request 47; `menu.c` THE DETOUR, `steps.py` `_detour()`). Sony's mode step has an option beside the mode. One of them,
+`NEUTRAL`, ends movie as the step into playback does, and leaves the mode as it is; the step back to `NONE` enters movie from the beginning. A size chosen in movie asks for the first, goes in right after
+it, and only then asks for the second. `NONE` is asked for only while `NEUTRAL` is both the option asked for and the one in place, so nothing of Sony's own is ended. It ran on their FX3 (7.02, PAL) as
+`ogmenu_fx3_v6n`, in RAM and then from the card with the loader installed: 4K 3:2, 4.2K 3:2 and Off, at 25p, without a restart. Version 7 has that way in unchanged, with what this section adds; it has not
+run.
+
+**The De-Squeeze menu** has the old question still, on the three bodies where it has code of its own (A7CR, A6700, A7S III): on PAL in XAVC HS 4K it takes no choice in movie. Its page says so. It is not
+changed here.
+
+| Body | The File Format item: its function, the greying byte | Designs | The block's cases, NTSC / PAL | Sony's menu code, checks |
+|---|---|---|---|---|
+| A6700 2.00 | 0x2342224, 0x8d36030 | `ogmenu_a67_v7`, `ogmenu_pal_a67_v7` | 793 / 792 | 139 / 139 |
+| A7 IV 6.02 | 0x1c83604, 0x7feaeec | `ogmenu_v12`, `ogmenu_pal_v12` | 852 / 843 | 134 / 134 |
+| A7C II 2.01 | 0x1be0ce8, 0x7e6cbf4 | `ogmenu_c2_v7`, `ogmenu_pal_c2_v7` | 874 / 867 | 139 / 139 |
+| A7CR 2.01 | 0x1be0dc8, 0x7e6cbf4 | `ogmenu_cr_v6`, `ogmenu_pal_cr_v6` | 437 / 433 | 139 / 139 |
+| A7R V 4.00 | 0x1c444b4, 0x7f1cc64 | `ogmenu_r5_v6`, `ogmenu_pal_r5_v6` | 483 / 478 | 134 / 134 |
+| A7S III 5.01 | 0x1c423e0, 0x7f81c2c | `ogmenu_s3_v6`, `ogmenu_pal_s3_v6` | 664 / 657 | 134 / 134 |
+| FX2 1.01 | 0x1f2068c, 0x8661db4 | `ogmenu_fx2_v7`, `ogmenu_pal_fx2_v7` | 870 / 861 | 139 / 139 |
+| FX3 7.02 | 0x1e2fb54, 0x8319b74 | `ogmenu_fx3_v7`, `ogmenu_pal_fx3_v7` | 761 / 759 | 129 / 129 |
+| FX3A 2.02 | 0x1e2fb54, 0x8319b74 | `ogmenu_fx3a_v6`, `ogmenu_pal_fx3a_v6` | 709 / 707 | 129 / 129 |
+| FX30 6.01 | 0x1e2f748, 0x831db7c | `ogmenu_fx30_v7`, `ogmenu_pal_fx30_v7` | 750 / 748 | 133 / 133 |
+| FX6 6.02 | asked as before | `ogmenu_fx6_v6` | 317 | 38 |
+| ZV-E1 2.02 | 0x1d1d9fc, 0x7e47ebc | `ogmenu_zv_v6`, `ogmenu_pal_zv_v6` | 922 / 909 | 139 / 139 |
+| ZV-E10 II 1.02 | 0x1b420ec, 0x9f8328c | `ogmenu_e10_v6`, `ogmenu_pal_e10_v6` | 846 / 845 | 139 / 139 |
+
+**Checked.**
+- All cases of the table pass, 18,177 of them. New are those for what is told and when, for the second go, and for Sony's File Format item; the walks (a person and a camera at random) read the row at every
+  look.
+- 35 wrong forms of the block on the A7R V (PAL), the FX3 and the FX6, among them: busy by either item alone, no second go, a second go after any refusal, a size that goes on waiting, a reason that is not
+  kept or stays too long, a code with its digits in the wrong order, a place or a guard that is not named. Each is noticed on at least one of the three. What a body does not notice can not happen there:
+  the FX3 puts no size in from a choice on stills, and both sizes of the FX3 and the FX6 ask for the same settings. Some went unnoticed at first, and cases were added for them.
+- Sony's own menu code with the new blocks: 25 runs, 3,292 checks, all passed.
+- The whole loader emulation with the new cards: all 13 bodies, 120 checks a body (A7 IV 111, FX6 119), none failed.
+
+**Not known.**
+- None of this has run on a camera.
+- What takes the A7R V's 50p out, and which place of the FX30 is only half there after a sleep.
+- Open gate with Sony's cinematic mode (Cinematic Vlog where the menu has it). The rules of nine bodies know it, as one of the settings that grey the frame rate. Before, a size could go in with it from
+  stills only.

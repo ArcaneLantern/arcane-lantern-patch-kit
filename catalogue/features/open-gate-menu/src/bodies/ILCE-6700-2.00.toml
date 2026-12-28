@@ -15,7 +15,7 @@
 model = "ILCE-6700"
 firmware = "2.00"
 magic = 0x3736474f                      # the block's first word ("OG67")
-design = { ntsc = "ogmenu_a67_v6", pal = "ogmenu_pal_a67_v6" }   # the module of each family (v2: the getter's short memory; v3: hot pixels and playback, below; v4: the settings and steps below; v5: more sizes and rates, below; v6: the mode a step enters read at its right place)
+design = { ntsc = "ogmenu_a67_v7", pal = "ogmenu_pal_a67_v7" }   # the module of each family (v2: the getter's short memory; v3: hot pixels and playback, below; v4: the settings and steps below; v5: more sizes and rates, below; v6: the mode a step enters read at its right place; v7: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off)
 
 [appfw]
 data_delta = 0x10000

@@ -8,7 +8,7 @@
 model = "ILCE-7M4"
 firmware = "6.02"
 magic = 0x374d474f                      # the block's first word ("OGM7")
-design = { ntsc = "ogmenu_v11", pal = "ogmenu_pal_v11" }   # the module of each family (v7, without playback and the hot-pixel step, ran on the camera; v9: the settings and steps below; v10: more sizes and rates, below; v11: the mode a step enters read at its right place)
+design = { ntsc = "ogmenu_v12", pal = "ogmenu_pal_v12" }   # the module of each family (v7, without playback and the hot-pixel step, ran on the camera; v9: the settings and steps below; v10: more sizes and rates, below; v11: the mode a step enters read at its right place; v12: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off)
 
 [appfw]
 data_delta = 0x10000

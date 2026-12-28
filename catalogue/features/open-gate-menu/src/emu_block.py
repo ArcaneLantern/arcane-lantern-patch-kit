@@ -72,13 +72,18 @@ CTR_VIPT = 0x84448004                    # CTR_EL0 of a Cortex-A core: L1Ip (bit
 # page's last line (all inside every body's buffer_phys range). BESIDE: what the pages round it hold, somebody else's
 BUFFERS, BESIDE = (0x4C0001000, 0x47E67B080, 0x4C0001FC0), bytes((7 * i + 1) & 0xFF for i in range(0x2000))
 TITLE, WAITS = 0x010000F0, 0x010000F1    # the text ids of the item's two titles, of an item listed before the case (Emu.listed)
+REASON = 0x010000A0                      # ... and of the texts that say why it is Off, one after the other
 ANON_LEN = 0x1000000
 DATA_NAMES = ("staged", "gets", "commits", "last", "label", "dbg", "lv19", "lv16", "lv5", "err", "wrote", "undo_failed", "fmt", "screen", "vis",
-              "inst", "tid", "gerr", "want", "keyst", "wid")
+              "inst", "tid", "gerr", "want", "keyst", "wid", "odd")
+RECORDS, NCODES = DATA + 4 * len(DATA_NAMES), 4      # the texts' records, 16 bytes each; behind them the reasons' ids, the codes with a text, their ids
 E_OK, E_MODE, E_ALIAS, E_FORMAT, E_DMM, E_UNKNOWN, E_GUARD, E_SETUP, E_RECORD, E_MEM, E_WRITE, E_UNDO, E_LIBMPR, E_BUSY, E_TABLES = range(15)     # menu.c
 KONST = DATA + 0x1000                    # the block's tables: the data slot's pages behind the item's own
 NONE, MIXED, PEND = 0xFF, 0xFE, 0x100
-BY_ENTER, BY_FORMAT, BY_REC, BY_CROP, BY_LEAVE, BY_GET = range(1, 7)
+BY_ENTER, BY_FORMAT, BY_REC, BY_CROP, BY_LEAVE, BY_GET, BY_LOOK = range(1, 8)
+BUSY_NOW = {"B_COND": 1, "B_AVAIL": 1, "FORMAT": 1}      # Sony's Rec Frame Rate item and its File Format item both greyed: it records, ...
+NO_CHOICE = {"B_COND": 1, "B_AVAIL": 1}                  # the first alone: a setting leaves no frame rate to choose (on PAL XAVC HS 4K has 50p alone)
+WHY = DATA + 0x3E0
 STAGE = DATA + 0x3E4                    # menu.c THE DETOUR (by Stormbreaker-248, 2026-12-27): 0 none, 1 OUT_ASKED, 2 BACK_ASKED, 3 ONCE_MORE
 CAME, WAKE, BUSY, TRIES = DATA + 0x3E8, DATA + 0x3F0, DATA + 0x3F4, DATA + 0x3F8
 PATIENCE = 400
@@ -178,6 +183,16 @@ class Body:
         # Sony's greying items (its Rec Frame Rate items, one per File Format): item j's predicate and availability, by its letter
         self.rfr_n = "ABCDEFGH"[:len(a["rec_frame_rate"]["items"])]
         self.rfr = {c + s: v for c, x in zip(self.rfr_n, a["rec_frame_rate"]["items"]) for s, v in zip(("_COND", "_AVAIL"), x)}
+        if not self.fmtw:
+            self.rfr["FORMAT"], self.format_grey = self.sony.format_item()              # Sony's File Format item: is it greyed, and the byte that says so
+        # the row Off: where its text and help stand in the data page, Sony's own two there, and the texts that can stand in their place
+        lay, it = O.LAYOUTS[a["layout"]], a["item"]
+        rows = (O.fx6_images if lay.get("subpage") else O.item_images)(b, self.files, len(F.states))[1]
+        self.off_at = [it["rows_off"] + lay[k] for k in ("text_at", "help_at")]
+        self.off_own = tuple(struct.unpack_from("<I", rows, lay[k])[0] for k in ("text_at", "help_at"))
+        self.off_defs = [int(re.search(r"#define OFF_%s 0x([0-9a-f]+)u" % k, text).group(1), 16) for k in ("TEXT", "HELP")]      # the same, in the block
+        self.reasons = O.reasons(a)
+        self.reasons_at = RECORDS + 16 * (len(O.labels(a, F.states[1:])) + len(self.reasons) + NCODES)
         # the model's own objects in coprocessor memory: past the image and every address the body names
         named = [self.B + len(self.cpapp), cp["imager"] + 8] + ([self.dmm_k["GLOBALS"] + 0x1000] if self.has_dmm else []) + \
                 [x for x, _s, _f in F.screen] + \
@@ -405,6 +420,7 @@ class Emu:
         self.mu = mu = U.Uc(U.UC_ARCH_ARM64, U.UC_MODE_ARM)
         self.phys, Emu.made = BUFFERS[Emu.made % len(BUFFERS)], Emu.made + 1
         self.calls, self.fds, self.maps, self.fail, self.tell = [], {}, {}, dict(fail or {}), False     # tell: open_() says what level 19 holds
+        self.let_off, self.held_by = set(), {}                                                                            # hook_check
         # the kernel's clock (clock_gettime): it moves a minute at every reading unless a case holds it, so the getter's short memory
         # (GET_CACHE_MS) is always too old in the cases that are not about it, and they run as on a body without it
         self.clock_ms, self.clock_step = 0x4A06229DEBD55AB3, 60_000
@@ -420,7 +436,8 @@ class Emu:
         a = b["appfw"]
         # Sony's greying items: on a body whose two items share one predicate (the FX6's: "always", 1) that function answers 1 for both
         shared = X.rfr["A_COND"] == X.rfr["B_COND"]
-        self.sony = dict({c + s: 0 for c in X.rfr_n for s in ("_COND", "_AVAIL")}, **{"A_COND": 1 if shared else 0, "B_COND": 1}, **{})
+        self.sony = dict({c + s: 0 for c in X.rfr_n for s in ("_COND", "_AVAIL")}, A_COND=1 if shared else 0, B_COND=1, FORMAT=0)
+        self.texts = {}                                          # what Sony's text maker made in this run, {its number: the text}
         self.sony.update(sony if isinstance(sony, dict) else {})
         step_fns = [*X.sony.run.values(), *([X.sony.rec_new, X.sony.rec_end] if X.crop else [])]
         self.queue, self.on_ask = [], None                       # Sony's mode steps that wait to run, (mode, option)
@@ -536,20 +553,23 @@ class Emu:
                 self.mu.mem_write(X.set_at[k], struct.pack("<I", v if k == "fmt" else X.set_num[k][v]))
 
     def takes(self, s):
-        """Whether the settings are the ones state s is made for: from their names, apart from the block's own rule (menu.c unfit)."""
+        """Whether the settings are the ones state s is made for."""
+        return self.against_it(s) is None
+
+    def against_it(self, s):
+        """The first setting that is against state s, as its place among the reasons (ogmenu.py reasons), None when they are the ones it is made
+        for: from their names, apart from the block's own rule (menu.c unfit)."""
         X, w = self.X, self.settings
         if not s:
-            return True
-        if X.raw and w["raw"] == "ON" and w["recorder"] == "CONNECTED":
-            return False
+            return None
         if X.fmtw:
-            return all(w["fmt"][k] in v for k, v in X.F.formats[s].items())
-        if w["fmt"] not in X.takes[s]:
-            return False
-        which = X.rate_word[w["fmt"]]
-        rate = w[which] if w[which] != "INVALID" else w[which + "_kept"]
-        cut = X.crop and (w["super35"] == "ON" or w["super35"] == "AUTO" and (w["override"] == "ON" or w["override"] == "INVALID" and w["lens"] == "APSC"))
-        return rate in X.takes[s][w["fmt"]] and w["exposure"].split("_")[0] not in ("SQ", "TIMELAPSE") and not cut
+            bad = [w["fmt"][x["name"]] not in X.F.formats[s][x["name"]] for x in X.fmtw]
+        else:
+            made, which = w["fmt"] in X.takes[s], X.rate_word.get(w["fmt"])
+            rate = w[which] if made and w[which] != "INVALID" else w[which + "_kept"] if made else None
+            cut = X.crop and (w["super35"] == "ON" or w["super35"] == "AUTO" and (w["override"] == "ON" or w["override"] == "INVALID" and w["lens"] == "APSC"))
+            bad = [not made, made and rate not in X.takes[s][w["fmt"]], w["exposure"].split("_")[0] in ("SQ", "TIMELAPSE"), cut]
+        return next((i for i, x in enumerate([*bad, X.raw and w["raw"] == "ON" and w["recorder"] == "CONNECTED"]) if x), None)
 
     def whole(self):
         """The state that is in place on every level, or None."""
@@ -672,12 +692,12 @@ class Emu:
         mu.mem_write(p, bytes(b))
         return True
 
-    def grey(self, *formats):
-        """Sony greys its Rec Frame Rate items of these File Formats, and no other."""
-        for n, at in self.X.sony.grey.items():
+    def grey(self, *formats, busy=False):
+        """Sony greys its Rec Frame Rate items of these File Formats, and no other; busy: its File Format item with them."""
+        for at, on in [(at, n in formats) for n, at in self.X.sony.grey.items()] + [(self.X.format_grey, busy)]:
             if (at & ~0xFFF) not in {lo for lo, _hi, _p in self.mu.mem_regions()}:
                 self.h_sony_page(self.mu, U.UC_MEM_READ_UNMAPPED, at, 1, 0, None)
-            self.mu.mem_write(at, bytes([n in formats]))
+            self.mu.mem_write(at, bytes([on]))
         return self
 
     def h_run(self, mu, a, s, kind):
@@ -951,19 +971,37 @@ class Emu:
         """Whatever works on the camera's memory holds the lock."""
         assert struct.unpack("<I", self.mu.mem_read(BUSY, 4))[0] == 1, "the camera's memory is worked on without the lock"
 
+    def hook_alone(self, code_keys, hook_keys):
+        """A byte of a hook step is other than stock, and not every byte of its code step is in place (as one of the states has it)."""
+        F = self.X.F
+        return any(self.at(k) != F.stock[k] for k in hook_keys) and not any(all(self.at(k) == F.val[s][k] for k in code_keys) for s in range(1, len(F.states)))
+
     def hook_check(self):
-        """After every write to the coprocessor and to libmpr.so: no byte of a hook step is other than stock unless every byte of its code
-        step is in place (as one of the states has it). What is seen is kept on the body (X.hook_writes, X.hook_bad) for one case at the end."""
-        X, F = self.X, self.X.F
-        for code_keys, hook_keys, code, hook in X.hook_keys:
+        """After every write to the coprocessor and to libmpr.so: no hook stands without the whole of its code. What is seen is kept on the body
+        (X.hook_writes, X.hook_bad) for one case at the end. A hook that a case itself put there so (begin) is let off until it has been right once."""
+        X = self.X
+        for j, (code_keys, hook_keys, code, hook) in enumerate(X.hook_keys):
             X.hook_writes += 1
-            if any(self.at(k) != F.stock[k] for k in hook_keys) and \
-                    not any(all(self.at(k) == F.val[s][k] for k in code_keys) for s in range(1, len(F.states))):
+            if not self.hook_alone(code_keys, hook_keys):
+                self.let_off.discard(j)
+            elif j not in self.let_off:
                 X.hook_bad.append("%s in place without the whole of %s (write %d of a run)" % (hook, code, self.n("xfer")))
 
+    def begin(self):
+        """A case has put bytes into the camera itself: that is what the block starts from, and what it must not change beside its places."""
+        self.start = self.snapshot()
+        self.let_off = {j for j, (code_keys, hook_keys, _c, _h) in enumerate(self.X.hook_keys) if self.hook_alone(code_keys, hook_keys)}
+        return self
+
     def h_mktext(self, mu, a, s, _):
-        self.calls.append(("mktext", self.cstr(self.r(1)), self.r(2)))
-        mu.mem_write(self.r(2), struct.pack("<QQ", 0x64000010, 0x64000000))
+        slot = self.r(2)
+        self.calls.append(("mktext", self.cstr(self.r(1)), slot))
+        self.texts.pop(self.held_by.pop(slot, None), None)       # the record lets go of the text it held before: that one is gone
+        mu.mem_write(slot, struct.pack("<QQ", 0x64000010, 0x64000000))
+        if self.fail.get("mktext"):                              # Sony's maker makes no text
+            return self.ret(0xFFFFFFFF)
+        self.texts[self.next_id] = self.cstr(self.r(1))
+        self.held_by[slot] = self.next_id
         self.next_id += 1
         self.ret(self.next_id - 1)
 
@@ -1002,6 +1040,8 @@ class Emu:
                 self.code_map[addr] = p
                 return mu.reg_write(X0, addr)
             if fl == 0x22:
+                if self.anon + ln > ANON + ANON_LEN and not any(kind == "anon" for kind, _ln in self.maps.values()):
+                    self.anon = ANON                             # a long run: everything is given back, so the addresses start over (each is cleared below)
                 a = self.anon
                 self.anon += (ln + 0xFFF) & ~0xFFF
                 assert self.anon <= ANON + ANON_LEN
@@ -1106,7 +1146,7 @@ class Emu:
         return self.x0 & 0xFFFFFFFF
 
     def data(self):
-        d = dict(zip(DATA_NAMES, struct.unpack("<21I", self.mu.mem_read(DATA, 84))))
+        d = dict(zip(DATA_NAMES, struct.unpack("<%dI" % len(DATA_NAMES), self.mu.mem_read(DATA, RECORDS - DATA))))
         w, d["busy"], d["tries"], d["dmmput"] = struct.unpack("<IIII", self.mu.mem_read(DATA + 0x3F0, 16))
         d["came"] = struct.unpack("<I", self.mu.mem_read(CAME, 4))[0]
         d["wake"], d["fixed"], d["by"], d["why"] = w, w >> 8, w >> 4 & 15, w & 15       # how many times something was put right, who asked last, its first error
@@ -1114,17 +1154,30 @@ class Emu:
         return d
 
     def listed(self):
-        """The item as the block leaves it once it is in Sony's menu: both titles made, its own name in the descriptor's title and help."""
+        """The item as the block leaves it once it is in Sony's menu: its texts made, its own name in the descriptor's title and help, Sony's own Off
+        in the first row."""
         for name, v in (("label", 1), ("inst", 1), ("tid", TITLE), ("wid", WAITS)):
             self.mu.mem_write(DATA + 4 * DATA_NAMES.index(name), struct.pack("<I", v))
-        for at in self.X.title_at:
-            self.mu.mem_write(DATA + at, struct.pack("<I", TITLE))
+        for at, v in [(DATA + at, TITLE) for at in self.X.title_at] + [(DATA + at, v) for at, v in zip(self.X.off_at, self.X.off_own)] + \
+                [(self.X.reasons_at + 4 * k, REASON + k) for k in range(len(self.X.reasons))]:
+            self.mu.mem_write(at, struct.pack("<I", v))
+        self.texts.update({REASON + k: s for k, s in enumerate(self.X.reasons)})
         return self
 
     def title(self):
         """What Sony's menu would show as the item's title now: 0 its name, 1 where to go; None when title and help are not one text of the two."""
         ids = {struct.unpack("<I", self.mu.mem_read(DATA + at, 4))[0] for at in self.X.title_at}
         return {TITLE: 0, WAITS: 1}.get(ids.pop()) if len(ids) == 1 else None
+
+    def off(self):
+        """What Sony's menu would show for the row Off now: "" its own word, else the text that says why; None when text and help are not one."""
+        ids = tuple(struct.unpack("<I", self.mu.mem_read(DATA + at, 4))[0] for at in self.X.off_at)
+        return "" if ids == self.X.off_own else self.texts.get(ids[0]) if ids[0] == ids[1] else None
+
+    def why(self):
+        """The data page's word `why`: (who asked, the error, where)."""
+        w, = struct.unpack("<I", self.mu.mem_read(WHY, 4))
+        return w >> 16, w >> 12 & 15, w & 0xFFF
 
     def screen_words(self):
         return {a: self.cp.read(a, 4) for a, _s, _f in self.X.F.screen}
@@ -1273,11 +1326,11 @@ def groups_of(X):
     """The groups of cases this body and family has, in their order. Each builds its own models, so they may run in processes of their
     own (--jobs); only the last word on the hooks (hooks_case) needs what every one of them saw."""
     if X.from_playback:
-        return groups_of(X.usual()) + ["back", "back_title", "back_ways", "back_fit", "back_wake", "back_fail", *(["back_detour", *["back_detour_walk%d" % k for k in range(3)]] if X.sony.detour else []), *(["back_player"] if "player" in X.body else []),
+        return groups_of(X.usual()) + ["back", "back_title", "back_why", "back_again", "back_ways", "back_fit", "back_wake", "back_fail", *(["back_detour", *["back_detour_walk%d" % k for k in range(3)]] if X.sony.detour else []), *(["back_player"] if "player" in X.body else []),
                                        *["back_walk%d" % k for k in range(WALKS)], "back_faults"]
     if X.fmtw:
-        return ["live", "live_fit", "live_wake", *(["live_left"] if X.left else []), "texts", "title", "tables", "steps", "no_crop", "lock", *["walk%d" % k for k in range(WALKS)], "faults"]
-    return ["base", "fit", "texts", "title", "tables", "screen", "dialog", "wake", "dmm" if X.has_dmm else "no_dmm", *(["order"] if X.F.step_order else []),
+        return ["live", "live_fit", "live_wake", *(["live_left"] if X.left else []), "texts", "title", "why", "again", "tables", "steps", "no_crop", "lock", *["walk%d" % k for k in range(WALKS)], "faults"]
+    return ["base", "fit", "texts", "title", "why", "again", "tables", "screen", "dialog", "wake", "dmm" if X.has_dmm else "no_dmm", *(["order"] if X.F.step_order else []),
             *(["code"] if X.F.code_file else []), "keep" if X.keep_ms else "no_keep", "steps", "crop" if X.crop else "no_crop", "lock",
             *["walk%d" % k for k in range(WALKS)], "faults"]
 
@@ -1323,6 +1376,8 @@ def cases(X, groups=None):
             "texts": lambda: text_cases(X, mk, case, n),
             "title": lambda: title_cases(X, mk, case, names, n),
             "back_title": lambda: title_cases(X, mk, case, names, n),
+            **{g: lambda: why_cases(X, mk, case, names, n) for g in ("why", "back_why")},
+            **{g: lambda: again_cases(X, mk, case, names, n) for g in ("again", "back_again")},
             "tables": lambda: table_cases(X, mk, case, names, n),
             "steps": lambda: step_cases(X, mk, case, names, n, A0),
             "crop": lambda: crop_cases(X, mk, case, names, n),
@@ -1530,6 +1585,10 @@ def code_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
                 if known and not goal:
                     case("instructions: the camera found with only the first %d of %d words changed, each of its %d places whole, commit Off: every word Sony's, "
                          "the caches fresh" % (j, len(ws), len(places)), r == 1 and code_is(e, 0) and e.fresh() and e.levels() == all_off and e.released())
+                    continue
+                if known:
+                    case("instructions: the same, commit %s: through Off, every word its own, the caches fresh" % names[goal],
+                         r == 1 and code_is(e, goal) and e.fresh() and e.levels() == {l: goal for l in L} and e.released() and e.only_sites_changed())
                     continue
                 case("instructions: the camera found with only the first %d of %d words changed, commit %s: refused (E_UNKNOWN), nothing written" % (j, len(ws), names[goal]),
                      r == 0 and e.data()["err"] == 5 and not e.stores and not e.lm_writes() and e.only_sites_changed() and e.released())
@@ -1815,13 +1874,17 @@ def base_cases(X, mk, case, names, n, A0, fmt_ok):
              e.call("og_commit", X.opts[1]) == 0 and e.data()["err"] == 1 and not e.devmem() and e.levels() == {l: 0 for l in L})
     nth = dict(zip("ABCDEFGH", ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth")))
     rest = [c for c in X.rfr_n if c not in "AB"]             # the items past the first two (File Format XAVC S 4K's)
-    for sony, mode, want, what in (({"B_COND": 1, "B_AVAIL": 1}, 3, 0, "movie, Sony's second Rec Frame Rate item listed and greyed (e.g. recording)"),
-                                   ({"B_COND": 0, "A_COND": 1, "A_AVAIL": 1}, 3, 0, "movie, Sony's first Rec Frame Rate item listed and greyed"),
+    for sony, mode, want, what in ((BUSY_NOW, 3, 0, "movie, Sony's second Rec Frame Rate item listed and greyed, its File Format item too (e.g. recording)"),
+                                   ({"B_COND": 0, "A_COND": 1, "A_AVAIL": 1, "FORMAT": 1}, 3, 0, "movie, Sony's first Rec Frame Rate item listed and greyed, its File Format item too"),
                                    ({"B_COND": 1, "B_AVAIL": 0}, 3, 1, "movie, Sony's second Rec Frame Rate item listed and available"),
-                                   *[({"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1}, 3, 0, "movie, Sony's %s Rec Frame Rate item listed and greyed" % nth[c]) for c in rest],
+                                   (NO_CHOICE, 3, 1, "movie, Sony's second Rec Frame Rate item listed and greyed, its File Format item not (a setting leaves no rate to choose)"),
+                                   ({"B_COND": 0, "A_COND": 1, "A_AVAIL": 1}, 3, 1, "movie, Sony's first Rec Frame Rate item listed and greyed, its File Format item not"),
+                                   ({"FORMAT": 1}, 3, 1, "movie, Sony's File Format item greyed alone (e.g. no card)"),
+                                   *[({"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1, "FORMAT": 1}, 3, 0, "movie, Sony's %s Rec Frame Rate item listed and greyed, its File Format item too" % nth[c]) for c in rest],
+                                   *[({"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1}, 3, 1, "movie, Sony's %s Rec Frame Rate item listed and greyed, its File Format item not" % nth[c]) for c in rest],
                                    *[({"B_COND": 0, c + "_COND": 1}, 3, 1, "movie, Sony's %s Rec Frame Rate item listed and available" % nth[c]) for c in rest],
-                                   *[({c + "_AVAIL": 1}, 3, 1, "movie, Sony's %s Rec Frame Rate item greyed but not the one listed" % nth[c]) for c in rest],
-                                   ({"B_COND": 1, "B_AVAIL": 1}, 2, 1, "stills, Sony's Rec Frame Rate item greyed (not consulted in stills)")):
+                                   *[({c + "_AVAIL": 1, "FORMAT": 1}, 3, 1, "movie, Sony's %s Rec Frame Rate item and its File Format item greyed, but another one listed" % nth[c]) for c in rest],
+                                   (BUSY_NOW, 2, 1, "stills, both of Sony's items greyed (not consulted in stills)")):
         e = mk(state=0, sysmode=mode, fmt=fmt_ok(1), sony=sony)
         r, d = e.call("og_commit", X.opts[1]), e.data()
         case("commit %s, %s: %s" % (names[1], what, ("written" if mode == STILLS else "taken, remembered") if want else "refused (E_MODE), nothing written or remembered"),
@@ -1831,19 +1894,21 @@ def base_cases(X, mk, case, names, n, A0, fmt_ok):
         # Sony's own predicates and availabilities run here: the item of the File Format in use is the one that counts, whichever it is
         own = X.body["appfw"]["rec_frame_rate"]["formats"]
         for f in own:
-            for grey, want, what in (((f,), 0, "its own item greyed (recording)"), ((), 1, "no item greyed"), ([x for x in own if x != f], 1, "every other format's item greyed")):
-                e = mk(state=0, sysmode=MOVIE, fmt=f, sony="own").grey(*grey)
+            for grey, busy, want, what in (((f,), 1, 0, "its own item and the File Format's greyed (recording)"), ((), 0, 1, "no item greyed"),
+                                           ((f,), 0, 1, "its own item greyed, the File Format's not (no rate to choose)"), ((), 1, 1, "the File Format's item greyed alone (no card)"),
+                                           ([x for x in own if x != f], 1, 1, "every other format's item and the File Format's greyed")):
+                e = mk(state=0, sysmode=MOVIE, fmt=f, sony="own").grey(*grey, busy=busy)
                 r, d = e.call("og_commit", A0), e.data()
                 case("Sony's own functions, movie, File Format %d, %s: the row Off is %s" % (f, what, "taken" if want else "refused (E_MODE), nothing remembered"),
                      (r, d["err"], d["want"]) == ((1, 0, PEND | 1) if want else (0, E_MODE, 0)) and not e.devmem() and e.levels() == ALL(0))
         for t in range(1, n):
             for f, rates in X.takes[t].items():
-                for grey in (True, False):
-                    e = mk(state=0, sysmode=MOVIE, fmt=(f, rates[0]), sony="own").grey(*([f] if grey else ()))
+                for grey, busy in ((1, 1), (1, 0), (0, 0)):
+                    e = mk(state=0, sysmode=MOVIE, fmt=(f, rates[0]), sony="own").grey(*([f] if grey else ()), busy=busy)
                     r, d = e.call("og_commit", X.opts[t]), e.data()
-                    case("Sony's own functions, movie, %s at %s, its item %s: %s is %s" % (X.fmt_name[f], rates[0], "greyed (recording)" if grey else "not greyed", names[t],
-                                                                                         "refused (E_MODE), nothing remembered" if grey else "taken, remembered"),
-                         (r, d["err"], d["want"]) == ((0, E_MODE, 0) if grey else (1, 0, PEND | t + 1)) and not e.devmem() and e.levels() == ALL(0))
+                    case("Sony's own functions, movie, %s at %s, %s: %s is %s" % (X.fmt_name[f], rates[0], "recording" if busy else "its item greyed for good" if grey else "nothing greyed",
+                                                                                 names[t], "refused (E_MODE), nothing remembered" if busy else "taken, remembered"),
+                         (r, d["err"], d["want"]) == ((0, E_MODE, 0) if busy else (1, 0, PEND | t + 1)) and not e.devmem() and e.levels() == ALL(0))
     for t in range(1, n):
         e = mk(state=0, fmt=X.fmt_bad(t))
         case("commit %s with File Format %d (not one it records in): refused (E_FORMAT), nothing written" % (names[t], X.fmt_bad(t)),
@@ -2225,7 +2290,7 @@ def wake_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
                  % (names[k], mname), v == 0 and e.levels() == half(k) and quiet(e) and said(e) == (0, 0, 0, 0))
         whole_way(k)
     k = 1
-    for what, kw in (("movie while Sony's Rec Frame Rate item is greyed (recording)", dict(sysmode=3, sony={"B_COND": 1, "B_AVAIL": 1})),
+    for what, kw in (("movie while Sony's items are greyed (recording)", dict(sysmode=3, sony=BUSY_NOW)),
                      ("playback (system mode 4)", dict(sysmode=4)), ("system mode 1", dict(sysmode=1)),
                      ("a camera on its way into movie (stills left behind only at the step's end)", dict(sysmode=3, mode_in=2)),
                      ("a camera on its way out of movie", dict(sysmode=2, mode_in=3))):
@@ -2281,13 +2346,14 @@ def wake_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
         e = mk(levels=half(big), screen="stock", fail={"cp_write_at": key[1], "cp_persist": 0})
         v = e.call("og_get")
         d = e.data()
-        case("wake: a write of %s fails once while the state is put again: everything written put back, then Off on every level (one try), "
-             "released" % LEVEL_NAME[lvl],
-             v == 0 and e.levels() == ALL(0) and said(e) == (1, BY_GET, E_WRITE, 1) and d["undo_failed"] == 0 and d["want"] == big + 1
+        case("wake: a write of %s fails once while the state is put again: everything written put back, Off on every level, and from there %s whole, at the "
+             "same look (the error in the report, the tries 0), released" % (LEVEL_NAME[lvl], names[big]),
+             v == big and e.levels() == ALL(big) and said(e) == (1, BY_GET, E_WRITE, 0) and d["undo_failed"] == 0 and d["want"] == big + 1
              and e.released() and e.only_sites_changed())
+        calls = len(e.calls)
         v = e.call("og_get")
-        case("wake: the next call of the getter after that failure: %s whole (the tries 0)" % names[big],
-             v == big and e.levels() == ALL(big) and said(e) == (2, BY_GET, 0, 0))
+        case("wake: the next call of the getter after that failure: %s, nothing written" % names[big],
+             v == big and e.levels() == ALL(big) and said(e) == (1, BY_GET, E_WRITE, 0) and not wrote(e.calls[calls:]))
     key = next(x for x in F.order if F.level[x] == L16 and x[0] == A_CP and F.val[0][x] != F.val[big][x])
     e = mk(levels=half(big), screen="stock", fail={"cp_write_at": key[1], "cp_persist": 1})
     res = []
@@ -2603,9 +2669,9 @@ def table_cases(X, mk, case, names, n):
 
 def text_cases(X, mk, case, n):
     """The item's texts, as the block hands them to Sony's text maker (menu.c label5) when it puts the item into the menu: each one whole and in
-    its order, each with a record of its own in the data page, its number in the descriptor or in its row."""
+    its order, each with a record of its own in the data page, its number in the descriptor, in its row or with the reasons."""
     a = X.body["appfw"]
-    it, lay, want = a["item"], O.LAYOUTS[a["layout"]], O.labels(a, [s[1] for s in X.F.states[1:]])
+    it, lay, want = a["item"], O.LAYOUTS[a["layout"]], O.labels(a, [s[1] for s in X.F.states[1:]]) + X.reasons
     word = lambda e, at: struct.unpack("<I", e.mu.mem_read(DATA + at, 4))[0]
     row = lambda e, k: tuple(word(e, it["rows_off"] + k * lay["row_bytes"] + lay[w]) for w in ("text_at", "help_at"))
     make = lambda e: e.call("label5", DATA + it["desc_off"], DATA + it["rows_off"])
@@ -2614,13 +2680,17 @@ def text_cases(X, mk, case, n):
     r, made = make(e), [c[1:] for c in e.calls if c[0] == "mktext"]
     at = [x - DATA for _t, x in made]
     case("texts: %s: each whole, in this order" % ", ".join("'%s'" % x for x in want), r == 1 and [t for t, _x in made] == want)
-    case("texts: each has a record of 16 bytes of its own, behind the page's words and before the item's descriptor",
-         at == [88 + 16 * k for k in range(len(want))] and at[-1] + 16 <= it["desc_off"])
+    case("texts: each has a record of 16 bytes of its own, behind the page's words; behind them room for %d codes' and the numbers, all before the page's last words" % NCODES,
+         at == [RECORDS - DATA + 16 * k for k in range(len(want))] and at[-1] + 16 * (1 + NCODES) == X.reasons_at - DATA and
+         X.reasons_at + 4 * (len(X.reasons) + 2 * NCODES) <= WHY <= DATA + it["desc_off"])
     d = e.data()
-    case("texts: the name's number in the descriptor's title and help, each size's in its row's text and help, none in Off's row (Sony's own); the last, "
-         "the title while a choice waits, is kept",
+    case("texts: the name's number in the descriptor's title and help, each size's in its row's text and help, none in Off's row (Sony's own); that of "
+         "the title while a choice waits, and those of the reasons, are kept",
          d["tid"] == first and d["wid"] == first + n and all(word(e, o) == first for o in X.title_at) and
-         [row(e, k) for k in range(n)] == [(0, 0)] + [(first + k, first + k) for k in range(1, n)])
+         [row(e, k) for k in range(n)] == [(0, 0)] + [(first + k, first + k) for k in range(1, n)] and
+         [word(e, X.reasons_at - DATA + 4 * k) for k in range(len(X.reasons))] == [first + n + 1 + k for k in range(len(X.reasons))])
+    case("texts: Sony's own number of Off's text and of its help, which the block puts back, are the ones in its row as it goes into the menu",
+         all(X.off_own) and X.off_defs == list(X.off_own))
     for what, lib, code in (("the text maker's library is not found", {"dlsym": False}, 2), ("its code is not the file's", {"guard": False}, 2),
                             ("it has no resource manager yet", {"impl": False}, 3), ("it has no table yet", {"table": False}, 3)):
         e = mk(state=0, lib=lib)
@@ -2697,6 +2767,460 @@ def title_cases(X, mk, case, names, n):
         told(e, choose(k), look, go(put), go(MOVIE))
         case("title: before the item is in Sony's menu nothing is written to its record (%s)" % names[k],
              all(bytes(e.mu.mem_read(DATA + at, 4)) == b"\xA5" * 4 for at in X.title_at))
+
+
+def spans_of(X, k):
+    """The spans that differ between Off and state k, by their level: {level: [their places in SPANS]}."""
+    F, out, off = X.F, {}, 0
+    for i, (_area, _a, length, lv) in enumerate(F.spans):
+        if F.img[0][off:off + length] != F.img[k][off:off + length]:
+            out.setdefault(lv, []).append(i)
+        off += length
+    return out
+
+
+def span_keys(X, i):
+    area, a, length, _lv = X.F.spans[i]
+    return [(area, a + j) for j in range(length)]
+
+
+def way_in(X, e, errors=None):
+    """From where a chosen gate goes in, into Movie: from stills; on the FX6 from the thumbnails; with the way in from playback out of Movie and back.
+    errors: a list that gets the first error in the report after each of Sony's steps. e.in_play: the gate that was whole in playback already."""
+    for to in (PLAY, MOVIE) if X.from_playback else (MOVIE,):
+        e.go(to)
+        if to == PLAY:
+            e.in_play = e.whole()
+        if errors is not None:
+            errors.append(e.data()["why"])
+    return e
+
+
+def again_cases(X, mk, case, names, n):
+    """The second go (menu.c settle, AFTER A WAKE): a gate that is refused because a level of it is only partly there, or for one write that failed,
+    goes in from Off on the same way into Movie. Until 28 December 2026 that way ended Off and only the next one had the gate (an FX30, issue 44)."""
+    F = X.F
+    start = MOVIE if X.from_playback else X.idle
+    first = lambda e: (e.opened[0][:3] if e.opened else None)
+    addr = lambda s: X.recs[s[0]] + s[1] if REC_AREAS(s[0]) else s[1]
+    for k in range(1, n):
+        by = spans_of(X, k)
+        res = []
+        for lv, spans in sorted(by.items()):
+            if len(spans) < 2:                                                       # one place alone cannot be partly there
+                continue
+            for i in dict.fromkeys((spans[0], spans[len(spans) // 2], spans[-1])):
+                for alone in (False, True):                                          # that place at Off's bytes and the others the gate's; the other way round
+                    e = mk(state=k, want=k + 1, sysmode=start)
+                    for j in spans:
+                        if (j == i) != alone:
+                            for key in span_keys(X, j):
+                                e.put(key, F.val[0][key])
+                    held = e.begin().whole()
+                    way_in(X, e)
+                    d = e.data()
+                    ok = first(e) == ("mode step", k, True) and e.levels() == ALL(k) and e.why() == (0, 0, 0) and d["want"] == k + 1 and e.released() \
+                        and e.only_sites_changed() and not d["undo_failed"] and (held == k or d["fixed"] >= 1) \
+                        and (not X.from_playback or X.has_dmm or e.in_play == k)     # (the raw write buffer may still be divided in playback)
+                    res.append(((lv, i, alone), ok))
+        case("again: %s chosen, on the way into Movie one place of a level at Off's bytes, or that place alone at the gate's (%d mixtures): the recorder opens on "
+             "%s at once%s" % (names[k], len(res), names[k], "".join(" [NOT: %s]" % (w,) for w, ok in res if not ok)), all(ok for _w, ok in res))
+        if not X.no_mode and not X.from_playback:                                    # there a choice is written at once
+            res = []
+            for t in range(n):
+                for lv, spans in sorted(by.items()):
+                    if len(spans) < 2:
+                        continue
+                    for want in (0, 1):                                              # nothing chosen in the item yet; Off chosen
+                        e = mk(state=k, want=want, sysmode=STILLS, fmt=X.fmt_ok(t or k)).listed()
+                        for key in span_keys(X, spans[0]):
+                            e.put(key, F.val[0][key])
+                        e.begin()
+                        r = e.call("og_commit", X.opts[t])
+                        res.append(((names[t], lv, want), r == 1 and e.levels() == ALL(t) and e.why() == (0, 0, 0) and e.data()["err"] == 0 and e.data()["want"] == t + 1
+                                    and e.released() and e.only_sites_changed() and not e.data()["undo_failed"]))
+            case("again: any row picked on stills while one place of a level of %s is at Off's bytes (%d): in place at once, a gate through Off%s"
+                 % (names[k], len(res), "".join(" [NOT: %s]" % (w,) for w, ok in res if not ok)), all(ok for _w, ok in res))
+        once, always = [], []
+        for lv, spans in sorted(by.items()):
+            for i in dict.fromkeys((spans[0], spans[len(spans) // 2], spans[-1])):
+                area, a, _length, _lv = F.spans[i]
+                if area not in (A_LM,) and not O.cp_area(area):
+                    continue                                                         # (av-cam.bin's tables are plain stores through a mapping)
+                where = {"lm_write": a} if area == A_LM else {"cp_write_at": X.recs[area] + a if REC_AREAS(area) else a}
+                errors = []
+                e = way_in(X, mk(state=0, want=k + 1 | (PEND if X.from_playback else 0), sysmode=start, fmt=X.fmt_ok(k), fail=where), errors)
+                once.append((i, first(e) == ("mode step", k, True) and e.levels() == ALL(k) and e.why() == (0, 0, 0) and errors[0] == E_WRITE and e.released()
+                             and e.only_sites_changed()))
+                e = mk(state=0, want=k + 1 | (PEND if X.from_playback else 0), sysmode=start, fmt=X.fmt_ok(k), fail=dict(where, cp_persist=1, lm_persist=1)).listed()
+                way_in(X, e)
+                e.fail = {}
+                who, err, at = e.why()
+                e.call("og_page_vis")
+                said, told = e.off() or "", None
+                if said.startswith("Off (code "):
+                    told = O.why(F, said)
+                # a line of the coprocessor's memory is written whole, so the place that is named is the first one of the gate's in the line that refuses
+                # (it may belong to the record before: on the A6700 with PAL the end of one and the start of the next share a line)
+                lo, hi = (addr(F.spans[i]) & ~63, addr(F.spans[i]) | 63) if O.cp_area(area) else (a, a)
+                line = [j for js in by.values() for j in js if (O.cp_area(F.spans[j][0]) if O.cp_area(area) else F.spans[j][0] == area)
+                        and addr(F.spans[j]) <= hi and addr(F.spans[j]) + F.spans[j][2] > lo]
+                always.append((i, first(e) is not None and first(e)[1] in (0, None) and err in (E_WRITE, E_UNDO) and at - 1 in line and told and
+                               told[1] == O.WRONG[err] and "%#x" % F.spans[at - 1][1] in told[2] and e.data()["want"] & 0xFF == k + 1 and e.released()))
+        if once:
+            case("again: %s chosen, on the way into Movie one write fails once (%d places): the recorder opens on it all the same%s"
+                 % (names[k], len(once), "".join(" [NOT: %s]" % i for i, ok in once if not ok)), all(ok for _i, ok in once))
+            case("again: %s chosen, the same writes fail every time: the recorder does not open on it, the choice is kept, and the row Off names the place%s"
+                 % (names[k], "".join(" [NOT: %s]" % i for i, ok in always if not ok)), all(ok for _i, ok in always))
+    # one more go and no more
+    k = X.big
+    tries = []
+    e = mk(state=0, want=k + 1 | (PEND if X.from_playback else 0), sysmode=start, fmt=X.fmt_ok(k))
+    i = spans_of(X, k)[L5][0]
+    area, a, _length, _lv = F.spans[i]
+    e.fail = {"cp_write_at": X.recs[area] + a if REC_AREAS(area) else a, "cp_persist": 1}
+    n0 = len(e.calls)
+    way_in(X, e)
+    line = (X.recs[area] + a if REC_AREAS(area) else a) & ~63
+    tries = [c for c in e.calls[n0:] if c[0] == "xfer" and c[1] == 1 and c[2] & ~63 == line]
+    case("again: %s with a write that always fails, its putting back too: tried once at each of Sony's steps on the way into Movie, not again and again (%d transfers to the place)"
+         % (names[k], len(tries)), 0 < len(tries) <= 3 * (2 if X.from_playback else 1) and e.levels()[L19] in (0, None))
+
+
+def why_cases(X, mk, case, names, n):
+    """What the row Off says while a gate is not there (menu.c WHY IT IS OFF), as the person reads it: its text and its help are looked at right after each
+    thing done, for Sony's menu may draw the row before it asks the item for its value. "" is Sony's own Off."""
+    F = X.F
+    choose, look, menu = lambda k: lambda e: e.call("og_commit", X.opts[k]), lambda e: e.call("og_get"), lambda e: e.call("og_page_vis")
+    go, night = lambda m: lambda e: e.go(m), lambda dial: lambda e: e.sleep().wake(dial)
+    put = 6 if X.no_mode else PLAY if X.from_playback else STILLS                        # where a choice that waits goes in, or on the way from there
+    lowest = lambda bits: X.reasons[(bits & -bits).bit_length() - 1]
+    slept, busy = X.reasons[-2:]
+
+    def told(e, *acts):
+        out = []
+        for act in acts:
+            act(e)
+            out.append(e.off())
+        return out
+
+    def settings(st, kind="format"):
+        def act(e):
+            e.set(**st)
+            e.step(kind)
+        return act
+    case("why: the reasons, each its own text: %s" % ", ".join("'%s'" % x for x in X.reasons), len(set(X.reasons)) == len(X.reasons) == (len(X.fmtw) if X.fmtw else 4) + 3)
+    for k in range(1, n):
+        against = pick(X, k)                                                             # (that every setting has its own bit: fit_cases)
+        res = []
+        for what, st, bits, kind in against:
+            e = mk(state=k, sysmode=MOVIE).listed()
+            before, r = dict(e.settings), lowest(bits)
+            t = told(e, look, settings(st, kind), look)
+            u = told(e, settings(before, kind), look, go(put), go(MOVIE), look)
+            res.append((what, t == ["", r, r] and u == [r, r, r if X.no_mode else "", "", ""] and e.x0 == k))
+        case("why: %s in place in Movie, then a setting of each kind that is against it, and all at once (%d): the row says which, also when it fits again, until the "
+             "gate is back%s" % (names[k], len(res), "".join(" [NOT: %s]" % w for w, ok in res if not ok)), all(ok for _w, ok in res))
+        res = []
+        for what, st, bits, _kind in against:
+            for mode in ([MOVIE] if X.no_mode else [STILLS, MOVIE]):
+                e = mk(state=0, sysmode=mode, fmt=X.fmt_ok(k)).listed()
+                before = dict(e.settings)
+                e.set(**st)
+                t = told(e, choose(k), look, menu)
+                e.set(**before)
+                res.append((what, mode, t == [lowest(bits)] * 3 and e.data()["err"] == E_FORMAT and told(e, look, choose(k), look) == [""] * 3))
+        case("why: %s chosen with each of them: refused, the row says which, and nothing any more once the settings fit%s"
+             % (names[k], "".join(" [NOT: %s in %d]" % (w, m) for w, m, ok in res if not ok)), all(ok for _w, _m, ok in res))
+        e = mk(state=k, sysmode=MOVIE).listed()
+        t = told(e, look, night(MOVIE), look, menu, go(put), go(MOVIE), look)
+        case("why: the power switch with %s in place, awake with the dial on MOVIE: '%s', until the gate is back" % (names[k], slept),
+             t == ["", slept, slept, slept, slept if X.no_mode else "", "", ""] and e.x0 == k == e.whole())
+        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(k), sony=BUSY_NOW).listed()
+        t = told(e, choose(k), look)
+        u = told(e, menu)
+        case("why: %s chosen while it records: refused, '%s', and Sony's own word again when the menu is opened the next time" % (names[k], busy),
+             t == [busy] * 2 and u == [""] and e.data()["err"] == E_MODE and e.why() == (0, 0, 0) and not e.data()["want"])
+        other = next((j for j in range(1, n) if j != k and mk(fmt=X.fmt_ok(k)).takes(j)), None)
+        if other:
+            e = mk(state=other, sysmode=MOVIE, fmt=X.fmt_ok(k), sony=BUSY_NOW).listed()
+            ok = told(e, choose(k), look) == [""] * 2 and e.x0 == other
+            e.sony.update(FORMAT=0)                                                       # the recording is over; then the power switch
+            case("why: the same with %s in place: that stays, and the row Off has Sony's own word; after the power switch it is about that one" % names[other],
+                 ok and told(e, night(MOVIE), look) == [slept] * 2)
+        e = mk(state=k, sysmode=MOVIE).listed()
+        t = told(e, choose(0), look, go(put), go(MOVIE), look)
+        case("why: Off chosen while %s records: Sony's own word all the way" % names[k], t == [""] * 5 and e.whole() == 0)
+        if X.from_playback:                                                              # on stills no gate is ever in place there, and it needs no reason
+            e = mk(state=k, sysmode=MOVIE).listed()
+            t = told(e, look, go(STILLS), menu, look, go(MOVIE), menu, look)
+            case("why: from Movie with %s in place to stills and back: Off, with Sony's own word all the way, and in Movie the title says where to go" % names[k],
+                 t == [""] * 7 and e.whole() == 0 and e.title() == 1 and e.data()["want"] == k + 1)
+    # two gates with the same settings
+    older_ = next((j for j in range(1, n) if any(k != j and mk(fmt=X.fmt_ok(j)).takes(k) for k in range(1, n))), None)
+    later_ = older_ and next(k for k in range(1, n) if k != older_ and mk(fmt=X.fmt_ok(older_)).takes(k))
+    if older_:                                                                           # a refusal ends when the older gate is in place again
+        e = mk(state=older_, sysmode=MOVIE).listed()
+        told(e, look, night(MOVIE))
+        e.sony.update(BUSY_NOW)
+        t = told(e, choose(later_), look)
+        e.sony.update(FORMAT=0)
+        t += told(e, go(put), go(MOVIE), look)
+        ok = e.x0 == older_ == e.whole()
+        case("why: %s Off after the power switch, %s refused because it records, then %s is back in place: after the power switch the next time the row is about that one"
+             % (names[older_], names[later_], names[older_]), ok and t[:2] == [busy] * 2 and t[-2:] == [""] * 2 and told(e, night(MOVIE), look, menu) == [slept] * 3)
+    # the row is about the gate picked last: one that is refused while an older one is remembered (an A7R V, issue 16: its 50p after its 25p)
+    pairs = [(j, k) for k in range(1, n) for j in range(1, n) if j != k and not mk(fmt=X.fmt_ok(k)).takes(j)]
+
+    def older(j, k):
+        """j was in place, then the camera was set for k: j is Off, and the row says why."""
+        e = mk(state=j, sysmode=MOVIE if X.from_playback or X.no_mode else STILLS).listed()
+        t = told(e, settings(dict(fmt=X.fmt_ok(k))), look)
+        return e, t[-1] == X.reasons[e.against_it(j)] and e.x0 == 0
+    res = []
+    for j, k in pairs:
+        for what, st, bits, _kind in pick(X, k):
+            e, ok = older(j, k)
+            before = dict(e.settings)
+            e.set(**st)
+            if e.takes(j):                                                               # (then the item shows the older one again: below)
+                continue
+            t = told(e, choose(k), look, menu, settings({}), look)
+            e.set(**before)
+            u = told(e, look, choose(k), look)
+            res.append(((names[j], names[k], what), ok and t == [lowest(bits)] * 5 and u == [""] * 3 and e.data()["want"] & 0xFF == k + 1))
+    if pairs:
+        case("why: a gate that is refused for its settings, while another one is remembered that they do not fit either (%d): the row says what is against the one that was "
+             "picked last, and nothing when the settings are right for it%s" % (len(res), "".join(" [NOT: %s]" % (w,) for w, ok in res if not ok)), all(ok for _w, ok in res))
+    res = []
+    for j, k in pairs:                                                                   # refused while the other one is in place: that stays, and the row keeps no word of it
+        e = mk(state=j, sysmode=MOVIE).listed()
+        if e.takes(k):
+            continue
+        t = told(e, choose(k), look, night(MOVIE), look, menu)
+        res.append(((names[j], names[k]), t == ["", "", slept, slept, slept] and e.data()["err"] == E_FORMAT and e.data()["want"] == j + 1))
+    if res:
+        case("why: a gate that is refused for its settings while another one is in place (%d): that one stays, and after the power switch the row is about that one%s"
+             % (len(res), "".join(" [NOT: %s]" % (w,) for w, ok in res if not ok)), all(ok for _w, ok in res))
+    if not X.no_mode:
+        e = mk(state=0, sysmode=PLAY, fmt=X.fmt_ok(1)).listed()
+        case("why: a choice in playback: refused, '%s'" % busy, told(e, choose(1), look) == [busy] * 2 and e.data()["err"] == E_MODE)
+    # a place that holds no state's bytes: a code, with a text from the next time the menu is built
+    k, by = X.big, spans_of(X, X.big)
+    odd = lambda key: next(v for v in range(256) if all(F.val[s][key] != v for s in range(n)) and X.left.get(key) != v)
+    places = [i for lv in sorted(by) for i in dict.fromkeys((by[lv][0], by[lv][-1]))]
+    e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(k)).listed()
+    way = (choose(k), go(put), go(MOVIE))                                                # the gate chosen in Movie, and the way it goes in
+    texts, res = {}, []
+
+    def spoil(i):
+        """The first byte of place i as no state has it; what it was."""
+        key = span_keys(X, i)[0]
+        was = e.at(key)
+        e.put(key, odd(key))
+        e.begin()
+        return key, was
+
+    def right(key, was):
+        e.put(key, was)
+        e.begin()
+    for i in places:
+        told(e, *way)
+        ok = e.whole() == k == e.call("og_get") and e.why() == (0, 0, 0) and e.off() == ""
+        for chosen in (False, True):                                                     # lost on the way from one Movie to the next; or never gone in
+            if chosen:
+                told(e, choose(0), go(put), go(MOVIE))
+                ok = ok and e.whole() == 0 and e.off() == ""
+            made = e.n("mktext")
+            broken = spoil(i)
+            t = told(e, *(way if chosen else way[1:]), look)
+            who, err, at = e.why()
+            t += told(e, menu, look, look)
+            text, new = t[-1], (E_UNKNOWN, 0x800 | i + 1) not in texts
+            if new and len(texts) < NCODES:
+                texts[E_UNKNOWN, 0x800 | i + 1] = text
+            (area, a, length, lv), known = F.spans[i], (E_UNKNOWN, 0x800 | i + 1) in texts
+            said = O.why(F, text) if text and text.startswith("Off (code ") else ["", "", ""]
+            ok = ok and who in (BY_ENTER, BY_LEAVE) and (err, at) == (E_UNKNOWN, 0x800 | i + 1) and e.x0 == 0 and len(set(t[-3:])) == 1 and e.data()["want"] == k + 1 \
+                and e.title() == 1 and e.n("mktext") - made == int(new and known) and t[-4] == ("" if new else text)
+            ok = ok and (said[0] in (O.WHO[BY_ENTER], O.WHO[BY_LEAVE]) and said[1] == O.WRONG[E_UNKNOWN] and said[2].startswith("a byte of no state in level ")
+                         and ("%#x, %d byte" % (a, length)) in said[2] and O.AREA_NAME.get(area, "") in said[2] if known else text == "")
+            right(*broken)
+            told(e, *way[1:])
+        res.append((i, ok))
+    case("why: a byte of no state at the first and the last place of each level, one after the other (%d), with %s in place and with it only chosen: Off, a code of its own, "
+         "which names the place, and the title says where to go; %d codes get a text and no more; the place right again, the gate is back%s"
+         % (len(places), names[k], min(NCODES, len(places)), "".join(" [NOT: %s]" % i for i, ok in res if not ok)),
+         all(ok for _i, ok in res) and len(set(texts.values())) == min(NCODES, len(places)) and e.whole() == k)
+    if older_:                                                                           # a refusal ends too when the older gate is tried and can not be put
+        e = mk(state=older_, sysmode=MOVIE).listed()
+        told(e, look, night(MOVIE))
+        e.sony.update(BUSY_NOW)
+        t = told(e, choose(later_), look)
+        e.sony.update(FORMAT=0)
+        spoil(spans_of(X, older_)[min(spans_of(X, older_))][0])
+        t += told(e, go(put), go(MOVIE), look, menu, look)
+        case("why: %s Off after the power switch, %s refused because it records, then %s is tried and a byte is of no state: the code of that stands in the row, not the refusal"
+             % (names[older_], names[later_], names[older_]),
+             t[:2] == [busy] * 2 and busy not in t[4:] and t[-1].startswith("Off (code ") and O.why(F, t[-1])[1] == O.WRONG[E_UNKNOWN] and e.x0 == 0 and e.data()["want"] == older_ + 1)
+    # the guards (Sony's own instructions and numbers that the steps rely on), and the raw write buffer still in use: the code names which
+    ends, res = lambda ar: dict.fromkeys(([g for g in F.gspans if g[0] == ar][0], [g for g in F.gspans if g[0] == ar][-1])), []
+    for what in [*(g for ar in dict.fromkeys(g[0] for g in F.gspans) for g in ends(ar)), *F.code_sums]:
+        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(k)).listed()
+        if isinstance(what, tuple):
+            area, a, length = what
+            key, where = (area, a + length - 1), "%#x, %d byte" % (a, length)
+            e.put(key, e.at(key) ^ 1)
+        else:
+            where = "the page at %#x" % what
+            e.code[what][next(o for o in range(4096) if (A_CODE, what + o) not in F.level)] ^= 0x10
+        e.begin()
+        t = told(e, *way, menu, look)
+        said = O.why(F, t[-1]) if (t[-1] or "").startswith("Off (code ") else ["", "", ""]
+        res.append((where, said[1] == O.WRONG[E_GUARD] and where in said[2] and e.x0 == 0 and e.whole() == 0 and e.data()["want"] == k + 1))
+    case("why: %s chosen, and the first and the last guard of each kind%s not as in the file, one at a time (%d): Off, and the code names the place%s"
+         % (names[k], ", and each page of instructions," if F.code_sums else "", len(res), "".join(" [NOT: %s]" % w for w, ok in res if not ok)), all(ok for _w, ok in res))
+    if F.dmm:
+        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(k), dmm=False, fail={"held": 1}).listed()
+        t = told(e, *way, menu, look)
+        said = O.why(F, t[-1]) if (t[-1] or "").startswith("Off (code ") else ["", "", ""]
+        case("why: %s chosen, and the raw write buffer is still in use on the way in: Off, and the code says so" % names[k],
+             said[1:] == [O.WRONG[E_DMM], "a unit of the buffer is in use"] and e.x0 == 0 and e.whole() == 0 and e.data()["want"] == k + 1)
+    # Sony's menu asks the item for its value again and again while a page is open: Off and the code stay
+    res = []
+    for lv in sorted(by):
+        e = mk(state=k, sysmode=MOVIE).listed()
+        told(e, look)
+        spoil(by[lv][0])
+        t, vals = told(e, *way[1:], look, menu), set()
+        for _again in range(8):
+            t += told(e, look)
+            vals.add(e.x0)
+        res.append((lv, vals == {0} and len(set(t[-9:])) == 1 and t[-1].startswith("Off (code ") and e.title() == 1 and e.data()["want"] == k + 1))
+    case("why: a byte of no state in each level, and the item asked for its value nine times in a row: Off and the same code each time, and the title says where to go%s"
+         % "".join(" [NOT: level %d]" % lv for lv, ok in res if not ok), all(ok for _lv, ok in res))
+    # one code, then another, then the first again: its text is still there
+    e = mk(state=k, sysmode=MOVIE).listed()
+    said = []
+    for i in (places[0], places[-1], places[0]):
+        broken = spoil(i)
+        said.append(told(e, *way[1:], look, menu, look)[-1])
+        right(*broken)
+        told(e, *way[1:])
+    case("why: one code, then another, then the first again: each time its own text, and only two are made",
+         said[0] == said[2] != said[1] and all((s or "").startswith("Off (code ") for s in said) and e.n("mktext") == 2 and e.whole() == k)
+    e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(k)).listed()
+    if not X.no_mode and not X.from_playback:                                            # a choice on stills is written at once: it can fail
+        res = []
+        for before, g in [(None, 1), (0, 1), *pairs]:
+            area, a, _length, _lv = F.spans[spans_of(X, g)[L5][0]]
+            for bad in ("one write fails once", "one write fails", "a byte of no state"):
+                if before:
+                    e, ok = older(before, g)
+                else:
+                    e, ok = mk(state=0, sysmode=STILLS, fmt=X.fmt_ok(g)).listed(), True
+                    told(e, look, *([choose(0)] if before == 0 else []))
+                if bad == "a byte of no state":
+                    broken = spoil(places[0])
+                else:
+                    e.fail = {"cp_write_at": (X.recs[area] if REC_AREAS(area) else 0) + a, "cp_persist": int(bad == "one write fails")}
+                t = told(e, choose(g), look)
+                who, err, _at = e.why()
+                t += told(e, menu, look, go(MOVIE), look, menu, go(STILLS))
+                e.fail = {}
+                if bad == "a byte of no state":
+                    right(*broken)
+                said = O.why(F, t[-1]) if (t[-1] or "").startswith("Off (code ") else ["", "", ""]
+                ok = ok and t[:2] == ["", ""] and t[2] and len(set(t[2:])) == 1 and who == 0 and err in ((E_UNKNOWN,) if bad == "a byte of no state" else (E_WRITE, E_UNDO)) \
+                    and said[:2] == [O.WHO[0], O.WRONG[err]]
+                t = told(e, look, choose(g), look)
+                res.append(((names[before] if before is not None else "nothing", names[g], bad), ok and t[1:] == ["", ""] and e.whole() == g == e.x0))
+        case("why: a gate picked on stills that the camera's memory does not take, with nothing, Off or another gate chosen before (%d): the code from the next time the menu is "
+             "built, on the way into Movie and back too; picked again later, it goes in%s" % (len(res), "".join(" [NOT: %s]" % (w,) for w, ok in res if not ok)), all(ok for _w, ok in res))
+    res = []
+    for j, g in pairs:                                                                   # the older one's turn again, and it goes in, or it fails: the row is about that one
+        for fails in (False, True):
+            e, ok = older(j, g)
+            first = dict(e.settings)
+            e.set(**pick(X, g)[0][1])
+            if e.takes(j):
+                continue
+            ok = ok and told(e, choose(g)) != [""]
+            e.set(**first)
+            e.set(fmt=X.fmt_ok(j))
+            if fails:
+                spoil(places[0])
+            t = told(e, go(put), go(MOVIE), look, menu)
+            res.append(((names[j], names[g], fails), ok and (t[-1].startswith("Off (code ") and e.why()[0] in (BY_ENTER, BY_LEAVE) if fails else
+                                                             t[-2:] == ["", ""] and e.why() == (0, 0, 0) and e.whole() == j)))
+    if res:
+        case("why: a gate that was refused, then the settings of the older one again (%d): that one goes in and nothing is said any more, or it fails and the code is its%s"
+             % (len(res), "".join(" [NOT: %s]" % (w,) for w, ok in res if not ok)), all(ok for _w, ok in res))
+    # Sony's text maker gives none, or is not there: the row keeps Sony's word, and the next time it is asked again
+    manager = lambda e: struct.unpack("<Q", e.mu.mem_read(LIBOBJ + X.body["libobj"]["impl"], 8))[0] + 0x20
+    for what, bad, good in (("makes no text", lambda e: e.fail.update(mktext=1), lambda e, _x: e.fail.pop("mktext")),
+                            ("is not found", lambda e: e.lib.update(dlsym=False), lambda e, _x: e.lib.update(dlsym=True)),
+                            ("has no table yet", lambda e: (bytes(e.mu.mem_read(manager(e), 8)), e.mu.mem_write(manager(e), bytes(8)))[0],
+                             lambda e, x: e.mu.mem_write(manager(e), x))):
+        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(k)).listed()
+        spoil(places[0])
+        told(e, *way)
+        kept = bad(e)
+        t = told(e, menu, look)
+        good(e, kept)
+        u = told(e, menu, look)
+        case("why: Sony's text maker %s: Sony's own word, and the code the next time" % what, t == ["", ""] and u[0] == u[1] and u[0].startswith("Off (code "))
+    # the camera cannot be looked at for once: the item shows Off, and a code until the next good look; a reason that is there already stands
+    e = mk(state=k, sysmode=MOVIE).listed()
+    told(e, look)
+    e.fail = {"alloc": 1}
+    t = told(e, look, menu, look)
+    seen, at_look, v = O.why(F, t[-1]) if t[-1].startswith("Off (code ") else ["", "", ""], e.why(), e.x0
+    e.fail = {}
+    u = told(e, look)
+    case("why: no transfer buffer for a look, with %s in place: Off, and a code that says so; the next good look shows the gate, and Sony's own word" % names[k],
+         t[0] == "" and seen[:2] == [O.WHO[BY_LOOK], O.WRONG[E_SETUP]] and at_look == (BY_LOOK, E_SETUP, 0) and v == 0 and u == [""] and e.x0 == k and e.why() == (0, 0, 0))
+    e = mk(state=k, sysmode=MOVIE).listed()
+    told(e, night(MOVIE), look)
+    e.fail = {"alloc": 1}
+    t = told(e, look, menu, look)
+    e.fail = {}
+    case("why: the same while the row already says why: that stands", t + told(e, look) == [slept] * 4)
+    # one of Sony's steps inside Movie cannot look: a gate that fits is left as it is, and the row Off says nothing beside a gate that is shown
+    res = []
+    for kind in dict.fromkeys(p[3] for p in pick(X, k)):
+        e = mk(state=k, sysmode=MOVIE).listed()
+        told(e, look)
+        e.fail = {"alloc": 1}
+        t = told(e, settings({}, kind))
+        e.fail = {}
+        t += told(e, menu, look, menu)
+        res.append((kind, t == [""] * 4 and e.why()[1:] == (E_SETUP, 0) and e.call("og_get") == k == e.whole()))
+    case("why: no transfer buffer for one of Sony's steps inside Movie (%s), with %s in place: it stays, and the row Off has Sony's own word%s"
+         % (", ".join(w for w, _ok in res), names[k], "".join(" [NOT: %s]" % w for w, ok in res if not ok)), all(ok for _w, ok in res))
+    # two things wrong, one after the other: a level of the gate is only partly there, and then Off cannot be written either. The row names the first
+    res = []
+    for lv, spans in sorted(by.items()):
+        can = [j for j in spans[1:] if F.spans[j][0] == A_LM or O.cp_area(F.spans[j][0])]
+        if not can:
+            continue
+        area, a, _length, _lv = F.spans[can[-1]]
+        e = mk(state=k, want=k + 1, sysmode=MOVIE if X.from_playback else X.idle).listed()
+        for key in span_keys(X, spans[0]):
+            e.put(key, F.val[0][key])
+        e.begin()
+        e.fail = {"lm_write" if area == A_LM else "cp_write_at": a + (X.recs[area] if REC_AREAS(area) else 0), "cp_persist": 1, "lm_persist": 1}
+        way_in(X, e)
+        t = told(e, menu, look)
+        e.fail = {}
+        res.append((lv, e.why()[1] == E_UNKNOWN and t[0] == t[1] and t[0].startswith("Off (code ") and O.why(F, t[0])[1] == O.WRONG[E_UNKNOWN] and e.data()["want"] & 0xFF == k + 1))
+    case("why: a level of %s only partly there, and Off cannot be written either (%d levels): the code is that of the first of the two%s"
+         % (names[k], len(res), "".join(" [NOT: level %d]" % lv for lv, ok in res if not ok)), res and all(ok for _lv, ok in res))
+    e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(k), sony=BUSY_NOW)
+    for at in X.off_at:
+        e.mu.mem_write(DATA + at, b"\xA5" * 4)
+    told(e, choose(k), look)
+    case("why: before the item is in Sony's menu nothing is written to its row Off", all(bytes(e.mu.mem_read(DATA + at, 4)) == b"\xA5" * 4 for at in X.off_at))
 
 
 def step_cases(X, mk, case, names, n, A0):
@@ -2860,7 +3384,8 @@ class Person:
     """A person and a camera. What must be in place after each thing done is worked out here in plain terms, apart from the block:
       choice   what the person chose in the item, None before the first choice since the battery was put in
       place    the state in place; `half`: only on the main processor's side (the coprocessor has started again)
-      waiting  the choice was made in movie and is not in place yet."""
+      waiting  the choice was made in movie and is not in place yet
+      refused  the last choice when it was refused and no gate was shown: the state, or "busy"."""
 
     def __init__(self, X, seed):
         self.X, self.r, self.n = X, random.Random(seed), len(X.names)
@@ -2870,7 +3395,7 @@ class Person:
     def battery(self):
         self.e = Emu(self.X, state=0, dmm=False, fmt=self.X.fmt_ok(1)).listed()
         self.base = dict(self.e.settings)
-        self.choice, self.place, self.half, self.waiting, self.mode, self.away = None, 0, False, False, STILLS, False
+        self.choice, self.place, self.half, self.waiting, self.mode, self.away, self.refused = None, 0, False, False, STILLS, False, None
         return "the battery out and in"
 
     def fits(self, s):
@@ -2883,10 +3408,33 @@ class Person:
         """What the title must say: in Movie, while what was chosen (as far as the settings take it) is not in place, where to go."""
         return int((self.X.no_mode or self.mode == MOVIE) and self.choice is not None and self.fits(self.choice) != self.place)
 
+    def shows(self):
+        """The state the item shows without a new look at the camera."""
+        return self.fits(self.choice) if self.waiting and (self.mode == MOVIE or self.X.no_mode or self.X.from_playback) else self.place
+
+    def says(self):
+        """What the row Off may say now: Sony's own word ("") while the item shows a gate, or none is chosen and none was refused; else what is against
+        it. When the settings are right again, what it went Off for may stand; a code never, for nothing fails here. A refused choice is the newer one:
+        the row is about that one alone."""
+        why = self.X.reasons
+        if self.shows():
+            return [""]
+        if self.refused is not None:
+            first = len(why) - 1 if self.refused == "busy" else self.e.against_it(self.refused)
+            return [why[first] if first is not None else ""]
+        first = self.e.against_it(self.choice) if self.chosen() else None
+        return [why[first]] if first is not None else ["", *why[:-1]] if self.chosen() and self.choice else [""]
+
+    def menu(self):
+        self.e.call("og_page_vis")
+        self.refused = None if self.refused == "busy" else self.refused
+        return "the menu is opened"
+
     def settle(self, place):
         self.place, self.half = place, False
         if place == self.choice:
             self.waiting = False
+            self.refused = None if place else self.refused                  # the older choice is in place: no word of the refused one any more
 
     # ---- what a person does
     def look(self):
@@ -2914,6 +3462,7 @@ class Person:
             if self.trouble and taken and self.e.data()["err"] in (E_WRITE, E_UNDO):
                 return "chooses %s (a write failed)" % self.X.names[t]
             self.bad.append("the choice was %staken" % ("not " if taken else ""))
+        self.refused = None if taken else self.refused if self.shows() else "busy" if self.mode not in (STILLS, MOVIE) else t
         if taken:
             self.choice, self.waiting = t, self.mode != STILLS or self.X.from_playback
             if not self.waiting:
@@ -2976,7 +3525,7 @@ class Person:
 
     def live(self, events, trouble=None):
         self.trouble = trouble
-        do = [(self.look, 10), (self.choose, 14), (self.change, 14), (self.dial, 36), (self.night, 4), (self.record, 8), (self.battery, 1)]
+        do = [(self.look, 10), (self.choose, 14), (self.change, 14), (self.dial, 36), (self.night, 4), (self.record, 8), (self.menu, 6), (self.battery, 1)]
         for _ in range(events):
             e0, m = self.e, len(self.e.opened)
             if trouble:
@@ -2997,6 +3546,7 @@ class Person:
                          (self.mode != MOVIE or e.session == self.place, "the session has %s, in place is %d" % (e.session, self.place)),
                          (d["want"] & 0xFF == (0 if self.choice is None else self.choice + 1), "the choice kept is %#x" % d["want"]),
                          (self.half or e.title() == self.told(), "the title says %s, not %d" % (e.title(), self.told())),
+                         (self.half or e.off() in self.says(), "the row Off says %r, not one of %s" % (e.off(), self.says())),
                          (not d["busy"] and not d["undo_failed"] and e.released() and e.only_sites_changed(), "something was left behind")):
             if not ok:
                 self.bad.append(what)
@@ -3007,6 +3557,7 @@ class Person:
         side, c = e.levels()[L19], (d["want"] & 0xFF) - 1
         due = int((self.X.no_mode or self.mode == MOVIE) and c >= 0 and self.fits(c) != d["last"])
         for ok, what in ((e.title() == due, "the title says %s, not %d" % (e.title(), due)),
+                         (e.off() is not None and (not d["last"] or e.off() == ""), "the row Off says %r beside a gate" % e.off()),
                          (all(o[2] or o[3] == 0 for o in news), "the recorder was opened on what the settings do not take: %s" % (news,)),
                          (not d["busy"] and e.released() and e.only_sites_changed() and side is not None, "something was left behind")):
             if not ok:
@@ -3019,7 +3570,7 @@ class LivePerson(Person):
     def battery(self):
         self.e = Emu(self.X, state=0, fmt=self.X.fmt_ok(1), sysmode=0).listed().wake(MOVIE)
         self.base = dict(self.e.settings)
-        self.choice, self.place, self.half, self.waiting, self.mode = None, 0, False, False, MOVIE
+        self.choice, self.place, self.half, self.waiting, self.mode, self.refused = None, 0, False, False, MOVIE, None
         return "the battery out and in"
 
     def look(self):
@@ -3039,6 +3590,7 @@ class LivePerson(Person):
             self.e.call("og_commit", self.X.opts[t])
         if (self.e.data()["err"] == 0) != taken:
             self.bad.append("the choice was %staken" % ("not " if taken else ""))
+        self.refused = None if taken else self.refused if self.shows() else t
         if taken:
             self.choice, self.waiting = t, True
         if self.e.call("og_val") != (self.fits(self.choice) if self.waiting else 0 if self.half else self.place) and not self.trouble:
@@ -3396,21 +3948,29 @@ def live_wake_cases(X, mk, case, names, n, A0):
     rank = lambda c: next(F.rank[k] for k in F.order if (k[0] == side[c[0]] if c[0] in side else
                           k[0] not in side.values() and ((X.recs[k[0]] + k[1]) if REC_AREAS(k[0]) else k[1]) & ~63 == c[2]))
     key = next(k for k in F.order if F.rank[k] == last and k[0] == A_CP and F.val[0][k] != F.val[big][k])
-    e = mk(state=0, want=big + 1 | PEND, sysmode=X.idle, fail={"cp_write_at": key[1], "cp_persist": 0})
-    e.go(MOVIE)
-    q = [rank(c) for c in wrote(e.calls)]
-    cut = q.index(last)
-    case("a write of the kit's last step (%s) fails once on the way into movie: every step before it put back, in the reverse order; Sony's step finds Off, the "
-         "choice still waits" % F.step_order[last], e.opened == [("mode step", 0, True, 0)] and q[:cut] == sorted(q[:cut]) and set(q[:cut]) == set(range(last))
-         and q[cut + 1:] == sorted(q[cut + 1:], reverse=True) and set(range(last)) <= set(q[cut + 1:]) and e.data()["why"] == E_WRITE
-         and e.data()["want"] == big + 1 | PEND and e.released() and e.only_sites_changed())
+    whole = [rank(c) for c in wrote(mk(state=0, want=big + 1 | PEND, sysmode=X.idle).go(MOVIE).calls)]                    # a way on which nothing fails
+    for always in (0, 1):
+        e = mk(state=0, want=big + 1 | PEND, sysmode=X.idle, fail={"cp_write_at": key[1], "cp_persist": always})
+        e.go(MOVIE)
+        q = [rank(c) for c in wrote(e.calls)]
+        cut = q.index(last)
+        undo, new = (q[cut + 1:], []) if always else (q[cut + 1:-len(whole)], q[-len(whole):])
+        good = whole == sorted(whole) and set(whole) == set(range(last + 1)) and q[:cut] == whole[:cut] and undo == sorted(undo, reverse=True) \
+            and set(range(last)) <= set(undo) and e.data()["why"] == (E_UNDO if always else E_WRITE) and e.data()["want"] == big + 1
+        case("a write of the kit's last step (%s) fails %s on the way into movie: every step before it put back, in the reverse order, %s"
+             % (F.step_order[last], "every time" if always else "once", "and Sony's step finds Off (a place that can not be put back either is not tried again)" if always else
+                "then once more from Off: Sony's step finds the size, whole"),
+             good and e.released() and e.only_sites_changed() and
+             (e.opened == [("mode step", 0, True, 0)] and not new if always else
+              e.opened == [("mode step", big, True, big)] and new == whole and e.why() == (0, 0, 0)))
     e.fail = {}
     e.go(X.idle).go(MOVIE)
     case("the next way through playback: %s" % names[big], e.opened[-1][:3] == ("mode step", big, True) and e.data()["want"] == big + 1 and e.call("og_get") == big)
     for what, lib, code in (("libmpr.so's symbol not found", {"lm": False}, E_LIBMPR), ("dmm_alloc not found", {"alloc": False}, E_SETUP)):
         e = mk(state=0, want=big + 1 | PEND, sysmode=X.idle, lib=lib).go(MOVIE)
         case("%s: into movie with Off, nothing written, the error (%d) in the report, released" % (what, code),
-             e.opened == [("mode step", 0, True)] and not wrote(e.calls) and e.data()["why"] == code and e.released() and e.data()["want"] == big + 1 | PEND)
+             e.opened == [("mode step", 0, True)] and not wrote(e.calls) and e.data()["why"] == code and e.released() and e.data()["want"] == big + 1
+             and e.why() == (BY_ENTER, code, 0) and e.call("og_get") == 0)
 
 
 def live_left_cases(X, mk, case, names, n, A0):
@@ -3452,10 +4012,13 @@ def live_left_cases(X, mk, case, names, n, A0):
             case("%s in that state in movie: a look puts everything Off, the byte is %d" % (tag, own),
                  v == 0 and e.levels() == ALL(0) and e.at(key) == own and e.released() and e.only_sites_changed())
         last = [k for k in F.order if k[0] == A_CP and k != key and F.val[0][k] != F.val[big][k]][-1]
-        e = with_byte(mk(state=0, want=big + 1 | PEND, sysmode=X.idle, fail={"cp_write_at": last[1], "cp_persist": 0}), key, left).go(MOVIE)
-        case("%s and a later write of the choice fails: everything put back, the byte at the camera's own %d, and the choice still waits" % (tag, own),
-             e.opened == [("mode step", 0, True, 0)] and e.data()["why"] == E_WRITE and e.data()["undo_failed"] == 0 and e.levels() == ALL(0) and e.at(key) == own
-             and e.data()["want"] == big + 1 | PEND and e.released() and e.only_sites_changed())
+        for always in (0, 1):
+            e = with_byte(mk(state=0, want=big + 1 | PEND, sysmode=X.idle, fail={"cp_write_at": last[1], "cp_persist": always}), key, left).go(MOVIE)
+            now = 0 if always else big
+            case("%s and a later write of the choice fails %s: %s, the byte at the camera's own %d, the choice kept"
+                 % (tag, "every time" if always else "once", "everything put back" if always else "the size goes in the second time", own),
+                 e.opened == [("mode step", now, True, now)] and e.data()["why"] == (E_UNDO if always else E_WRITE) and (always or e.data()["undo_failed"] == 0)
+                 and e.levels() == ALL(now) and e.at(key) == own and e.data()["want"] == big + 1 and e.released() and e.only_sites_changed())
         other = next(k for k in F.order if F.level[k] == F.level[key] and k != key and k[0] == A_CP and all(F.val[s][k] != 0x55 for s in range(n)))
         wrong = next(x for x in range(256) if x not in (left, own))
         for what, change in (("%s but another byte of its level is in no state's bytes" % tag, {key: left, other: 0x55}),
@@ -3464,9 +4027,9 @@ def live_left_cases(X, mk, case, names, n, A0):
             for k, v in change.items():
                 with_byte(e, k, v)
             e.go(MOVIE)
-            case("%s: into movie as it is, nothing written, E_UNKNOWN in the report, the choice still waits" % what,
+            case("%s: into movie as it is, nothing written, E_UNKNOWN in the report, the choice kept" % what,
                  [o[0] for o in e.opened] == ["mode step"] and not wrote(e.calls) and all(e.at(k) == v for k, v in change.items()) and e.data()["why"] == E_UNKNOWN
-                 and e.data()["want"] == big + 1 | PEND and e.released() and e.only_sites_changed())
+                 and e.data()["want"] == big + 1 and e.released() and e.only_sites_changed())
 
 
 def back_cases(X, mk, case, names, n, A0):
@@ -3550,11 +4113,17 @@ def back_cases(X, mk, case, names, n, A0):
         case("back: %s chosen in the mode %d: refused (E_MODE), nothing remembered" % (names[1], mode), e.call("og_commit", X.opts[1]) == 0 and e.data()["err"] == E_MODE
              and e.data()["want"] == 0 and untouched(e))
     for c in X.rfr_n:
-        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(1), sony={"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1})
+        greyed = {"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1}
+        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(1), sony=dict(greyed, FORMAT=1))
         r1 = e.call("og_commit", X.opts[1]), e.data()["err"], e.data()["want"]
-        e2 = mk(state=0, fmt=X.fmt_ok(1), sony={"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1})
-        case("back: Sony's greying item %s listed and greyed (recording): in movie a choice is refused (E_MODE), on stills it is taken" % c, r1 == (0, E_MODE, 0) and untouched(e)
-             and e2.call("og_commit", X.opts[1]) == 1 and e2.data()["want"] == 2 | PEND)
+        e2 = mk(state=0, fmt=X.fmt_ok(1), sony=dict(greyed, FORMAT=1))
+        case("back: Sony's greying item %s listed and greyed, its File Format item too (recording): in movie a choice is refused (E_MODE), on stills it is taken" % c,
+             r1 == (0, E_MODE, 0) and untouched(e) and e2.call("og_commit", X.opts[1]) == 1 and e2.data()["want"] == 2 | PEND)
+        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(1), sony=greyed)
+        case("back: Sony's greying item %s listed and greyed, its File Format item not (a setting leaves no rate to choose): in movie a choice is taken" % c,
+             (e.call("og_commit", X.opts[1]), e.data()["err"], e.data()["want"]) == (1, 0, 2 | PEND))
+    e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(1), sony={"FORMAT": 1})
+    case("back: Sony's File Format item greyed alone (e.g. no card): in movie a choice is taken", e.call("og_commit", X.opts[1]) == 1 and e.data()["want"] == 2 | PEND)
     for mode in (STILLS, MOVIE):
         e = mk(state=0, sysmode=mode, fmt=X.fmt_ok(1))
         e.call("og_get")
@@ -3814,12 +4383,15 @@ def back_fail_cases(X, mk, case, names, n):
         was = held()
         e.go(PLAY)
         d = e.data()
-        a = d["why"] == why and d["want"] == big + 1 | PEND and held() == was and was[2:] == (True, True) and e.levels()[L19] in (0, None)
+        a = d["why"] == why and d["want"] == big + 1 and e.fresh() and was[2:] == (True, True) and \
+            (e.levels() == ALL(big) and e.why() == (0, 0, 0) if once else held() == was and e.levels()[L19] in (0, None) and e.why()[1] == why)
+        shows = e.call("og_get")
         e.go(MOVIE)
-        case("back: %s chosen, from movie into playback, %s: everything as it was, the error (%d) in the report, the choice still waits; back into movie: %s"
-             % (names[big], what, why, "the gate, put in before Sony's step" if once else "nothing of it"),
-             a and len(e.opened) == 1 and (e.opened[0][:3] == ("mode step", big, True) and e.levels() == ALL(big) and e.data()["want"] == big + 1 if once else
-                                           e.levels()[L19] in (0, None) and e.data()["want"] == big + 1 | PEND) and e.released() and e.only_sites_changed())
+        case("back: %s chosen, from movie into playback, %s: %s"
+             % (names[big], what, "Off, and from there the gate, whole, before movie comes back; the error (%d) in the report" % why if once else
+                "everything as it was, the error (%d) in the report, the choice kept, the item shows Off; back into movie: nothing of it" % why),
+             a and shows == (big if once else 0) and len(e.opened) == 1 and (e.opened[0][:3] == ("mode step", big, True) and e.levels() == ALL(big) if once else
+                                           e.levels()[L19] in (0, None)) and e.data()["want"] == big + 1 and e.released() and e.only_sites_changed())
         if why in (E_TABLES, E_LIBMPR) or change and what.startswith("a byte of level 19"):
             continue
         for start, to in ((MOVIE, STILLS), (STILLS, MOVIE), (PLAY, MOVIE), (PLAY, STILLS)):       # out again: the gate in place, one thing fails
@@ -3839,10 +4411,10 @@ def back_fail_cases(X, mk, case, names, n):
         e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(big), dmm=False, fail={"held": 1})
         e.call("og_commit", X.opts[big])
         e.go(PLAY)
-        a = not wrote(e.calls) and words(e) == old and e.data()["why"] == E_DMM and e.data()["want"] == big + 1 | PEND and e.levels() == ALL(0)
+        a = not wrote(e.calls) and words(e) == old and e.data()["why"] == E_DMM and e.data()["want"] == big + 1 and e.levels() == ALL(0) and e.why()[:2] == (BY_LEAVE, E_DMM)
         e.go(MOVIE)
         b = e.opened == [("mode step", 0, True, 0)] and not wrote(e.calls) and words(e) == old
-        case("back: the raw write buffer still divided in playback and on the way back: nothing is written, movie has Off, E_DMM in the report, the choice still waits", a and b)
+        case("back: the raw write buffer still divided in playback and on the way back: nothing is written, movie has Off, E_DMM in the report, the choice kept", a and b)
         e.fail = {}
         e.go(PLAY).go(MOVIE)
         case("back: the next time it is given back: the words first, then %s" % names[big], words(e) == new and e.opened[-1][1:3] == (big, True) and e.data()["want"] == big + 1
@@ -3977,8 +4549,12 @@ def detour_cases(X, mk, case, names, n, A0):
         r = e.call("og_commit", X.opts[t])
         case("detour: %s: remembered, no detour" % what, r == 1 and not asks(e) and stage(e) == 0 and not wrote(e.calls) and e.data()["want"] == t + 1 | PEND)
     for c in X.rfr_n:
-        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(big), sony={"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1})
-        case("detour: Sony's greying item %s greyed (recording): refused, nothing asked for" % c, e.call("og_commit", X.opts[big]) == 0 and not asks(e) and stage(e) == 0)
+        for busy in (1, 0):
+            e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(big), sony={"B_COND": 0, c + "_COND": 1, c + "_AVAIL": 1, "FORMAT": busy})
+            r = e.call("og_commit", X.opts[big])
+            case("detour: Sony's greying item %s greyed, %s" % (c, "its File Format item too (recording): refused, nothing asked for" if busy else
+                 "its File Format item not: the choice is taken and waits, but nothing is asked for: while either is greyed Movie is not ended"),
+                 (r, e.data()["want"]) == ((0, 0) if busy else (1, big + 1 | PEND)) and not asks(e) and stage(e) == 0 and not wrote(e.calls))
     e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_bad(big))
     case("detour: a File Format against it: refused, nothing asked for", e.call("og_commit", X.opts[big]) == 0 and not asks(e) and stage(e) == 0)
     # another mode asked for in between
@@ -4048,12 +4624,12 @@ def detour_cases(X, mk, case, names, n, A0):
         for always in (0, 1):
             e, _ = chosen(0, big, fail={"lm_write": at, "lm_persist": always} if key[0] == A_LM else {"cp_write_at": at, "cp_persist": always})
             e.run_one()
-            a = e.data()["why"] == (E_UNDO if always else E_WRITE) and e.levels()[L19] in (0, None) and asks(e) == [NEU, 0]
+            a = e.data()["why"] == (E_UNDO if always else E_WRITE) and asks(e) == [NEU, 0] and (e.levels()[L19] in (0, None) if always else e.levels() == ALL(big))
             e.run_one()
             b = e.options() == (0, 0) and stage(e) == 0 and not e.queue and len(e.opened) == 1 and e.released()
-            c = e.levels()[L19] in (0, None) and e.data()["want"] == big + 1 | PEND if always else e.opened == [("mode step", big, True)] or e.opened[0][:3] == ("mode step", big, True)
+            c = e.data()["want"] == big + 1 and (e.levels()[L19] in (0, None) if always else e.opened[0][:3] == ("mode step", big, True))
             case("detour: a write of %s that fails %s: NONE is asked for all the same and the camera comes back into movie, %s"
-                 % (what, "every time" if always else "once", "the recorder's tables at Off, the choice waits" if always else "the size put in before Sony's step back"), a and b and c)
+                 % (what, "every time" if always else "once", "the recorder's tables at Off, the choice kept" if always else "with the size, put in from Off right away"), a and b and c)
 
 
 def detour_walk(X, mk, case, names, n, part, runs=16, events=36):

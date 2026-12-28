@@ -436,6 +436,14 @@ src/bodies/ILME-FX3-7.02.toml) is by Stormbreaker-248 (this repository, issue 22
 https://github.com/Stormbreaker-248/fx3-patch-kit), licensed under GPL-3.0-only
 as it was contributed. They ran it on their FX3. Maximapple read the same places
 and the order of the requests, and Athiril named the check before NONE.
+That the item tries a size a second time on the way into movie, after a sleep,
+goes back to turbojosh22, whose FX30 had the size only the second time (this
+repository, issue 44), to Stormbreaker-248, who replayed three causes of it in
+the item's emulator, two of which this cures, and to Maximapple, who read in
+the item that it refuses a size of which a part is only half there. On
+alexdknv's A7R V the item took a frame rate that Sony greys for good for a
+recording (issue 16); Maximapple read the same cause from that report. The code
+for both, and for the reason that the row Off now shows, is Arcane Lantern's.
 The camera's own stop behind the ZV-E10 II's restarts was read in its program
 by jeromykovatana and donisioloswijk122-oss (zve10ii-open-gate-test, issue 3)
 and by preston-inter (issue 9 there). Maximapple found the same stop in the

@@ -70,9 +70,15 @@ struct hdr {
  * did not read back, 13 the block's tables are not as they were built); the state of each level (19, 16, 5; 0xff none); err (0 ok, see
  * E_*); spans written by the last commit; 1 when an undo did not complete; `vis` counts the calls of the page's visibility function; `inst`
  * is 1 once the item is listed; `want` the person's choice (0 none since the battery was put in, else the state + 1, with PEND while it
- * waits to be put in place); `wid` the text id of the title while a choice waits; the RecordPtrs */
-struct data { u32 staged, gets, commits, last, label, dbg, lv[3], err, wrote, undo_failed, fmt, pad, vis, inst, tid, gerr, want, keyst, wid, spare; u64 rec[2 * NLABELS]; };
-_Static_assert(sizeof(struct data) <= 0x3e8, "the records of the labels end before the page's last words");
+ * waits to be put in place); `wid` the text id of the title while a choice waits; `odd` the place the last look or write stumbled over (WHY IT IS
+ * OFF, below); the RecordPtrs of the texts; `yid` the reasons' text ids; `code` and `cid` the codes that have a text, and its id */
+#define NCODES 4u
+struct data {
+    u32 staged, gets, commits, last, label, dbg, lv[3], err, wrote, undo_failed, fmt, pad, vis, inst, tid, gerr, want, keyst, wid, odd;
+    u64 rec[2 * (NLABELS + NCODES)];
+    u32 yid[NWHY], code[NCODES], cid[NCODES];
+};
+_Static_assert(sizeof(struct data) <= 0x3e0 && NLABELS == NST + 1 + NWHY, "the data ends before the page's last words");
 /* The first six words, as a reader of the data page sees them: staged, gets, commits, last, label, dbg.
  *   commits  low 16 bits: how many times Sony called the commit; high 16 bits: the option number it passed last
  *   last     the state the getter last read (0 Off, 1.. a gate)
@@ -212,12 +218,14 @@ static u32 unfit(u32 k)
 }
 #endif
 
-/* In movie mode a choice waits while the Rec Frame Rate item the camera shows is greyed (while recording, ...): Sony's own predicate
- * (+0x70, which variant is listed) and availability (+0xa8) of its Rec Frame Rate items (one per File Format; pool.h RFR_ITEMS), called
- * as they are. */
-#define OK_MODE 3u
+/* WHETHER THE CAMERA IS BUSY (it records, ...). Sony greys its own items then: the Rec Frame Rate item the camera shows (its own predicate, +0x70,
+ * says which variant is listed, and its availability, +0xa8, whether it is greyed; one per File Format, pool.h RFR_ITEMS), called as they are.
+ * But that item is greyed for good too where a setting leaves no frame rate to choose: on PAL in XAVC HS 4K there is 50p alone. Until 28
+ * December 2026 every choice in Movie was refused with such a setting, as if the camera recorded; the A7R V's 4K 3:2 (50p) is made for just
+ * that one (issue 16). Sony's File Format item (FORMAT_GREYED) is greyed by every such state of the camera and by none of those settings:
+ * compared in Sony's own rules for what excludes what, on twelve cameras. So the camera is busy when both are greyed. */
 typedef u32 (*u32fn)(void);
-static u32 sony_inhibit(void)
+static u32 rate_greyed(void)
 {
     u32 r = 0;
 #define RFR_ONE(cond, avail) if (FN(u32fn, cond)() & 0xff) r |= FN(u32fn, avail)() & 0xff;
@@ -225,9 +233,17 @@ static u32 sony_inhibit(void)
 #undef RFR_ONE
     return r != 0;
 }
-/* A choice is taken in stills (2) and in movie (3); in movie not while Sony's own Rec Frame Rate item is greyed. The item and its rows are
- * never greyed: Sony explains a greyed row with a dialog (dlg_etc051) that knows only the menu ids of its own movie-format items. */
-#define BLOCKED() ((sysmode() != 2u && sysmode() != 3u) || (sysmode() == 3u && sony_inhibit()))
+static u32 sony_busy(void)
+{
+#ifdef FORMAT_GREYED
+    return rate_greyed() && (FN(u32fn, FORMAT_GREYED)() & 0xff);
+#else
+    return rate_greyed();                                /* the FX6: its settings are words of their own, and so are its items */
+#endif
+}
+/* A choice is taken in stills (2) and in movie (3); in movie not while the camera is busy. The item and its rows are never greyed: Sony
+ * explains a greyed row with a dialog (dlg_etc051) that knows only the menu ids of its own movie-format items. */
+#define BLOCKED() ((sysmode() != 2u && sysmode() != 3u) || (sysmode() == 3u && sony_busy()))
 
 struct io {
     xfer_t xfer; free_t dfree; u32 handle; u64 phys; volatile u8 *buf; long bfd; u64 bmap, blen;
@@ -556,46 +572,57 @@ static u32 left_ok(u32 off, u8 live)
 /* What memory holds now into cur, and the state of each level: lv[0..2] (19, 16, 5) the first state whose bytes a level holds, MIXED when
  * each of its places holds some state's but no state all of them, NONE when a place holds no state's bytes; lv[3] the states whole on all
  * three (bits). A state that is whole is named on every level: two states can share a level's bytes (the A6700's 4K and 5.7K have one
- * sensor step). With `side` only the main processor's side is read; the coprocessor's places count as stock. 0 on success. */
+ * sensor step). With `side` only the main processor's side is read; the coprocessor's places count as stock. The data page's `odd` says where a
+ * state is no longer whole (WHY IT IS OFF): ODD_BYTE | i + 1, the first span i that holds no state's bytes; else i + 1, the first at which a level
+ * is no longer one state's; else ODD_LEVELS | the three levels' states, when they differ. 0 on success. */
+#define ODD_BYTE 0x800u
+#define ODD_LEVELS 0x400u
+_Static_assert(NSPAN < 0x3ffu && NST <= 8u && NGSPAN < 0xff0u, "a place fits its twelve bits");
 __attribute__((noinline)) static u32 read_now(struct io *io, u32 lv[4], u32 side)
 {
+    volatile struct data *d = DATA();
     u8 *c = cur(io);
-    u32 off = 0, held[3], lost = 0;
+    u32 off = 0, held[3], lost = 0, odd = 0;
     held[0] = held[1] = held[2] = (1u << NST) - 1u;
     for (u32 i = 0; i < NSPAN; i++) {
         const struct span *s = &SPANS[i];
         u32 h = 0;
         if (side && ON_CP(s->area)) cpy(c + off, IMG0 + off, s->len);
-        else if (rd_span(io, s->area, s->addr, s->len, c + off)) return 1;
+        else if (rd_span(io, s->area, s->addr, s->len, c + off)) { d->odd = i + 1u; return 1; }
         for (u32 k = 0; k < NST; k++) {
             const u8 *img = image(io, k);
             u32 j = off;
             while (j < off + s->len && (c[j] == img[j] || left_ok(j, c[j]))) j++;
             if (j == off + s->len) h |= 1u << k;
         }
-        held[s->level] &= h;
         if (!h) lost |= 1u << s->level;
+        if (!h && !(odd & ODD_BYTE)) odd = ODD_BYTE | (i + 1u);
+        if (held[s->level] && !(held[s->level] & h) && !odd) odd = i + 1u;
+        held[s->level] &= h;
         off += s->len;
     }
     for (u32 l = 0; l < 3; l++) lv[l] = lost >> l & 1 ? NONE : held[l] ? (u32)__builtin_ctz(held[l]) : MIXED;
     lv[3] = held[0] & held[1] & held[2];
     if (lv[3]) lv[0] = lv[1] = lv[2] = (u32)__builtin_ctz(lv[3]);
+    else if (!odd) odd = ODD_LEVELS | lv[0] << 6 | lv[1] << 3 | lv[2];
+    d->odd = odd;
     return 0;
 }
 
-static u32 guards_ok(struct io *io, u32 side)
+/* 0 when every guard is as in the files, else the number of the first that is not, counted from 1 (behind them the pages of instructions). */
+static u32 guards_bad(struct io *io, u32 side)
 {
     u8 t[256];
     for (u32 i = 0; i < NGSPAN; i++) {
         const struct gspan *g = &GSPANS[i];
         if (side && ON_CP(g->area)) continue;
-        if (rd_span(io, g->area, g->addr, g->len, t)) return 0;
-        for (u32 j = 0; j < g->len; j++) if (t[j] != GBYTES[g->off + j]) return 0;
+        if (rd_span(io, g->area, g->addr, g->len, t)) return i + 1u;
+        for (u32 j = 0; j < g->len; j++) if (t[j] != GBYTES[g->off + j]) return i + 1u;
     }
 #if HAVE_CODE
-    for (u32 p = 0; p < NCODE; p++) if (!code_page_ok(io, p)) return 0;
+    for (u32 p = 0; p < NCODE; p++) if (!code_page_ok(io, p)) return NGSPAN + p + 1u;
 #endif
-    return 1;
+    return 0;
 }
 
 #if HAVE_DMM
@@ -683,7 +710,7 @@ static u32 dmm_put(struct io *io) { (void)io; return 0; }
 #endif
 
 /* From what memory holds (cur, as read_now found it) to state t: only the spans that differ, each read back; on a failure every span written
- * is put back as it was found, last first. SPANS are in the order of the writes: level 19, 16, 5; on a body whose kit writes its steps in
+ * is put back as it was found, last first, and `odd` says which one it was. SPANS are in the order of the writes: level 19, 16, 5; on a body whose kit writes its steps in
  * an order of its own (RANKED; the FX6's: memory, sensor, encoder, output size) in that order, and toward Off in the reverse order (the
  * kit's put back). A byte an earlier form left behind (left_ok) differs from every state's, so any write of a state puts it right. */
 #ifndef RANKED
@@ -700,6 +727,7 @@ __attribute__((noinline)) static u32 switch_to(struct io *io, u32 t, volatile st
         if (same(was + off, to + off, SPANS[i].len)) continue;
         w[nw++] = (u16)i;
         fail = wr_span(io, &SPANS[i], to + off);
+        if (fail) d->odd = i + 1u;
     }
     d->wrote = nw;
     if (!fail) return E_OK;
@@ -739,7 +767,7 @@ __attribute__((noinline)) static u32 screen_to(struct io *io, u32 fill)
     return 1;
 }
 
-static void label(void) {}                       /* the labels are made once, in install() */
+static void label(void) {}                       /* the labels are made once, in install(); a code's text in say() */
 
 /* ---- the new item. ---------------------------------------------------------------------------------------------------------------------
  * Sony builds its menu from eight containers (std::map / multimap) that its start-up code fills by calling one inserter per container with
@@ -872,60 +900,55 @@ static u32 tk_moved(long fd, u32 back)
 #ifndef DESC_HELP_AT
 #define DESC_HELP_AT 0x0c
 #endif
-#ifdef MKTEXT_SYM
-/* The FX6's branch has no libObj.so: the resource manager is libuxengine.so's (its getInstance, the static pointer at LIBOBJ_IMPL) and the
- * text maker liblibra.so's own export (MKTEXT_SYM, the same code as the A7 IV's maker), each found by dlsym and checked word for word.
- * The descriptor's help is at +0x04 there (DESC_HELP_AT). */
-__attribute__((noinline)) static u32 label5(u8 *desc, u8 *rows)
-{
-    static const char s_inst[] = "_ZN2ux6resmgr15ResourceManager15sys_getInstanceEv", s_mk[] = MKTEXT_SYM;
-    volatile struct data *d = DATA();
-    u64 a = (u64)FN(dlsym_t, APPFW_DLSYM)(0, s_inst), mk = (u64)FN(dlsym_t, APPFW_DLSYM)(0, s_mk);
-    u64 lb = a - LIBOBJ_INST;
-    if (!a || (lb & 0xfff) || !mk || ((mk - MKTEXT_VAL) & 0xfff)) return 2;
-    for (u32 k = 0; k < 7; k++)
-        if (((const volatile u32 *)(lb + LIBOBJ_INST))[k] != G_INST[k]) return 2;
-    for (u32 k = 0; k < 8; k++)
-        if (((const volatile u32 *)mk)[k] != G_MKTEXT[k]) return 2;
-    u64 impl = *(const volatile u64 *)(lb + LIBOBJ_IMPL);
-    u64 table = impl ? *(const volatile u64 *)(impl + 0x20) : 0;
-    if (!table) return 3;
-    for (u32 k = 0; k < NLABELS; k++) {
-        int id = ((mktext_t)mk)((void *)table, LABELS[k].s, (void *)&d->rec[2 * k]);
-        if (id == -1 || ((u32)id >> 24) != 1) return 3;
-        if (!k) { d->tid = (u32)id; put32(desc + 0x00, (u32)id); put32(desc + DESC_HELP_AT, (u32)id); }
-        else if (k == NST) d->wid = (u32)id;
-        else { put32(rows + ROW_BYTES * k + ROW_TEXT_AT, (u32)id); put32(rows + ROW_BYTES * k + ROW_HELP_AT, (u32)id); }
-    }
-    return 1;
-}
-#else
-/* One runtime text record per label (libObj's own maker): the title into the descriptor (title and help), each row's into its text and help, and
- * the last, the title while a choice waits, kept for title(). */
-__attribute__((noinline)) static u32 label5(u8 *desc, u8 *rows)
+/* Sony's text maker and the table it works on, found by dlsym and checked word for word: 1, else 2 (not found, or not the code expected) or 3 (no
+ * table). On most bodies both are libObj.so's. The FX6's branch has none: its resource manager is libuxengine.so's (getInstance, the static
+ * pointer at LIBOBJ_IMPL), its text maker liblibra.so's own export (MKTEXT_SYM, the same code as the A7 IV's maker), and the descriptor's help is
+ * at +0x04 there (DESC_HELP_AT). */
+static u32 maker(u64 *mk, u64 *table)
 {
     static const char s_inst[] = "_ZN2ux6resmgr15ResourceManager15sys_getInstanceEv";
-    volatile struct data *d = DATA();
-    u64 a = (u64)FN(dlsym_t, APPFW_DLSYM)(0, s_inst);
-    u64 lb = a - LIBOBJ_INST;
+    const u64 a = (u64)FN(dlsym_t, APPFW_DLSYM)(0, s_inst), lb = a - LIBOBJ_INST;
+#ifdef MKTEXT_SYM
+    static const char s_mk[] = MKTEXT_SYM;
+    *mk = (u64)FN(dlsym_t, APPFW_DLSYM)(0, s_mk);
+    if (!*mk || ((*mk - MKTEXT_VAL) & 0xfff)) return 2;
+#else
+    *mk = lb + LIBOBJ_MKTEXT;
+#endif
     if (!a || (lb & 0xfff)) return 2;
     for (u32 k = 0; k < 7; k++)
-        if (((const volatile u32 *)(lb + LIBOBJ_INST))[k] != G_INST[k]) return 2;
+        if (((const volatile u32 *)a)[k] != G_INST[k]) return 2;
     for (u32 k = 0; k < 8; k++)
-        if (((const volatile u32 *)(lb + LIBOBJ_MKTEXT))[k] != G_MKTEXT[k]) return 2;
-    u64 impl = *(const volatile u64 *)(lb + LIBOBJ_IMPL);
-    u64 table = impl ? *(const volatile u64 *)(impl + 0x20) : 0;
-    if (!table) return 3;
+        if (((const volatile u32 *)*mk)[k] != G_MKTEXT[k]) return 2;
+    const u64 impl = *(const volatile u64 *)(lb + LIBOBJ_IMPL);
+    *table = impl ? *(const volatile u64 *)(impl + 0x20) : 0;
+    return *table ? 1 : 3;
+}
+/* One runtime text record, by that maker: the text's id, 0 when none was made. Text k has a RecordPtr of its own and keeps it: the maker lets go of
+ * the text a RecordPtr held before. */
+static u32 text(u64 mk, u64 table, const char *s, u32 k)
+{
+    const int id = ((mktext_t)mk)((void *)table, s, (void *)&DATA()->rec[2 * k]);
+    return id == -1 || ((u32)id >> 24) != 1 ? 0 : (u32)id;
+}
+/* The labels: the title into the descriptor (title and help), each row's into its text and help; then the title while a choice waits, kept for title(),
+ * and the reasons, kept for reason(). */
+__attribute__((noinline)) static u32 label5(u8 *desc, u8 *rows)
+{
+    volatile struct data *d = DATA();
+    u64 mk, table;
+    const u32 r = maker(&mk, &table);
+    if (r != 1) return r;
     for (u32 k = 0; k < NLABELS; k++) {
-        int id = ((mktext_t)(lb + LIBOBJ_MKTEXT))((void *)table, LABELS[k].s, (void *)&d->rec[2 * k]);
-        if (id == -1 || ((u32)id >> 24) != 1) return 3;
-        if (!k) { d->tid = (u32)id; put32(desc + 0x00, (u32)id); put32(desc + DESC_HELP_AT, (u32)id); }
-        else if (k == NST) d->wid = (u32)id;
-        else { put32(rows + ROW_BYTES * k + ROW_TEXT_AT, (u32)id); put32(rows + ROW_BYTES * k + ROW_HELP_AT, (u32)id); }
+        const u32 id = text(mk, table, LABELS[k].s, k);
+        if (!id) return 3;
+        if (!k) { d->tid = id; put32(desc + 0x00, id); put32(desc + DESC_HELP_AT, id); }
+        else if (k < NST) { put32(rows + ROW_BYTES * k + ROW_TEXT_AT, id); put32(rows + ROW_BYTES * k + ROW_HELP_AT, id); }
+        else if (k == NST) d->wid = id;
+        else d->yid[k - NST - 1u] = id;
     }
     return 1;
 }
-#endif
 
 #if HAVE_SUBPAGE
 /* ---- the FX6's branch (layout "fx6"). Sony's start-up fills the same kind of containers with the same inserters (leaf, option, option ->
@@ -1198,19 +1221,6 @@ static void seen_put(u32 s)
 #define SEEN_DROP() ((void)0)
 #endif
 
-/* Movie Settings' visibility function (+0x20), called by Sony each time it builds the main menu: the first call installs the item. */
-u32 og_page_vis(void)
-{
-    volatile struct data *d = DATA();
-    d->vis++;
-    SEEN_DROP();
-    if (!d->label) {
-        d->label = 9;
-        d->label = install();
-    }
-    return 1;
-}
-
 /* ---- THE CHOICE AND THE STATE ------------------------------------------------------------------------------------------------------------
  * What the person picked (the data page's `want`) is kept apart from what memory holds. A gate fits the frame rates in its row, the sensor's
  * whole width and normal recording, with no RAW going out to a recorder (unfit). Left in place for another setting, Sony's recorder refuses to
@@ -1219,14 +1229,16 @@ u32 og_page_vis(void)
  *   - a choice on stills is written at once; a choice in Movie is remembered, and put in place after Movie or on the next way from stills
  *     into it. On the FX6, which has no stills mode, a choice is always remembered, and put in place on the next way from playback into Movie;
  *   - nothing is switched on while Movie runs: the recorder and the sensor were set up for what was in place when Movie was entered, and
- *     Sony opens the recorder anew after every recording. What is in place equals the running session, or it is Off;
+ *     Sony opens the recorder anew after every recording. What is in place equals the running session, or it is Off. No choice is taken while the
+ *     camera is busy (sony_busy);
  *   - the block stands in for the run function of the steps of Sony's that enter Movie, or change what is recorded in it (og_run_*, one
  *     pointer each; none of Sony's code is changed). Before the step a gate the settings do not take, or one that is only partly in place,
  *     goes Off. On the way from stills into Movie the chosen gate is put in place if the settings take it: it comes back by itself. Not from
  *     playback: the 5.7K state changes instructions of the player, which may be running there (the FX6 has no such state);
  *   - picking Off, or taking the battery out (the data page is plain memory), ends that;
  *   - while the camera is in Movie and does not hold what was chosen, the item's title says where to go (title()): the row shows the choice, and
- *     a tester took one that only waited for one in place (an A7R V, issue 16).
+ *     a tester took one that only waited for one in place (an A7R V, issue 16);
+ *   - while the item shows Off though a gate is chosen, the row says why (WHY IT IS OFF).
  *
  * FROM PLAYBACK (FROM_PLAYBACK; the body file's appfw.way_in): the FX3, the FX3A and the ZV-E10 II. Testers' FX3s and ZV-E10 IIs restarted by
  * themselves when Movie was entered from a still mode with a gate in place, or for the first time since the start with one in place: the
@@ -1263,18 +1275,37 @@ u32 og_page_vis(void)
  * through one to 1. With the dial on MOVIE the next step, 1 to 3, comes before anything can be put: the main processor's side goes Off by
  * itself (SIDE), and the gate is back after stills (the FX6 and FROM_PLAYBACK: playback) and movie again. FROM_PLAYBACK: on stills what is half
  * there goes Off.
+ * On an FX30 the first way from stills into Movie after a wake gave 3840 x 2160 and the second the chosen 3:2 (turbojosh22, issue 44): the gate was
+ * refused the first time, Off was put, and from Off it went in. Stormbreaker-248 replayed two causes that do just that, a level that is only partly there
+ * and a write that fails once. So settle() gives the chosen gate its second go at once, as soon as Off is in place on every level. A choice on
+ * stills goes through Off by itself too when a level is only partly there (commit_core).
+ *
+ * WHY IT IS OFF. While the item shows Off though a gate is chosen, or was picked just now and refused, the row Off has a text of its own in place of
+ * Sony's (reason(), title()): the first setting that is against it, "Off (frame rate)"; "Off (power switch)" after a wake with the dial on
+ * MOVIE; "Off (camera busy)" when the choice came while it records or plays; else a code, "Off (code 15-0A7)", which ogmenu.py why turns back into
+ * the place. (A gate that the camera did not take on the way in no longer counts as one that waits: the item shows Off and the code. It is tried
+ * again on every way in.) +0x3e0 `why` holds it: 0 nothing to say; else who asked << 16 (0 the person's choice, else BY_*) | the error << 12 (E_*) | where:
+ *   E_FORMAT   the state that was picked (its settings are looked at anew each time);
+ *   E_GUARD    the guard's number, counted from 1, and behind the guards the pages of instructions;
+ *   E_DMM      dmm_put's answer;
+ *   else       the data page's `odd` (read_now, switch_to), 0 when it is about no place;
+ * and without an error the reasons themselves, a bit each: the settings the gate went Off for (unfit), or WHY_SLEPT. A failure in putting Off alone
+ * does not take the place of the one that kept the gate out. The row is about the gate that was picked last, taken or refused (REFUSED); a refusal
+ * while another gate is shown is not kept, for that one stays. A code's text is made when Sony builds its menu the next time (say): in the thread and
+ * at the moment the labels are made.
  *
  * Words of the data page: +0x3f0 `wake`: how many times something was put right << 8 | who asked last << 4 (BY_*) | its first error (E_*,
  * 0 none); +0x3f4 `busy`: 1 while a thread works on the camera's memory; +0x3f8 `tries`: failed tries of the getter in a row (it stops at
  * three; a choice that is taken starts the count again); +0x3ec `seen`: GET_CACHE_MS; +0x3e8 `came`: FROM_PLAYBACK, 1 when the playback now
- * open was entered from Movie with no still mode and no sleep since; +0x3e4 `stage`: DETOUR, how far the detour is (0 none). */
+ * open was entered from Movie with no still mode and no sleep since; +0x3e4 `stage`: DETOUR, how far the detour is (0 none); +0x3e0 `why`. */
 #define PEND 0x100u                                      /* `want`: chosen, not yet in place */
 #define WAKE ((volatile u32 *)(H.data + 0x3f0))
 #define BUSY ((volatile u32 *)(H.data + 0x3f4))
 #define TRIES ((volatile u32 *)(H.data + 0x3f8))
 #define CAME ((volatile u32 *)(H.data + 0x3e8))
+#define WHY ((volatile u32 *)(H.data + 0x3e0))
 #ifdef DETOUR
-_Static_assert(FROM_PLAYBACK && sizeof(struct data) <= 0x3e4, "the detour is for the way in from playback, and its word is behind the data");
+_Static_assert(FROM_PLAYBACK, "the detour is for the way in from playback");
 #define STAGE ((volatile u32 *)(H.data + 0x3e4))
 enum { NO_DETOUR, OUT_ASKED, BACK_ASKED, ONCE_MORE };
 typedef void (*ask_t)(void);
@@ -1287,7 +1318,7 @@ static void detour(void)
 }
 #endif
 enum { LOOK, CHOICE, PUT, KEEP, SIDE, AWAY };
-enum { BY_ENTER = 1, BY_FORMAT, BY_REC, BY_CROP, BY_LEAVE, BY_GET };
+enum { BY_ENTER = 1, BY_FORMAT, BY_REC, BY_CROP, BY_LEAVE, BY_GET, BY_LOOK };
 #define PATIENCE 400u                                    /* times 5 ms */
 
 /* One thread at a time: the menu's calls come from one thread of the camera's, Sony's steps from another. The menu's getter does not wait. */
@@ -1316,17 +1347,78 @@ static u32 shown(void)                                                        /*
     return (FROM_PLAYBACK || sysmode() == 3u) && (DATA()->want & PEND) ? wanted() : DATA()->last;
 }
 
+/* A code is the same whoever asked: the text names the one who met it first. */
+#define SAME_CODE(a, b) (!(((a) ^ (b)) & 0xffffu))
+/* The person's own choice was refused while no gate was shown. It is newer than the gate that is chosen, if one is, so the row Off is about it: until
+ * the next choice, until that gate is in place, or until that gate fails too. */
+#define REFUSED(w) (!((w) >> 16) && (w) >> 12)
+/* The text of the row Off while there is something to say (WHY IT IS OFF), else 0. The settings are looked at now, against the gate that was picked
+ * last: a refused one, or the chosen one. When they fit the chosen one again, what it went Off for stands until it is in place. */
+static u32 reason(void)
+{
+    volatile struct data *d = DATA();
+    const u32 w = *WHY, e = w >> 12 & 15u, c = active() && !REFUSED(w) ? (d->want & 0xffu) - 1u : 0;
+    if (w >> 16 != BY_LOOK && shown()) return 0;                              /* the item shows a gate */
+    u32 b = e == E_FORMAT ? unfit(w & 15u) : e == E_MODE ? 1u << WHY_BUSY : 0;
+    if (!b) b = unfit(c);
+    if (!b && c && !e) b = w;
+    if (b) return d->yid[__builtin_ctz(b)];
+    for (u32 k = 0; e && k < NCODES; k++) if (SAME_CODE(d->code[k], w)) return d->cid[k];
+    return 0;
+}
+
 /* The item's title and its help. In Movie, while the chosen state (as far as the settings take it) is not what the camera holds, they name the
- * way that puts it in place: on most bodies through stills, on the FX6 through the thumbnails, with FROM_PLAYBACK through playback. Called
- * after a choice, after each of Sony's steps and by the getter, for Sony's menu may ask for the title before the value. */
+ * way that puts it in place: on most bodies through stills, on the FX6 through the thumbnails, with FROM_PLAYBACK through playback. And the text
+ * and help of the row Off: the reason, or Sony's own. Called after a choice, after each of Sony's steps, by the getter and when the menu is built,
+ * for Sony's menu may ask for the texts before the value. */
 static void title(void)
 {
     volatile struct data *d = DATA();
-    u8 *desc = (u8 *)(H.data + DESC_OFF);
+    u8 *desc = (u8 *)(H.data + DESC_OFF), *off = (u8 *)(H.data + ROWS_OFF);
     if (!d->inst) return;
-    const u32 id = sysmode() == 3u && d->want && wanted() != d->last ? d->wid : d->tid;
+    const u32 id = sysmode() == 3u && d->want && wanted() != d->last ? d->wid : d->tid, why = reason();
     put32(desc + 0x00, id);
     put32(desc + DESC_HELP_AT, id);
+    put32(off + ROW_TEXT_AT, why ? why : OFF_TEXT);
+    put32(off + ROW_HELP_AT, why ? why : OFF_HELP);
+}
+
+/* When Sony builds the menu anew: a refusal for the moment alone is forgotten, and a reason that is a code gets its text, with the code's own digits.
+ * Each code has a text of its own, NCODES of them until the battery is taken out; one more shows as Sony's plain Off. */
+static void say(void)
+{
+    volatile struct data *d = DATA();
+    const u32 w = *WHY, e = w >> 12 & 15u;
+    char s[] = "Off (code 00-000)";
+    u64 mk, table;
+    u32 k = 0;
+    if (e == E_MODE) *WHY = 0;
+    if (!e || e == E_MODE || e == E_FORMAT) return;
+    while (k < NCODES && d->cid[k] && !SAME_CODE(d->code[k], w)) k++;
+    if (k == NCODES || d->cid[k] || maker(&mk, &table) != 1) return;
+    for (u32 i = 0; i < 5; i++) {
+        const u32 v = w >> (16 - 4 * i) & 15u;
+        s[10 + i + (i > 1)] = (char)(v < 10 ? '0' + v : 'A' - 10 + v);
+    }
+    d->code[k] = w;
+    d->cid[k] = text(mk, table, s, NLABELS + k);
+}
+
+/* Movie Settings' visibility function (+0x20), called by Sony each time it builds the main menu: the first call installs the item. */
+u32 og_page_vis(void)
+{
+    volatile struct data *d = DATA();
+    d->vis++;
+    SEEN_DROP();
+    if (!d->label) {
+        d->label = 9;
+        d->label = install();
+    }
+    if (d->inst) {
+        say();
+        title();
+    }
+    return 1;
 }
 
 /* THE ONE PLACE THAT WRITES A STATE. Reads what is there, and with
@@ -1343,6 +1435,7 @@ __attribute__((noinline)) static u32 put(u32 t, u32 how, u32 lv[4])
     volatile struct data *d = DATA();
     struct io io;
     if (how != LOOK) d->wrote = d->pad = 0;
+    d->odd = 0;
     lv[0] = lv[1] = lv[2] = NONE;
     lv[3] = 0;
     u32 r = io_open(&io, how != LOOK, how != SIDE);
@@ -1352,12 +1445,13 @@ __attribute__((noinline)) static u32 put(u32 t, u32 how, u32 lv[4])
         else if (how != LOOK) {
             if (how == KEEP && lv[3] && !unfit((u32)__builtin_ctz(lv[3]))) t = (u32)__builtin_ctz(lv[3]);
             else if (how == CHOICE || !same(cur(&io), image(&io, t), IMGLEN)) {
-                u32 worst = lv[0] > lv[1] ? lv[0] : lv[1];
+                u32 worst = lv[0] > lv[1] ? lv[0] : lv[1], at = 0;
                 if (lv[2] > worst) worst = lv[2];
                 if (worst == NONE || (t && worst == MIXED)) r = E_UNKNOWN;
-                else if (!guards_ok(&io, how == SIDE)) r = E_GUARD;
-                else if (TALL(t) && !dmm_ok(&io) && dmm_put(&io)) r = E_DMM;      /* the block puts the words itself when they may be put */
+                else if ((at = guards_bad(&io, how == SIDE))) r = E_GUARD;
+                else if (TALL(t) && !dmm_ok(&io) && (at = dmm_put(&io))) r = E_DMM;      /* the block puts the words itself when they may be put */
                 else r = switch_to(&io, t, d);
+                if (at) d->odd = at;
                 if (r == E_OK && how != SIDE) d->pad = 10 + screen_to(&io, TALL(t));      /* the data page's word 13 = 10 + the screen's code */
             }
 #if FROM_PLAYBACK                                                                /* a choice that waited, and every byte of it is there: the screen as after a CHOICE */
@@ -1373,21 +1467,40 @@ __attribute__((noinline)) static u32 put(u32 t, u32 how, u32 lv[4])
 }
 
 /* put() for the getter and for Sony's steps, which can not be refused: when that fails, Off; when Off fails too, Off on the main
- * processor's side alone, whose tables are what Sony's recorder reads (three tries in all). Inside Movie a gate that fits and could only
- * not be looked at is left as it is. The caller holds the lock. Returns bit 0: something was changed; bit 1: the last put() was good. */
+ * processor's side alone, whose tables are what Sony's recorder reads (three tries in all). A gate that was refused because a level was only
+ * partly there, or for one write or look that failed, has one more go once Off is whole (AFTER A WAKE), and when that fails too, Off again the
+ * same way. Inside Movie a gate that fits and could only not be looked at is left as it is. Says in `why` what keeps the chosen gate out. The
+ * caller holds the lock. Returns bit 0: something was changed; bit 1: the last put() was good. */
 __attribute__((noinline)) static u32 settle(u32 t, u32 how, u32 by)
 {
     volatile struct data *d = DATA();
-    u32 lv[4], r, first = E_OK, n = 0, again = 0;
+    const u32 asked = t, asked_how = how, was = d->last, chosen = d->want & 0xffu, c = active() ? chosen - 1u : 0;
+    u32 lv[4], r, first = E_OK, n = 0, again = 0, over = how == PUT ? t : 0, why = 0, bits;
     for (;;) {
         r = put(t, how, lv);
         if (!first) first = r;
-        if (r == E_OK) { n = d->wrote != 0; break; }
+        if (r == E_OK) {
+            n |= d->wrote != 0;
+            if (t || !over || how == SIDE) break;
+            t = over;
+            over = again = 0;
+            continue;
+        }
+        if (t || !why) why = by << 16 | r << 12 | d->odd;                       /* a gate's own failure stands before that of putting Off */
         if (again == 2u || (how == KEEP && by != BY_ENTER && !unfit(d->last))) break;
+        if (r != E_UNKNOWN && r != E_WRITE && r != E_MEM) over = 0;
         how = again++ || how == SIDE ? SIDE : PUT;
         t = 0;
     }
-    if (r == E_OK && (d->want & 0xffu) == d->last + 1u) d->want &= 0xffu;           /* the chosen state is in place */
+    if ((r == E_OK && chosen == d->last + 1u) || (asked && why)) d->want = chosen;     /* in place; or the camera did not take it: it no longer waits */
+    if (REFUSED(*WHY) && !(r == E_OK && c && d->last == c) && !(asked && why)) why = *WHY;
+    else if (r == E_OK && d->last == c) why = 0;
+    else if (why) { if (!asked && (*WHY >> 12 & 15u) > E_FORMAT) why = *WHY; }        /* only Off failed: what had kept the gate out stands */
+    else if (asked_how == AWAY) { }                                                 /* on its way out of Movie a gate is Off without a reason */
+    else if ((bits = unfit(c)) || (bits = unfit(was))) why = bits;
+    else if (asked_how == SIDE) why = 1u << WHY_SLEPT;
+    else why = n ? by << 16 | E_UNKNOWN << 12 | d->odd : *WHY;                      /* it was only partly there; or nothing new */
+    *WHY = why;
     if (n) {
         SEEN_DROP();
 #if HAVE_SUBPAGE
@@ -1403,7 +1516,10 @@ static u32 ready(u32 how, u32 by)
 {
     u32 n = 0;
     if (take(PATIENCE)) { n = settle(how == PUT ? wanted() : 0, how, by) & 1u; leave(); }
-    else *WAKE = (*WAKE & ~0xffu) | by << 4 | E_BUSY;
+    else {
+        *WAKE = (*WAKE & ~0xffu) | by << 4 | E_BUSY;
+        *WHY = by << 16 | E_BUSY << 12;
+    }
     return n;
 }
 
@@ -1415,7 +1531,8 @@ u32 og_cond(void) { return 1; }
  * sensor side decides what is recorded), on a body with the getter's short memory the answer kept from the last whole read while it is
  * young enough. When the camera does not hold what it should, the getter puts it right where a choice may be made (BLOCKED) and no step of
  * Sony's is on its way (the mode asked for is the mode the camera is in): on stills the chosen state, or Off when the settings do not take
- * it (FROM_PLAYBACK: Off); in Movie a gate that is only partly there goes Off. */
+ * it (FROM_PLAYBACK: Off); in Movie a gate that is only partly there goes Off. Once the item has been used, what is only partly there shows as
+ * Off also when it can not be put right (three tries): else a gate would show there, and hide the code. */
 u32 og_get(void)
 {
     volatile struct data *d = DATA();
@@ -1432,12 +1549,15 @@ u32 og_get(void)
         u32 lv[4], right = 1;
         const u32 r = put(0, LOOK, lv);
         d->gerr = r;
+        if (r) { if (!*WHY) *WHY = BY_LOOK << 16 | r << 12 | d->odd; }
+        else if (*WHY >> 16 == BY_LOOK) *WHY = 0;
         s = lv[2] < NST ? lv[2] : 0;
+        if (r == E_OK && d->want && !lv[3]) s = d->last = 0;                /* only partly there: that is no gate, and the row Off says why */
         if (r == E_OK && d->want && *TRIES < 3u && !BLOCKED() && mode_in() == sysmode()) {
             const u32 t = !movie ? (FROM_PLAYBACK ? 0 : wanted()) : lv[3] ? (u32)__builtin_ctz(lv[3]) : 0;
             if (!(lv[3] >> t & 1)) {
                 right = 0;
-                const u32 good = settle(t, PUT, BY_GET) & 2u;
+                const u32 good = settle(t, FROM_PLAYBACK && !movie ? AWAY : PUT, BY_GET) & 2u;
                 s = d->last;
                 *TRIES = good && s == t ? 0 : *TRIES + 1u;
             }
@@ -1479,7 +1599,13 @@ void og_set(u32 raw)
 #endif
 
 /* +0x88: the confirmed row's alias -> the state: written, or in Movie (FROM_PLAYBACK: in every mode) remembered. Returns 1 when the choice is
- * taken. */
+ * taken; when it is not, `why` says what was against it. */
+static u32 refused(u32 e, u32 at)
+{
+    DATA()->err = e;
+    if (!shown()) *WHY = e << 12 | at;
+    return 0;
+}
 static u32 commit_core(u32 alias, u32 *tp)
 {
     volatile struct data *d = DATA();
@@ -1493,15 +1619,16 @@ static u32 commit_core(u32 alias, u32 *tp)
     d->commits = ((d->commits + 1) & 0xffffu) | (alias << 16);
     d->fmt = format_now();
     if (t == NONE) { d->err = E_ALIAS; return 0; }
-    if (BLOCKED()) { d->err = E_MODE; return 0; }
-    if (unfit(t)) { d->err = E_FORMAT; return 0; }
-    if (!take(PATIENCE)) { d->err = E_BUSY; return 0; }
+    if (BLOCKED()) return refused(E_MODE, 0);
+    if (unfit(t)) return refused(E_FORMAT, t);
+    if (!take(PATIENCE)) return refused(E_BUSY, 0);
     u32 r = E_OK;
     d->wrote = d->pad = 0;
     if (FROM_PLAYBACK || !(sysmode() == 2u && mode_in() == 2u)) d->want = (t + 1u) | PEND;      /* Movie, or on the way in or out: a step of Sony's puts it */
     else {
         u32 lv[4];
         r = put(t, CHOICE, lv);
+        if (r == E_UNKNOWN && t && (r = put(0, PUT, lv)) == E_OK) r = put(t, CHOICE, lv);               /* only partly there: Off first */
         if (r == E_OK) d->want = t + 1u;
         else if (!t) d->want = 1u | PEND;                               /* Off is Off: tried again until it is in place */
 #ifdef GET_CACHE_MS
@@ -1509,10 +1636,11 @@ static u32 commit_core(u32 alias, u32 *tp)
         else SEEN_DROP();
 #endif
     }
-    if (r == E_OK) *TRIES = 0;
-    d->err = r;
+    if (r == E_OK) {
+        *TRIES = *WHY = 0;
+        d->err = E_OK;
+    } else refused(r, d->odd);
     leave();
-    title();
     return r == E_OK;
 }
 u32 og_commit(u32 alias)
@@ -1523,13 +1651,14 @@ u32 og_commit(u32 alias)
     const u32 before = active() || d->last;                             /* Off chosen when nothing else was: nothing to go out of Movie for */
 #endif
     u32 r = commit_core(alias, &t);
+    title();
     d->dbg = (d->err & 0xfu) | (d->err == E_FORMAT ? unfit(t) & 0xfu : 0) << 4 | (d->lv[2] & 0xfu) << 8 | (d->lv[1] & 0xfu) << 12
              | (d->lv[0] & 0xfu) << 16 | (d->fmt & 0x3fu) << 20 | (t & 0xfu) << 26 | ((sysmode() - 1u) & 3u) << 30;
 #if HAVE_SUBPAGE
     cache_value(og_val());
 #endif
 #ifdef DETOUR
-    if (r && (t || before)) {
+    if (r && (t || before) && !rate_greyed()) {                         /* it ends Movie: not while any of the two items is greyed, whatever for */
         if (*STAGE == BACK_ASKED) *STAGE = ONCE_MORE;
         else if (*STAGE != ONCE_MORE) detour();
     }
