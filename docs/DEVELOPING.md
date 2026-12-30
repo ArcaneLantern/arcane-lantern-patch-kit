@@ -46,7 +46,7 @@ These keep cameras safe. The tools enforce most of them; the rest are up to you.
 
 1. **Read every place and every stock byte from the exact firmware your camera runs.** Never guess one, and never copy one from another version or body. A recipe refuses inputs it can't confirm in the camera's own files.
 2. **Guard before you write.** Every write states the stock bytes it replaces, and checks the bytes around it. A camera in another state, or on other firmware, is left alone: nothing is written.
-3. **Memory first.** A change written to memory is gone after a cold boot (battery out for 10 seconds). Never write the camera's flash or its saved settings from a patch.
+3. **Memory first.** A change written to memory is gone after a cold boot (USB unplugged, battery out for 10 seconds). Never write the camera's flash or its saved settings from a patch.
 4. **Try it on the computer first, then on the camera.**
    - On the computer, as far as it goes: `alext check`, the catalogue's `check` and tests, the engine's simulated camera, and an emulator where one exists for your body.
    - On the camera: in RAM first, then from the card.

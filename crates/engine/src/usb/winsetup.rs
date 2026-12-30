@@ -859,23 +859,41 @@ pub fn install_with(dir: &Path, ids: &[DriverId], replace: bool) -> Result<Strin
 /// The driver store's names (oemNN.inf) of every package of ours.
 pub fn installed_packages() -> Result<Vec<String>, Error> {
     let (_, text) = pnputil(&["/enum-drivers"])?;
+    Ok(packages_in(&text))
+}
+
+/// Our packages in the list `pnputil /enum-drivers` prints. Its labels are in Windows' own language and code page
+/// ("Published Name", "Nome pubblicato"), so no label is read, only the file name each line ends with: a package's
+/// lines stand together, first its name in the driver store, then the one it came with. An empty line ends a package, so
+/// a neighbour is never taken for ours ([`restore`] removes what this returns).
+fn packages_in(text: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let mut published: Option<String> = None;
+    let mut in_store: Option<&str> = None;
     for line in text.lines() {
-        let (key, value) = match line.split_once(':') {
-            Some((k, v)) => (k.trim(), v.trim()),
-            None => continue,
-        };
-        if key.eq_ignore_ascii_case("Published Name") {
-            published = Some(value.to_string());
-        } else if key.eq_ignore_ascii_case("Original Name") && value.eq_ignore_ascii_case(INF_NAME)
-        {
-            if let Some(p) = published.take() {
-                found.push(p);
-            }
+        if line.trim().is_empty() {
+            in_store = None;
+            continue;
+        }
+        let name = line
+            .rsplit(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')))
+            .find(|w| !w.is_empty())
+            .unwrap_or_default();
+        if is_store_name(name) {
+            in_store = Some(name);
+        } else if name.to_ascii_lowercase().ends_with(".inf") {
+            let ours = name.eq_ignore_ascii_case(INF_NAME);
+            found.extend(in_store.take().filter(|_| ours).map(String::from));
         }
     }
-    Ok(found)
+    found
+}
+
+/// oem, a number, .inf: how Windows names every package in the driver store.
+fn is_store_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.strip_prefix("oem")
+        .and_then(|n| n.strip_suffix(".inf"))
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Undo [`install`]: remove our driver packages (Windows puts its own drivers back on the next connect) and our
@@ -1154,6 +1172,86 @@ mod tests {
                     .is_err(),
                 "{b}"
             );
+        }
+    }
+
+    /// Three packages as pnputil lists them, ours in the middle, with these labels.
+    fn listed(title: &str, store: &str, original: &str, other: &str) -> String {
+        let one = |oem: &str, inf: &str, by: &str| {
+            format!("{store}{oem}\r\n{original}{inf}\r\n{other}{by}\r\n{other}12/09/2026 1.0.0.0\r\n\r\n")
+        };
+        format!("{title}\r\n\r\n")
+            + &one("oem2.inf", "netwtw14.inf", "Intel")
+            + &one("oem148.inf", INF_NAME, PROVIDER)
+            + &one("oem7.inf", "nv_dispi.inf", "NVIDIA")
+    }
+
+    #[test]
+    fn our_package_is_found_whatever_language_windows_speaks() {
+        // As Windows' own language files have them, and in the byte forms its console prints: code page 932 is no UTF-8.
+        let japanese = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+        let store = japanese(b"\x8c\xf6\x8a\x4a\x96\xbc:     ");
+        let original = japanese(b"\x8c\xb3\x82\xcc\x96\xbc\x91\x4f:      ");
+        for (title, store, original, other) in [
+            (
+                "Microsoft PnP Utility",
+                "Published Name:     ",
+                "Original Name:      ",
+                "Provider Name:      ",
+            ),
+            ("Microsoft PnP", &store, &original, "x:      "),
+            (
+                "公開",
+                "公開名:     ",
+                "元の名前:      ",
+                "署名者名:        ",
+            ),
+            // Made-up forms: a space or a wide colon before the name, a label that holds a file name, no colon, marks behind it.
+            (
+                "",
+                "Nom :\u{a0}",
+                "Nom d’origine :\u{a0}",
+                "Fournisseur :\u{a0}",
+            ),
+            ("", "名称：", "原始：", "提供者："),
+            ("", "a.inf ", "b.inf ", "oem "),
+        ] {
+            let text = listed(title, store, original, other);
+            assert_eq!(packages_in(&text), ["oem148.inf"], "{text}");
+            assert_eq!(packages_in(&text.replace("\r\n", "\n")), ["oem148.inf"]);
+            assert_eq!(
+                packages_in(&text.replace(".inf\r\n", ".inf\u{200f}\r\n")),
+                ["oem148.inf"]
+            );
+        }
+    }
+
+    #[test]
+    fn only_our_own_package_is_ever_named() {
+        let t = |s: &str| packages_in(s);
+        assert!(t("").is_empty());
+        assert!(t("Microsoft PnP Utility\r\n\r\nNo driver packages.\r\n").is_empty());
+        assert!(t(&listed("", "A: ", "B: ", "C: ").replace(INF_NAME, "camera.inf")).is_empty());
+        assert!(
+            t(&listed("", "A: ", "B: ", "C: ").replace(INF_NAME, "my_alpk_camera.inf")).is_empty()
+        );
+        // Two of ours, in capitals too: both.
+        let two = listed("", "A: ", "B: ", "C: ").replace("netwtw14.inf", "ALPK_CAMERA.INF");
+        assert_eq!(t(&two), ["oem2.inf", "oem148.inf"]);
+        // The name it came with stands first, or alone, or a line is missing: nothing is found, never the package before it.
+        assert!(t("A: oem2.inf\nB: x.inf\n\nB: alpk_camera.inf\nA: oem148.inf\n").is_empty());
+        assert!(t("A: oem2.inf\nB: x.inf\n\nB: alpk_camera.inf\n").is_empty());
+        assert!(t("A: oem2.inf\nB: x.inf\nB: alpk_camera.inf\n").is_empty());
+        // Not a name of the driver store.
+        for bad in [
+            "oem.inf",
+            "oemx1.inf",
+            "oem1.inf2",
+            "oem1x.inf",
+            "xoem1.inf",
+            "oem1.cat",
+        ] {
+            assert!(t(&format!("A: {bad}\nB: {INF_NAME}\n")).is_empty(), "{bad}");
         }
     }
 

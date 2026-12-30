@@ -104,8 +104,12 @@ export const isCardKey = (hex: string) => /^[0-9a-fA-F]{64}$/.test(hex.trim()) &
 
 /** What the status library's report says, read from its own lines (loader/core/al_install.c, the status mode). */
 export interface LoaderStatusFacts {
-  /** The load line and the loader's folder: both this loader's, both absent, or anything else. */
-  loader: "installed" | "absent" | "other";
+  /** The load line and the loader's folder: both this loader's, both absent, files left without a load line (then nothing
+   *  of the loader starts), or anything else. */
+  loader: "installed" | "absent" | "left" | "other";
+  /** Files are left as the loader leaves them when it removes itself: only its start-up hook, which programs still had
+   *  open at that moment (loader/core/algate.c, removal). */
+  removedItself: boolean;
   /** A RAM-only try ran in this battery session (its lock is on the RAM disk). */
   ramTryRan: boolean;
   /** Gates running now, when the report says. */
@@ -126,12 +130,38 @@ export function statusFacts(report: string): LoaderStatusFacts | null {
   const folderThere = folder.endsWith(": there");
   const ram = lines.find((l) => l.startsWith("RAM disk: "));
   const gates = lines.map((l) => /^ {2}gates running now: (\d+)$/.exec(l)).find(Boolean);
+  const gone = (name: string) => lines.includes(`  /etc/alboot/${name}: absent or unreadable`);
+  const hookOnly =
+    gone("algate") && gone("owner.pub") && lines.some((l) => /^ {2}\/etc\/alboot\/alhook\.so: \d+ bytes, /.test(l)) &&
+    lines.includes("---- /etc/alboot/facts: absent") && lines.includes("counters in /etc/alboot/ctr: (no folder)");
   return {
-    loader: loadOurs && folderThere ? "installed" : loadAbsent && !folderThere ? "absent" : "other",
+    loader: loadOurs && folderThere ? "installed" : loadAbsent ? (folderThere ? "left" : "absent") : "other",
+    removedItself: loadAbsent && folderThere && hookOnly,
     ramTryRan: !!ram?.includes("RAM-only try's lock there"),
     gatesRunning: gates ? Number(gates[1]) : null,
   };
 }
+
+/** What the screens show of a camera's loader. */
+export type LoaderState = "absent" | "installed" | "removed" | "left" | "differs";
+
+export const loaderState = (f: LoaderStatusFacts): LoaderState => (f.loader === "other" ? "differs" : f.loader === "left" && f.removedItself ? "removed" : f.loader);
+
+/** The rules by which an installed loader goes away on its own (loader/RULES.md, section 3), in one sentence. */
+export const REMOVES_ITSELF =
+  "It does that after two cold starts in a row with no card in the camera, after two starts in a row that ended within a minute (a crash, or the battery taken out), or when it cannot read its own count of them.";
+
+/** What the screens say where the loader is not, or no longer, started. */
+export const LOADER_LEFT = {
+  removed: {
+    title: "The loader removed itself from this camera",
+    text: `The camera starts as Sony made it. ${REMOVES_ITSELF} One small file is left, and nothing uses it: press Remove to clear it, then you can install again.`,
+  },
+  left: {
+    title: "The loader does not start on this camera",
+    text: "The line that starts it is not there, so the camera starts as Sony made it, but some of its files are. An install or a removal that was cut off leaves this. Press Remove to clear them, then you can install again.",
+  },
+};
 
 /** One module of the card, as an installed gate's report gives it: a report item's word, as the core reads a try's
  *  (src-tauri/src/trial.rs module_line). */

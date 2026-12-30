@@ -11,7 +11,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        If the camera behaves oddly after a change, a cold boot (battery out for 10 seconds) puts it back to stock first.
+        If the camera behaves oddly after a change, a cold boot (USB unplugged, battery out for 10 seconds) puts it back to stock first.
         Before you submit, read the report box: never paste a password, a login key or your camera's serial number.
   - type: textarea
     id: what

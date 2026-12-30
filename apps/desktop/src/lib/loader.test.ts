@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { RunEvent } from "@/stubs/types";
 import { demoRestart } from "@/stubs/keptlog";
-import { isAppPid, isCardKey, LOADER_STEPS, loaderJobWrites, loaderRunner, type LoaderEvent, type LoaderOutcome, outcomeReport, statusFacts } from "./loader";
+import { isAppPid, isCardKey, LOADER_LEFT, LOADER_STEPS, loaderJobWrites, loaderRunner, loaderState, type LoaderEvent, type LoaderOutcome, outcomeReport, REMOVES_ITSELF, statusFacts } from "./loader";
 
 const STATUS = [
   "readcheck 1 level 1",
@@ -19,6 +19,27 @@ const STATUS = [
   "RAM disk: claim there, lock there, RAM-only try's lock absent",
   "DONE: status read; nothing is written",
   "== done, bytes written before this line: 99",
+  "",
+].join("\n");
+
+/** An A7 IV after the loader had removed itself (issue 54 on GitHub, 2026-12-22), as its status library wrote it. */
+const REMOVED = [
+  "readcheck 1 level 1",
+  "euid 0",
+  "al_install 1.9 build c1f47589f24da1952bff608077f8a2f6: STATUS of the loader (reads only)",
+  "load line /etc/ld.so.preload: absent",
+  "folder /etc/alboot: there",
+  "  /etc/alboot/algate: absent or unreadable",
+  "  /etc/alboot/owner.pub: absent or unreadable",
+  "  /etc/alboot/alhook.so: 6552 bytes, SHA-256 edbfb7a833ec64edad9abbbd229e784198b4b67a937275bee7076656f5c5d53d = this build's",
+  "---- /etc/alboot/facts: absent",
+  "counters in /etc/alboot/ctr: (no folder)",
+  "/etc: free clusters 240 of 16384 bytes, read-only 0",
+  "RAM disk: claim absent, lock absent, RAM-only try's lock absent",
+  "  programs that map the hook now: 0",
+  "  gates running now: 0",
+  "DONE: status read; nothing is written",
+  "== done, bytes written before this line: 830",
   "",
 ].join("\n");
 
@@ -47,12 +68,14 @@ describe("the loader's jobs", () => {
 
 describe("the status report", () => {
   it("says installed when the load line and the folder are this loader's", () => {
-    expect(statusFacts(STATUS)).toEqual({ loader: "installed", ramTryRan: false, gatesRunning: 1 });
+    expect(statusFacts(STATUS)).toEqual({ loader: "installed", removedItself: false, ramTryRan: false, gatesRunning: 1 });
+    expect(loaderState(statusFacts(STATUS)!)).toBe("installed");
   });
 
   it("says absent, other, and a RAM try in this battery session", () => {
     const absent = STATUS.replace(/load line .*/, "load line /etc/ld.so.preload: absent").replace("folder /etc/alboot: there", "folder /etc/alboot: absent");
     expect(statusFacts(absent)?.loader).toBe("absent");
+    expect(loaderState(statusFacts(absent)!)).toBe("absent");
     const other = STATUS.replace("= this loader's", "NOT this loader's");
     expect(statusFacts(other)?.loader).toBe("other");
     expect(statusFacts(STATUS.replace("folder /etc/alboot: there", "folder /etc/alboot: absent"))?.loader).toBe("other");
@@ -65,6 +88,41 @@ describe("the status report", () => {
     expect(statusFacts(real)?.loader).toBe("installed");
     expect(statusFacts(real.replace("= this loader's", "NOT this loader's"))?.loader).toBe("other");
     expect(statusFacts(real.replace("folder /etc/alboot: there", "folder /etc/alboot: absent"))?.loader).toBe("other");
+  });
+
+  it("says that the loader removed itself, from what it leaves behind", () => {
+    expect(statusFacts(REMOVED)).toEqual({ loader: "left", removedItself: true, ramTryRan: false, gatesRunning: 0 });
+    expect(loaderState(statusFacts(REMOVED)!)).toBe("removed");
+    // Another build's hook, left by an older loader, is the same thing.
+    expect(loaderState(statusFacts(REMOVED.replace("= this build's", "NOT this build's"))!)).toBe("removed");
+  });
+
+  it("says files are left when a removal or an install was cut off, and never calls that a loader's own removal", () => {
+    for (const cut of [
+      REMOVED.replace("algate: absent or unreadable", `algate: 92744 bytes, SHA-256 ${"ab".repeat(32)} = this build's`),
+      REMOVED.replace("owner.pub: absent or unreadable", `owner.pub: 32 bytes, SHA-256 ${"ab".repeat(32)} (not compared: this library's key field is empty)`),
+      REMOVED.replace("---- /etc/alboot/facts: absent", "---- /etc/alboot/facts: 40 bytes ----\napp 514"),
+      REMOVED.replace("counters in /etc/alboot/ctr: (no folder)", "counters in /etc/alboot/ctr: nocard"),
+      REMOVED.replace(/ {2}\/etc\/alboot\/alhook\.so: .*/, "  /etc/alboot/alhook.so: absent or unreadable"),
+    ]) {
+      expect(cut).not.toBe(REMOVED);
+      expect(statusFacts(cut)).toMatchObject({ loader: "left", removedItself: false });
+      expect(loaderState(statusFacts(cut)!)).toBe("left");
+    }
+  });
+
+  it("still says something else for a load line that is not this loader's, whatever is left", () => {
+    const line = (what: string) => REMOVED.replace("load line /etc/ld.so.preload: absent", `load line /etc/ld.so.preload: ${what}`);
+    expect(loaderState(statusFacts(line("\"/etc/other/start.so\" NOT this loader's"))!)).toBe("differs");
+    expect(loaderState(statusFacts(line("\"/etc/alboot/alhook.so\" = this loader's").replace("folder /etc/alboot: there", "folder /etc/alboot: absent"))!)).toBe("differs");
+    // The load line is ours and the folder is there: installed, as before, even where a file of it is missing.
+    expect(loaderState(statusFacts(line("\"/etc/alboot/alhook.so\" = this loader's"))!)).toBe("installed");
+  });
+
+  it("names both rules, that the camera is stock, and what to press", () => {
+    expect(REMOVES_ITSELF).toMatch(/two cold starts in a row with no card/);
+    expect(REMOVES_ITSELF).toMatch(/two starts in a row that ended within a minute \(a crash, or the battery taken out\)/);
+    for (const w of Object.values(LOADER_LEFT)) expect(w.text).toMatch(/starts as Sony made it.*press Remove.*install again/i);
   });
 
   it("is not read without its done line", () => {

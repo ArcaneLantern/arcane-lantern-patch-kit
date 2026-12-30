@@ -10,10 +10,11 @@ Nothing here but this README is in the repository: the files are built from sour
 To build them for a local build of the app:
 
 ```
-pip install -r ../../../loader/requirements-build.txt
-npm run loader            # in apps/desktop
+# in apps/desktop
+pip install -r ../../loader/requirements-build.txt
+npm run loader
 ```
 
 A body is here only when its expected list for the loader's current version is in the repository, which is added once
-that body's build has passed the whole emulation ([loader/RULES.md](../../../loader/RULES.md), section 5). The build made
+that body's build has passed the whole emulation ([loader/RULES.md](../../../../loader/RULES.md), section 5). The build made
 only for the emulation's broken-claim test is never put here.

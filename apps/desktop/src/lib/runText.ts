@@ -70,7 +70,7 @@ export function runOutcomeText({
           tone: "neutral",
           title: "Stopped",
           what: `You stopped it after ${done} of ${total} steps, so ${mode === "try" ? "the try did not start" : "nothing was installed"}. What was sent lies unused on the camera's RAM disk.`,
-          next: "Start it again when you like. To clear what was sent, take the battery out for 10 seconds.",
+          next: "Start it again when you like. To clear what was sent, unplug the cable and take the battery out for 10 seconds.",
         };
       return {
         tone: "neutral",
@@ -79,7 +79,7 @@ export function runOutcomeText({
           done > 0 && mode === "apply"
             ? `You stopped it after ${done} of ${total} steps. Those ${done} are in the camera's memory; nothing more was sent.`
             : "You stopped it. Nothing more was sent.",
-        next: done > 0 && mode === "apply" ? "Cold boot the camera (battery out for 10 seconds) before you try again, so it starts clean." : undefined,
+        next: done > 0 && mode === "apply" ? "Cold boot the camera (unplug it, battery out for 10 seconds) before you try again, so it starts clean." : undefined,
       };
     case "NO_CAMERA":
       return {
@@ -110,7 +110,7 @@ export function runOutcomeText({
         what:
           `The ${onCamera(mode) ? "camera" : "device"} did not hold what step ${n} expects, so that step wrote nothing. ` +
           (done > 0 ? `The ${done} step${done === 1 ? "" : "s"} before it ${done === 1 ? "is" : "are"} in place until a cold boot.` : "Nothing was changed."),
-        next: "Cold boot the camera (battery out for 10 seconds), then try again. If it is refused again, the firmware may not be the one this set is for.",
+        next: "Cold boot the camera (unplug it, battery out for 10 seconds), then try again. If it is refused again, the firmware may not be the one this set is for.",
       };
     }
   }

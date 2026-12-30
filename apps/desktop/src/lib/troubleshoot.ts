@@ -46,9 +46,9 @@ export function troubleCases(body: Body, firmware: string, readsLog = false): Tr
       title: "The camera restarts, freezes or shows an error",
       text: `${
         readsLog
-          ? `If it restarted by itself and is on again, read why first: More tools, SD loader, “${RESTART_TITLE}”. Until then do not switch it off, and leave the battery in: both can clear the log that says why. Then take`
-          : "Take"
-      } the battery out for 10 seconds. Every change here is in the camera's memory only, so this cold boot returns it to exactly how Sony made it. Then report what happened, so it can be fixed.`,
+          ? `If it restarted by itself and is on again, read why first: More tools, SD loader, “${RESTART_TITLE}”. Until then do not switch it off, and leave the battery in: both can clear the log that says why. Then unplug`
+          : "Unplug"
+      } the USB cable and take the battery out for 10 seconds. Every change here is in the camera's memory only, so this cold boot returns it to exactly how Sony made it. Then report what happened, so it can be fixed.`,
     },
     {
       id: "recording",

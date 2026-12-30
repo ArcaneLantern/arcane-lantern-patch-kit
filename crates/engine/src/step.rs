@@ -198,7 +198,7 @@ pub(crate) fn step(s: &mut Service, opts: &StepOptions, r: &mut StepReport) -> R
         let sha = sha256_hex(&old);
         if opts.clear_result.as_deref().map(str::to_ascii_lowercase) != Some(sha.clone()) {
             return Err(Error::Stopped(format!(
-                "a result file is already on the RAM disk ({} bytes, SHA-256 {sha}); the library would do nothing. Cold boot the camera (battery out for 10 seconds) to clear it; the command-line tool's --clear-result {sha} deletes one you have saved. Nothing was written.",
+                "a result file is already on the RAM disk ({} bytes, SHA-256 {sha}); the library would do nothing. Cold boot the camera (unplug it, battery out for 10 seconds) to clear it; the command-line tool's --clear-result {sha} deletes one you have saved. Nothing was written.",
                 old.len()
             )));
         }

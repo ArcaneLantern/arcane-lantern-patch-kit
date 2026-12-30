@@ -26,7 +26,7 @@ import { cardKeyInfo, cardKeyMake, cardMake, cardRead, currentCamera, inTauri, p
 import { BODIES, bodyById, menusOf } from "@/lib/bodies";
 import { firmwareOf, loaderOffer, useCatalogue, type CatalogueFirmware, type CatalogueStatus } from "@/lib/catalogue";
 import { RESTART_TITLE } from "@/lib/keptlog";
-import { outcomeReport, statusFacts, type LoaderOutcome } from "@/lib/loader";
+import { LOADER_LEFT, type LoaderOutcome, type LoaderState, loaderState, outcomeReport, statusFacts } from "@/lib/loader";
 import type { ReportSource } from "@/lib/report";
 import {
   cameraKey,
@@ -56,7 +56,13 @@ import { madeWith, openFeedback, reportFromRun, useReport } from "@/store/report
 import { type ActiveRun, today, useRun } from "@/store/run";
 import { useSetup } from "@/store/setup";
 
-type Installed = "installed" | "absent" | "differs";
+const INSTALLED_TITLE: Record<LoaderState, string> = {
+  installed: "The loader is installed on this camera",
+  absent: "The loader is not installed on this camera",
+  removed: LOADER_LEFT.removed.title,
+  left: LOADER_LEFT.left.title,
+  differs: "Something else is installed on this camera",
+};
 
 const STATUS_TONE: Record<CatalogueStatus, "works" | "test" | "emulated"> = { works: "works", test: "test", emulated: "emulated" };
 const STATUS_WORD: Record<CatalogueStatus, string> = { works: "works", test: "being tested", emulated: "emulated only" };
@@ -102,10 +108,10 @@ export function SetupPage() {
   const features = Object.keys(fw?.features ?? {});
   const picked = (stored ?? defaultFeatures(fw)).filter((f) => features.includes(f) && !cardRefusal(fw, f));
 
-  const [installed, setInstalled] = useState<Installed | null>(null);
+  const [installed, setInstalled] = useState<LoaderState | null>(null);
   /** How the app knows: a status read, or the install's or the remove's own read-back. */
   const [installedBy, setInstalledBy] = useState<"status" | "install" | "remove">("status");
-  const knowFrom = (state: Installed, by: "status" | "install" | "remove") => (setInstalled(state), setInstalledBy(by));
+  const knowFrom = (state: LoaderState, by: "status" | "install" | "remove") => (setInstalled(state), setInstalledBy(by));
   const [lastRun, setLastRun] = useState<ActiveRun | null>(null);
   const [fetched, setFetched] = useState<LoaderOutcome | null>(null);
   const [ask, setAsk] = useState<null | "try" | "install" | "remove">(null);
@@ -262,7 +268,7 @@ export function SetupPage() {
         onOutcome: (o) => {
           const report = outcomeReport(o);
           const facts = report ? statusFacts(report) : null;
-          if (facts) knowFrom(facts.loader === "other" ? "differs" : facts.loader, "status");
+          if (facts) knowFrom(loaderState(facts), "status");
         },
         onDone: (r) => (afterRun(), !app && r.ok && knowFrom(installed ?? "absent", "status")),
       },
@@ -306,10 +312,13 @@ export function SetupPage() {
       />
 
       {installed && (
-        <Note tone={installed === "installed" ? "ok" : installed === "differs" ? "danger" : "info"} className="mb-6" title={{ installed: "The loader is installed on this camera", absent: "The loader is not installed on this camera", differs: "Something else is installed on this camera" }[installed]}>
+        <Note tone={installed === "installed" ? "ok" : installed === "differs" ? "danger" : "info"} className="mb-6" title={INSTALLED_TITLE[installed]}>
           {installed === "differs"
             ? "The load line or the loader's folder is not this loader's. Remove it, or send a report with what the status read says."
-            : { status: "Read from the camera just now.", install: "The install read every file back from the camera, and each matched.", remove: "Removed just now: the load line went first, so the next start is stock." }[installedBy]}
+            : installed === "removed" || installed === "left"
+              ? LOADER_LEFT[installed].text
+              : { status: "Read from the camera just now.", install: "The install read every file back from the camera, and each matched.", remove: "Removed just now: the load line went first, so the next start is stock." }[installedBy]}
+          {installed === "installed" && " When you change the battery, leave a card in the camera, and leave the camera on for a minute afterwards: after two cold starts in a row with no card, or two that end within a minute, the loader removes itself."}
         </Note>
       )}
 
@@ -413,7 +422,7 @@ export function SetupPage() {
               <section className="rounded-lg border bg-background/40 p-3.5">
                 <div className="mb-2 text-[13px] font-medium">Then, on the camera</div>
                 <ol className="list-decimal space-y-1 pl-5 text-[12.5px] text-muted-foreground">
-                  <li>Put the card in the camera. Take the battery out for 10 seconds and put it back (a cold start).</li>
+                  <li>Put the card in the camera. Unplug the USB cable, take the battery out for 10 seconds and put it back (a cold start). With USB power on, taking the battery out clears nothing.</li>
                   <li>Switch on with the dial on stills, and connect the camera by USB in Mass Storage mode.</li>
                   <li>Press Try in RAM. The camera then checks for a minute that it stays up, and only then is its report whole: the app counts down, then press Read the try's report.</li>
                 </ol>
@@ -537,6 +546,9 @@ export function SetupPage() {
                   <span className="text-[12.5px] text-muted-foreground">
                     {rec?.everyday ? `Card for every start written ${rec.everyday.date}.` : "An installed loader never applies a try card: write the card for every start first, with the features you tried."}
                   </span>
+                  <span className="basis-full text-[12.5px] text-muted-foreground">
+                    After a try, first unplug the USB cable, take the battery out for 10 seconds, switch on with the dial on stills and connect again. Until then the install is refused and writes nothing.
+                  </span>
                 </div>
               )}
             </Card>
@@ -561,7 +573,7 @@ export function SetupPage() {
         open={ask === "install"}
         onOpenChange={(v) => !v && setAsk(null)}
         title={`Install the loader on this ${body.name}?`}
-        description="This writes to the camera's own storage and stays after a cold start: at every start the loader applies the card for every start. Keep the camera on until it finishes. Remove the loader before any firmware update, settings reset or service command."
+        description="This writes to the camera's own storage and stays after a cold start: at every start the loader applies the card for every start. After a try the battery must have been out first, with the USB cable unplugged. Keep the camera on until it finishes. After two cold starts in a row with no card in the camera it removes itself. Remove the loader before any firmware update, settings reset or service command."
         word="INSTALL"
         confirmLabel="Install"
         onConfirm={() => (setAsk(null), runInstall())}

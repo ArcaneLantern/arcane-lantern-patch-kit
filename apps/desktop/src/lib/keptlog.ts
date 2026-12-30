@@ -72,7 +72,7 @@ export const clearsLog = (switchClears: boolean | null) =>
 const restarts = (n: number, least: boolean) => `${least ? "at least " : ""}${n} restart${n === 1 ? "" : "s"}`;
 
 const AFTERWARDS =
-  "What was applied over USB before a restart may be gone, in whole or in part. Before you apply anything again, take the battery out for 10 seconds: this log has been read, so nothing is lost.";
+  "What was applied over USB before a restart may be gone, in whole or in part. Before you apply anything again, unplug the USB cable and take the battery out for 10 seconds: this log has been read, so nothing is lost.";
 
 /** A crash in plain words. */
 function crashLines(c: Crash): string[] {
@@ -104,7 +104,7 @@ export function restartAnswer(r: RestartReading): RestartAnswer {
       title: "The log ends with a crash.",
       lines: [
         ...crashLines(crash),
-        "The image processor has not started again since. Take the battery out for 10 seconds to start it afresh: this log has been read, so nothing is lost.",
+        "The image processor has not started again since. Unplug the USB cable and take the battery out for 10 seconds to start it afresh: this log has been read, so nothing is lost.",
         ...(r.restarts ? [`${counted}.`] : []),
         ...cut,
       ],

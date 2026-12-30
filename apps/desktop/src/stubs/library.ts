@@ -55,8 +55,6 @@ export function keyGlyph(keyId: string): string[] {
 
 /* SD loader */
 
-export type LoaderState = "absent" | "installed" | "differs";
-
 export const LOADER_FILES = [
   { name: "Start-up hook", what: "One small claim at start-up, nothing else" },
   { name: "Card reader", what: "Checks the card file's signature and applies it" },

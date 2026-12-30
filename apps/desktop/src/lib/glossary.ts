@@ -15,7 +15,7 @@ export const GLOSSARY = {
   },
   "cold-boot": {
     term: "Cold boot",
-    text: "Take the battery out, wait 10 seconds, put it back and switch on. This clears the camera's memory, so every temporary change is gone. The power switch alone does not do it.",
+    text: "Unplug the USB cable, take the battery out, wait 10 seconds, put it back and switch on. This clears the camera's memory, so every temporary change is gone. The power switch alone does not do it, nor does taking the battery out while USB gives the camera power.",
   },
   "ram-patch": {
     term: "Temporary change",

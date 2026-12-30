@@ -32,7 +32,7 @@ describe("troubleCases", () => {
 
   it("sends the person to the camera's own log before the cold boot that clears it, where the app can read it", () => {
     const text = (readsLog: boolean) => troubleCases(bodyById("a7iv"), "6.02", readsLog).find((c) => c.id === "restart")?.text ?? "";
-    expect(text(false)).toMatch(/^Take the battery out for 10 seconds\./);
+    expect(text(false)).toMatch(/^Unplug the USB cable and take the battery out for 10 seconds\./);
     expect(text(true)).toContain(RESTART_TITLE);
     expect(text(true).indexOf(RESTART_TITLE)).toBeLessThan(text(true).indexOf("battery out for 10 seconds"));
     expect(text(true)).toMatch(/leave the battery in: both can clear the log/);

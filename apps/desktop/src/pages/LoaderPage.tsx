@@ -13,11 +13,11 @@ import { DemoBanner, Note, PageHeader, SectionTitle } from "@/components/shell/b
 import { RestartCard } from "@/components/feature/RestartCard";
 import { inTauri, startLoaderJob } from "@/lib/api";
 import { loaderOffer, useCatalogue } from "@/lib/catalogue";
-import { isAppPid, isCardKey, type LoaderJob, type LoaderOutcome, outcomeReport, statusFacts } from "@/lib/loader";
+import { isAppPid, isCardKey, LOADER_LEFT, type LoaderJob, type LoaderOutcome, type LoaderState, loaderState, outcomeReport, statusFacts } from "@/lib/loader";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/store/app";
 import { bodyById } from "@/lib/bodies";
-import { LOADER_FILES, LOADER_RULES, type LoaderState } from "@/stubs/library";
+import { LOADER_FILES, LOADER_RULES } from "@/stubs/library";
 
 type Asked = "try" | "install" | "remove";
 
@@ -29,7 +29,7 @@ const ASK: Record<Asked, { title: (name: string) => string; text: string; word: 
   },
   install: {
     title: (name) => `Install the loader on this ${name}?`,
-    text: "This writes to the camera's own storage and stays after a cold boot. Keep the camera on until it finishes. Remove the loader before any firmware update, settings reset or service command.",
+    text: "This writes to the camera's own storage and stays after a cold boot. After a try the battery must have been out first, with the USB cable unplugged. Keep the camera on until it finishes. After two cold starts in a row with no card in the camera it removes itself. Remove the loader before any firmware update, settings reset or service command.",
     word: "INSTALL",
   },
   remove: {
@@ -79,7 +79,7 @@ export function LoaderPage() {
           setLast({ job, outcome });
           const report = outcomeReport(outcome);
           const facts = job === "status" && report ? statusFacts(report) : null;
-          if (facts) setRead(facts.loader === "other" ? "differs" : facts.loader);
+          if (facts) setRead(loaderState(facts));
         },
         onDone: (r) => {
           if (!r.ok) return;
@@ -94,6 +94,8 @@ export function LoaderPage() {
   const hero = {
     absent: { icon: HardDrive, tone: "text-muted-foreground", ring: "ring-border", title: "Not installed", text: "The camera starts stock. RAM patches work without the loader." },
     installed: { icon: ShieldCheck, tone: "text-works", ring: "ring-works/40", title: "ArcaneLantern Boot is installed", text: "The load line and the loader's folder are this loader's. It applies ALANTERN.BIN at each start." },
+    removed: { icon: HardDrive, tone: "text-muted-foreground", ring: "ring-border", ...LOADER_LEFT.removed },
+    left: { icon: HardDrive, tone: "text-muted-foreground", ring: "ring-border", ...LOADER_LEFT.left },
     differs: {
       icon: ShieldExclamationPoint,
       tone: "text-unknown",
@@ -163,6 +165,7 @@ export function LoaderPage() {
                 options={[
                   { value: "absent", label: "None" },
                   { value: "installed", label: "Installed" },
+                  { value: "removed", label: "Removed itself" },
                   { value: "differs", label: "Differs" },
                 ]}
               />
