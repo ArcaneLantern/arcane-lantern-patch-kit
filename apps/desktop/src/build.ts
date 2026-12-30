@@ -11,7 +11,7 @@ export const VERSION = "0.3.2";
  * The interface's build id. The core carries the same id (`src-tauri/src/build_id.rs`); the window warns when they differ and
  * `npm run check` fails when the two files disagree. Change both together, never one.
  */
-export const BUILD_ID = "ee56255ea94f4e305f53e9f20240ce91";
+export const BUILD_ID = "6ee2a3605bda0820fa7e2e3dbd9b6cee";
 
 export const HOME_URL = "https://github.com/ArcaneLantern";
 export const REPO_URL = "https://github.com/ArcaneLantern/arcane-lantern-patch-kit";
