@@ -246,6 +246,22 @@ class BodyFiles(unittest.TestCase):
                             if any(x.startswith(name) for x in all_) and not wide(s):
                                 self.assertEqual(any(x.startswith(name) for x in mine), bool(its & rates), name)
 
+    def test_every_3_2_size_tells_the_focus_system_so_and_that_pair_stands_around_all_else(self):
+        """The coprocessor's cache for instructions keeps what it holds when its memory is written from outside. The focus system runs all the time, so its routine is
+        the very first step of the order and the words that lead to it are the very last. A row in Sony's own shape is 16:9 for the focus system, too."""
+        part = PAGE.split("\n## The autofocus beside the place you chose (issue 58)\n")[1].split("\n## ")[0]
+        self.assertIn("carry steps for both now, on all %d bodies." % len(BODIES), part)
+        for b, fam, f, sizes in families():
+            with self.subTest(b["model"], family=fam):
+                code, calls = f["order"][0], f["order"][-1]
+                tag = re.fullmatch(r"focus32_([a-z0-9]+)_cave_v\d+", code)
+                self.assertTrue(tag, code)
+                self.assertRegex(calls, r"^focus32_%s_commit_v\d+$" % tag[1])
+                self.assertIn([code, calls], [list(h) for h in f["hooks"]])
+                for s in sizes:
+                    self.assertEqual([x for x in steps_of(s) if x.startswith("focus32")], [] if wide(s) else [code, calls], s["name"])
+                    self.assertLessEqual({x for x in steps_of(s) if x.startswith("focus32")}, set(steps_of(s, ("l16",))))
+
     def test_the_fx6_keeps_its_notice_quiet_and_one_row_leaves_out_the_lens_correction(self):
         """The other bodies' programs have no code for the late picture, so the step is the FX6's alone. Its two rows differ by nodist and nothing else, and
         the byte the USB kit's option sets instead, which the camera saves, is one the block takes back."""

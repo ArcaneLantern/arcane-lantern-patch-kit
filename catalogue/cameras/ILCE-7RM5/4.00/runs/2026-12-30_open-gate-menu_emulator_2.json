@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_r5_v8",
+ "date": "2026-12-30",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.9's whole emulation on this firmware's own files (the RAM-only try and the installed loader, 120 checks), with a card that carries every feature the catalogue has for this body that the card builder takes (big6, brightmag, cardspeed-off, desqueeze-menu, hevc-25p, histogram-level-overlay, log-gamut-rows, nr-menu, ntsc-pal-popup-off, open-gate-menu, shutter-angle, third-party-battery-pct) and five test modules: each module applied, or left out by its WHEN record, as the loader's own interpreter does it, and the memory the gate left equals the interpreter's byte for byte. The block's cases (515 for NTSC, 510 for PAL) pass, among them every change from one size straight to another, with a look after each write that nothing leads into a routine that is not whole, and so does Sony's own menu code of this body run on it (139 checks each). With the new steps for the autofocus this body's own program names the focus rows that the sensor sends and takes the picture for 3:2. Version 5 recorded 4K 3:2 at 25p on an A7R V, on PAL, in a try in RAM. Version 6 recorded 4K 3:2 at 50p there, 1.185 times too tall, and that size went in only sometimes; since version 7 it has the right ratio, worked out from the camera's code (28 December 2026, issue 16). This version has not run on a camera.",
+ "ref": "Arcane Lantern's loader emulation, 2026-12-30 (loader/bodies/ILCE-7RM5/4.00/RESULT_emu_1.9_c1f47589.txt)"
+}

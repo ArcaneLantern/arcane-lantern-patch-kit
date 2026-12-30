@@ -9,7 +9,7 @@
 model = "ILME-FX2"
 firmware = "1.01"
 magic = 0x3146474f                      # the block's first word ("OGF1")
-design = { ntsc = "ogmenu_fx2_v8", pal = "ogmenu_pal_fx2_v8" }   # the module of each family (v2: playback; v3: the hot-pixel step, below; v4: the settings and steps below; v5: more sizes and rates, below; v6: the mode a step enters read at its right place; v7: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v8: a row that was only browsed to is dropped, and a code stays beside a new choice that waits)
+design = { ntsc = "ogmenu_fx2_v9", pal = "ogmenu_pal_fx2_v9" }   # the module of each family (v2: playback; v3: the hot-pixel step, below; v4: the settings and steps below; v5: more sizes and rates, below; v6: the mode a step enters read at its right place; v7: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v8: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v9: where the camera focuses, below)
 
 [appfw]
 data_delta = 0x10000
@@ -177,30 +177,37 @@ screen = "lcd32dsq_fx2_v1"              # the FX2 kit's rear-screen step (S16): 
 # as the picture's one, after it, from a table of its own (ZafSgcTable), and that table still held the stock number of lines: from stills into Movie the
 # live view then had a band at the bottom or turned purple, until the next switch. The step gives those records the size's own values.
 # Found by Himpq, on whose A6700 seven such words cured it (a6700-open-gate-test pull request 32). Made for this body by the rule that Sony's own pairs of
-# records follow, and checked with Sony's two routines from this body's program: emulated only.
+# records follow, and checked with Sony's two routines from this body's program.
+# The same records say which of the sensor's focus rows comes first and how many there are, and a 3:2 size sends more of them, from an earlier one: with
+# Sony's 16:9 numbers left in there the camera focused beside the chosen spot (issue 58; found by Maximapple, measured on a tester's FX30). Since v9 the
+# step writes all that follows from the size's focus rows, by the rule that the records of every one of Sony's modes follow (src/focus/focus_rows.py).
+# focus32 (level 16, words), also since v9: in Movie Sony's program takes every picture for 16:9 when it turns a chosen spot or the box of a face into a
+# place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
+# says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
+# Both are emulated only: no camera has run them.
 [families.ntsc]                         # the FX2 kit's og2560 (H5: a 4336x2560 first scaler) and og57
 mode = 0x8c0
 mode2 = 0x880
-order = ["ogfile2560_hs_s_fx2_v2", "ogfile2560_30p_fx2_v1", "ogfilesi2560_fx2_v2", "ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "ogfile69r300m1_fx2_v4", "ogfile4992_30_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogan69cp_fx2_v2", "og4992cp_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1", "ogh2560_fx2_v1", "ogh2560880n30_fx2_v1", "og57n_fx2_v1", "ogan7008_fx2_v1", "og4992n880ntsc_fx2_v1"]
-hooks = [["clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], ["ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"]]
+order = ["focus32_fx2_cave_v1", "ogfile2560_hs_s_fx2_v2", "ogfile2560_30p_fx2_v1", "ogfilesi2560_fx2_v2", "ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "ogfile69r300m1_fx2_v4", "ogfile4992_30_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogan69cp_fx2_v2", "og4992cp_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "ogh2560_fx2_v1", "ogh2560880n30_fx2_v1", "og57n_fx2_v1", "ogan7008_fx2_v1", "og4992n880ntsc_fx2_v1", "focus32_fx2_commit_v1"]
+hooks = [["focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], ["clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], ["ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = ["ogh2560_fx2_v1", "ogh2560880n30_fx2_v1"], l16 = ["outsz2560_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1"], l19 = ["ogfile2560_hs_s_fx2_v2", "ogfile2560_30p_fx2_v1", "ogfilesi2560_fx2_v2", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
-  { name = "5.7K 3:2", label = "5.7K 3:2 (24p)", l5 = "og57n_fx2_v1", l16 = ["og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1"], l19 = ["ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"], "XAVC S-I 4K" = ["24P"] } },
-  { name = "6.9K 1.6x", label = "6.9K 1.6x (24p)", l5 = "ogan7008_fx2_v1", l16 = ["ogan69cp_fx2_v2", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1"], l19 = ["ogfile69r300m1_fx2_v4", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"] } },
-  { name = "5K 3:2", label = "5K 3:2 (30p)", l5 = "og4992n880ntsc_fx2_v1", l16 = ["og4992cp_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1"], l19 = ["ogfile4992_30_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC S 4K" = ["30P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = ["ogh2560_fx2_v1", "ogh2560880n30_fx2_v1"], l16 = ["outsz2560_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], l19 = ["ogfile2560_hs_s_fx2_v2", "ogfile2560_30p_fx2_v1", "ogfilesi2560_fx2_v2", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
+  { name = "5.7K 3:2", label = "5.7K 3:2 (24p)", l5 = "og57n_fx2_v1", l16 = ["og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], l19 = ["ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"], "XAVC S-I 4K" = ["24P"] } },
+  { name = "6.9K 1.6x", label = "6.9K 1.6x (24p)", l5 = "ogan7008_fx2_v1", l16 = ["ogan69cp_fx2_v2", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], l19 = ["ogfile69r300m1_fx2_v4", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"] } },
+  { name = "5K 3:2", label = "5K 3:2 (30p)", l5 = "og4992n880ntsc_fx2_v1", l16 = ["og4992cp_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], l19 = ["ogfile4992_30_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC S 4K" = ["30P"] } },
 ]
 
 [families.pal]                          # og2560 --pal (P5) and og57 --pal (J5): XAVC S 4K 25p
 mode = 0x880
 mode2 = 0xae0                          # Full HD at 100p
-order = ["ogfile2560_hs_s_fx2_v2", "ogfilesi2560_fx2_v1", "ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "ogfile69r300m1_fx2_v4", "hd100pal422_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogan69cp_fx2_v2", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1", "ogh2560880_fx2_v1", "og57n880_fx2_v1", "ogan7008_880_fx2_v1", "hd100pal_fx2_v1"]
-hooks = [["clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], ["ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"]]
+order = ["focus32_fx2_cave_v1", "ogfile2560_hs_s_fx2_v2", "ogfilesi2560_fx2_v1", "ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "ogfile69r300m1_fx2_v4", "hd100pal422_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1", "outsz2560_fx2_v1", "og57cp_fx2_v4", "ogan69cp_fx2_v2", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "ogh2560880_fx2_v1", "og57n880_fx2_v1", "ogan7008_880_fx2_v1", "hd100pal_fx2_v1", "focus32_fx2_commit_v1"]
+hooks = [["focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], ["clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], ["ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogh2560880_fx2_v1", l16 = ["outsz2560_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1"], l19 = ["ogfile2560_hs_s_fx2_v2", "ogfilesi2560_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
-  { name = "5.7K 3:2", label = "5.7K 3:2 (25p)", l5 = "og57n880_fx2_v1", l16 = ["og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1"], l19 = ["ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
-  { name = "6.9K 1.6x", label = "6.9K 1.6x (25p)", l5 = "ogan7008_880_fx2_v1", l16 = ["ogan69cp_fx2_v2", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v1"], l19 = ["ogfile69r300m1_fx2_v4", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogh2560880_fx2_v1", l16 = ["outsz2560_fx2_v1", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], l19 = ["ogfile2560_hs_s_fx2_v2", "ogfilesi2560_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
+  { name = "5.7K 3:2", label = "5.7K 3:2 (25p)", l5 = "og57n880_fx2_v1", l16 = ["og57cp_fx2_v4", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], l19 = ["ogfile57r300m1_fx2_v4", "ogfilesi57_fx2_v1", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1", "play57_fx2_v1", "play57end_fx2_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
+  { name = "6.9K 1.6x", label = "6.9K 1.6x (25p)", l5 = "ogan7008_880_fx2_v1", l16 = ["ogan69cp_fx2_v2", "ddxbase_fx2_cave_v2", "ddxbase_fx2_commit_v2", "zafrec_fx2_v2", "focus32_fx2_cave_v1", "focus32_fx2_commit_v1"], l19 = ["ogfile69r300m1_fx2_v4", "clipinfo_fx2_cave_v1", "clipinfo_fx2_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
   { name = "HD 10-bit", label = "HD 10-bit (100p)", shape = "16:9", l5 = "hd100pal_fx2_v1", l16 = [], l19 = "hd100pal422_fx2_v1", takes = { "XAVC S HD" = ["100P"] } },
 ]
 

@@ -4697,3 +4697,80 @@ room of such a piece and leaves the write out, for every menu, and `catalogue.py
 - What takes the A7R V's 50p out. It is still open, and the row can now tell.
 - What an FX2 had against every size after its first clip (cristinivideo-rgb, issue 29 of the FX2's kit; version 6, which has no words for it): it was most likely the setting *APS-C S35 Shooting*. With it on Off, and with
   version 7, the camera took 5.7K on stills and recorded it (504 pictures at 25p), and again after the power switch. Whether it had stood on On or on Auto is not known. On Auto with a full-frame lens the item should not mind.
+
+## 56. The Open Gate item: the autofocus beside the place that was chosen (2026-12-30, issue 58; emulated only)
+
+**What testers found.** On salt-fx30's FX30 the focus went back and forth between the person and the background in 4K 3:2 and 5.7K 3:2, while the box stayed on the eye. They then measured it with the camera upright: a
+bottle in front of a white wall was sharp with the smallest focus spot two to three steps of the joystick to its right, in the middle of the picture; in 16:9 it was even on both sides. christian-ofigueiredo had the
+smallest spot in the strips that open gate adds, and the camera focused at the edge of the 16:9 part instead (fx30-open-gate-test, issue 5).
+
+**Two numbers in the coprocessor's program still stood for 16:9,** in every open gate so far.
+- *The first focus row.* The sensor sends lines for the phase detection as rows, and a table (`ZafSgcTable`, the one of the pink band) says for each mode which row comes first and how many come. A 3:2 read-out begins earlier
+  and sends more: on the A7 IV 97 from row 0 instead of 81 from row 8. With the old numbers the program takes the first row that comes for row 8, so all that is measured belongs to a place higher up in the picture, by 7 to
+  9% of its height, or 2% on the A7R V and A7CR. Maximapple found this in two bodies' programs, and which numbers follow from it.
+- *The shape of the picture.* A number that is 0 for 16:9 and 2 for 3:2 turns a place in the picture into one on the sensor. In Movie Sony's program always writes 0. In open gate a place near the top or bottom edge then
+  comes out up to 8% of the height too near the middle. This one came out while the first was followed through the program. It is what
+  christian-ofigueiredo describes, but nobody has measured it.
+
+**The cure** (`src/focus/`, whose README has the places). `zafrec` had set the table's line numbers only; it now sets the whole record, by a rule that Sony's own records follow in all 403 modes of the 13 bodies. `focus32` puts a
+routine of 56 to 76 bytes into a free place of the program and sends the two or three places that ask for the shape there: 3:2 in Movie, Sony's own number otherwise, because on most bodies a size is in place on stills too, and
+a photo has its own shape. Two slips of our earlier steps came out as well and are put right by the new `zafrec`: on the five 12-megapixel bodies the line at which the focus rows begin had stayed at 31 instead of 30, and the A7R V's
+step for 60p and 50p had row 1 as the first instead of 0.
+
+**A chosen place, and a touch.** Is 3:2 also right for a place that the photographer chooses? Yes: the application (`appFw.so`) hands it on as a fraction of the picture, 0 to 640 and 0 to 480, whatever its shape. The limits it keeps a
+spot within are 41 to 439 in a 3:2 picture and 4 to 476 in a 16:9 one on the FX30, which is the same part of the sensor. One step of the joystick is 20 of the 480. So the two numbers together ask for 2.4 steps in the middle of the FX30's
+picture, where salt-fx30 counted two to three. The coprocessor draws the frames itself, by the same fraction, into the picture as it stands on the screen. A touch is different. The application turns it into a fraction with a rectangle of
+its own, in Movie always the one for 16:9, and our rear-screen step shows the picture taller. So toward the top and bottom edge the frame lands up to 8% of the height farther out than the finger. That was so before, and it stays. The camera
+now measures where it shows the frame, not under the finger. Read on the A7 IV; the functions for the limits and the rectangle were run on all 13 bodies, the one for the step on 12, and each body turns a touch into a place in the same way.
+
+**The order of the writes.** The transfers into the coprocessor's memory refresh its cache for data, not the one for instructions. So the routine is now the very first thing that a size writes, and the words that lead to it are the
+very last. On the way back it is the other way round.
+
+**A gap in a direct change.** The block takes a size back in the reverse order, but from one size straight to another it went through its writes forward. A row in Sony's own shape (`HD from 6K`, `HD 10-bit`, the ZV-E1's `4K 16:9 300M`)
+has no routines. Chosen right after a 3:2 size, it cleared the routines for the clip's information and for the hot pixels first and took the calls to them out after that. For some milliseconds these calls led to empty memory. It
+happened on stills, in code that runs when a read-out mode or a recording starts, and nobody has reported a crash there; but the test builds of 0.3.2 up to the fourth have it. `switch_to()` now first puts back what returns to the
+camera's own bytes, the last write first, and then writes the rest in the order. The emulator tries every direct change, and looks after each write that no word leads into a routine that is not whole. With the old order it finds
+the gap in 5 of 32 changes on two bodies, with the new one in none.
+
+**Modes that share a record.** Sony uses one record for several modes: the same read-out at other frame rates, RAW output's modes, and on the A7S III, FX3, FX3A, FX6 and ZV-E1 HD as well. A size is never in place in them (File Format,
+frame rate and RAW output are looked at before Sony's own step for the mode runs). That a 4K picture never gets HD's modes was tried with Sony's own function that chooses the mode, on every body and for every picture size.
+
+| Body | Designs | The block's cases, NTSC / PAL | Sony's menu code, checks |
+|---|---|---|---|
+| A6700 2.00 | `ogmenu_a67_v9`, `ogmenu_pal_a67_v9` | 841 / 839 | 144 / 144 |
+| A7 IV 6.02 | `ogmenu_v14`, `ogmenu_pal_v14` | 918 / 908 | 139 / 139 |
+| A7C II 2.01 | `ogmenu_c2_v9`, `ogmenu_pal_c2_v9` | 940 / 932 | 144 / 144 |
+| A7CR 2.01 | `ogmenu_cr_v8`, `ogmenu_pal_cr_v8` | 457 / 453 | 144 / 144 |
+| A7R V 4.00 | `ogmenu_r5_v8`, `ogmenu_pal_r5_v8` | 515 / 510 | 139 / 139 |
+| A7S III 5.01 | `ogmenu_s3_v8`, `ogmenu_pal_s3_v8` | 698 / 691 | 139 / 139 |
+| FX2 1.01 | `ogmenu_fx2_v9`, `ogmenu_pal_fx2_v9` | 936 / 926 | 144 / 144 |
+| FX3 7.02 | `ogmenu_fx3_v9`, `ogmenu_pal_fx3_v9` | 825 / 821 | 134 / 134 |
+| FX30 6.01 | `ogmenu_fx30_v9`, `ogmenu_pal_fx30_v9` | 797 / 795 | 138 / 138 |
+| FX3A 2.02 | `ogmenu_fx3a_v8`, `ogmenu_pal_fx3a_v8` | 773 / 769 | 134 / 134 |
+| FX6 6.02 | `ogmenu_fx6_v8` | 335 | 38 |
+| ZV-E1 2.02 | `ogmenu_zv_v8`, `ogmenu_pal_zv_v8` | 988 / 974 | 144 / 144 |
+| ZV-E10 II 1.02 | `ogmenu_e10_v8`, `ogmenu_pal_e10_v8` | 908 / 908 | 144 / 144 |
+
+**Checked.**
+- All cases of the table pass, 19,457 of them. New are every direct change between two sizes, in its order, and the pair for the focus around everything else. Three older cases described the order without that pair. They now ask for it, and
+  hold all that lies between to the same rule as before.
+- Three wrong orders of the writes, made on purpose in a copy of the A7CR's block (the routine in the middle, the words that lead to it in the middle, the sensor's tables before the
+  coprocessor's): the case lists notice each of them.
+- The function that hands the first focus row and the count on, run in each body's own program for every mode that has a record: in Sony's program they are what the sensor sends. With the sensor's steps alone they are the old ones, which is
+  the fault. With the new steps they are right in the size's modes and unchanged in the others. Six tables made wrong on purpose are each noticed.
+- The three places that ask for the shape, in every mode and for every number, against Sony's own program with the right number in its record: 186,372 cases, none failed. Each of the routine's 299 instructions (on all bodies together) and
+  each of the 35 words left out once: all noticed.
+- Sony's own menu code with the new blocks: 25 runs, 3,412 checks, all passed.
+- The two other menus beside the new item, in Sony's own menu code: Noise Reduction on 12 bodies (2,934 checks) and De-Squeeze on the A6700, A7CR and A7S III (1,285 checks), all passed.
+- The whole loader emulation with the new cards: all 13 bodies, 120 checks a body (A7 IV 111, FX6 119), none failed.
+
+**The FX2 of section 55, and Super 35 on Auto.** Its owner has answered (cristinivideo-rgb): *APS-C S35 Shooting* had stood on Auto, with a full-frame lens, a Sigma 24-70mm F2.8 DG DN II. So Sony's own
+rule for Auto was read in the FX2's firmware. The application hands Auto on as it is, or as On or Off once the button *APS-C S35/Full Frame* has set its override. The coprocessor's program then looks
+the answer up in a table by the lens and the setting (Off, Auto, On): 0 0 1 with a full-frame lens, 0 1 1 with an APS-C lens. The lens counts as APS-C when it is an E-mount lens without one certain
+bit in its data, and the application's word `lens_size` comes from the same question. That table stands at the matching place in all five programs with the item's Super 35 check. One more rule of Sony's
+sets the override to On in movie with a 4K format, while a limit of the model says so. `unfit()` in `menu.c` asks the same words in the same way, so on Auto a full-frame lens should not keep a size out.
+Why that FX2 took none is open. The row Off names the reason since version 7, and its owner is asked to look.
+
+**Not known.**
+- No camera has run it. The way from these numbers to the lens goes through hardware and program parts that were not run here.
+- How far off the focus was near the edges. By the two numbers together the FX30's top strip should have been nearly right and the bottom one 16% off, but christian-ofigueiredo saw the same in both.

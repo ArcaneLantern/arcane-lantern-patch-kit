@@ -16,7 +16,7 @@
 model = "ILME-FX6"
 firmware = "6.02"
 magic = 0x3658474f                      # the block's first word ("OGX6")
-design = { ntsc = "ogmenu_fx6_v7" }     # v5: the mode a step enters read at its right place; v6: a second go after a sleep, and why a size is Off; v7: a code stays beside a new choice that waits. 23.98p only: the kit's sensor step changes the 23.98p mode (0x8c0); its 25p was never run
+design = { ntsc = "ogmenu_fx6_v8" }     # v5: the mode a step enters read at its right place; v6: a second go after a sleep, and why a size is Off; v7: a code stays beside a new choice that waits; v8: where the camera focuses, below. 23.98p only: the kit's sensor step changes the 23.98p mode (0x8c0); its 25p was never run
                                         # (v2: the module's condition reads the Frequency word; v1 read another setting's, below; v3: the settings and
                                         # steps below)
 
@@ -156,7 +156,14 @@ symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: 
 # as the picture's one, after it, from a table of its own (ZafSgcTable), and that table still held the stock number of lines: from stills into Movie the
 # live view then had a band at the bottom or turned purple, until the next switch. The step gives those records the size's own values.
 # Found by Himpq, on whose A6700 seven such words cured it (a6700-open-gate-test pull request 32). Made for this body by the rule that Sony's own pairs of
-# records follow, and checked with Sony's two routines from this body's program: emulated only.
+# records follow, and checked with Sony's two routines from this body's program.
+# The same records say which of the sensor's focus rows comes first and how many there are, and a 3:2 size sends more of them, from an earlier one: with
+# Sony's 16:9 numbers left in there the camera focused beside the chosen spot (issue 58; found by Maximapple, measured on a tester's FX30). Since v8 the
+# step writes all that follows from the size's focus rows, by the rule that the records of every one of Sony's modes follow (src/focus/focus_rows.py).
+# focus32 (level 16, words), also since v8: in Movie Sony's program takes every picture for 16:9 when it turns a chosen spot or the box of a face into a
+# place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
+# says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
+# Both are emulated only: no camera has run them.
 #
 # e95quiet and nodist (level 16, words) are made from the FX6 kit's option --fix, by zayday2255 (fx6-open-gate-test pull request 3), which ran on their
 # FX6. With open gate both FX6s that recorded showed the error E95-311, with beeps and a blinking lamp, until they were switched off. It is Sony's notice
@@ -171,11 +178,12 @@ symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: 
 # Both go in before the sensor's step and come out after it, as in the kit.
 [families.ntsc]
 mode = 0x8c0
-order = ["e95quiet_fx6_v1", "nodist_fx6_v1", "dmm7slot_fx6_v1", "zafrec_fx6_v1", "ogsq_fx6_v1", "ogfile2560_xavc_fx6_v2", "outsz2560_fx6_v1"]
+order = ["focus32_fx6_cave_v1", "e95quiet_fx6_v1", "nodist_fx6_v1", "dmm7slot_fx6_v1", "zafrec_fx6_v2", "ogsq_fx6_v1", "ogfile2560_xavc_fx6_v2", "outsz2560_fx6_v1", "focus32_fx6_commit_v1"]
+hooks = [["focus32_fx6_cave_v1", "focus32_fx6_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (24p)", l5 = "ogsq_fx6_v1", l16 = ["dmm7slot_fx6_v1", "e95quiet_fx6_v1", "outsz2560_fx6_v1", "zafrec_fx6_v1"], l19 = "ogfile2560_xavc_fx6_v2", formats = { codec = [7, 8], video_format = [1], frame_rate = [7], scan_mode = [0], sq = [1], proxy = [1] } },
-  { name = "4K 3:2 Dist.Off", label = "4K 3:2 Dist.Off (24p)", l5 = "ogsq_fx6_v1", l16 = ["dmm7slot_fx6_v1", "e95quiet_fx6_v1", "nodist_fx6_v1", "outsz2560_fx6_v1", "zafrec_fx6_v1"], l19 = "ogfile2560_xavc_fx6_v2", formats = { codec = [7, 8], video_format = [1], frame_rate = [7], scan_mode = [0], sq = [1], proxy = [1] } },
+  { name = "4K 3:2", label = "4K 3:2 (24p)", l5 = "ogsq_fx6_v1", l16 = ["dmm7slot_fx6_v1", "e95quiet_fx6_v1", "outsz2560_fx6_v1", "zafrec_fx6_v2", "focus32_fx6_cave_v1", "focus32_fx6_commit_v1"], l19 = "ogfile2560_xavc_fx6_v2", formats = { codec = [7, 8], video_format = [1], frame_rate = [7], scan_mode = [0], sq = [1], proxy = [1] } },
+  { name = "4K 3:2 Dist.Off", label = "4K 3:2 Dist.Off (24p)", l5 = "ogsq_fx6_v1", l16 = ["dmm7slot_fx6_v1", "e95quiet_fx6_v1", "nodist_fx6_v1", "outsz2560_fx6_v1", "zafrec_fx6_v2", "focus32_fx6_cave_v1", "focus32_fx6_commit_v1"], l19 = "ogfile2560_xavc_fx6_v2", formats = { codec = [7, 8], video_format = [1], frame_rate = [7], scan_mode = [0], sq = [1], proxy = [1] } },
 ]
 
 [[leftover]]                            # Sony's test switch the kit's option --fix sets, which the camera saves (menu.c left_ok): 0x18 is accepted, the next choice puts 0 back

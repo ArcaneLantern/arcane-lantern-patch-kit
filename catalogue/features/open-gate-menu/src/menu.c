@@ -713,8 +713,10 @@ static u32 dmm_put(struct io *io) { (void)io; return 0; }
 
 /* From what memory holds (cur, as read_now found it) to state t: only the spans that differ, each read back; on a failure every span written
  * is put back as it was found, last first, and `odd` says which one it was. SPANS are in the order of the writes: level 19, 16, 5; on a body whose kit writes its steps in
- * an order of its own (RANKED; the FX6's: memory, sensor, encoder, output size) in that order, and toward Off in the reverse order (the
- * kit's put back). A byte an earlier form left behind (left_ok) differs from every state's, so any write of a state puts it right. */
+ * an order of its own (RANKED; the FX6's: memory, sensor, encoder, output size) in that order. There the spans that go back to the camera's own bytes come
+ * before all others and in the reverse order, as in the kit's put back; toward Off those are all of them. So a word that sends Sony's code into a routine of
+ * ours is out before the routine is, on the way to every state: a 16:9 row has neither. A byte an earlier form left behind (left_ok) differs from every
+ * state's, so any write of a state puts it right. */
 #ifndef RANKED
 #define RANKED 0
 #endif
@@ -723,10 +725,10 @@ __attribute__((noinline)) static u32 switch_to(struct io *io, u32 t, volatile st
 {
     u16 *w = written(io);
     u32 nw = 0, fail = 0;
-    const u8 *to = image(io, t), *was = cur(io);
-    for (u32 q = 0; q < NSPAN && !fail; q++) {
-        u32 i = RANKED && !t ? NSPAN - 1 - q : q, off = span_off(i);
-        if (same(was + off, to + off, SPANS[i].len)) continue;
+    const u8 *to = image(io, t), *was = cur(io), *own = image(io, 0);
+    for (u32 q = RANKED ? 0 : NSPAN; q < 2u * NSPAN && !fail; q++) {
+        const u32 on = q >= NSPAN, i = on ? q - NSPAN : NSPAN - 1u - q, off = span_off(i), len = SPANS[i].len;
+        if (same(was + off, to + off, len) || (RANKED && same(to + off, own + off, len) == on)) continue;
         w[nw++] = (u16)i;
         fail = wr_span(io, &SPANS[i], to + off);
         if (fail) d->odd = i + 1u;

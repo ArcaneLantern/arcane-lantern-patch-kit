@@ -10,7 +10,7 @@
 model = "ILCE-7RM5"
 firmware = "4.00"
 magic = 0x3152474f                      # the block's first word ("OGR1")
-design = { ntsc = "ogmenu_r5_v7", pal = "ogmenu_pal_r5_v7" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; 4K 3:2 at 50p and 60p in its right shape (below)
+design = { ntsc = "ogmenu_r5_v8", pal = "ogmenu_pal_r5_v8" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; 4K 3:2 at 50p and 60p in its right shape (below; v8: where the camera focuses, below)
 
 [appfw]
 data_delta = 0x10000
@@ -176,25 +176,34 @@ screen = "lcdfill_a7r5_v1"              # the A7R V kit's rear-screen step (S16)
 # as the picture's one, after it, from a table of its own (ZafSgcTable), and that table still held the stock number of lines: from stills into Movie the
 # live view then had a band at the bottom or turned purple, until the next switch. The step gives those records the size's own values.
 # Found by Himpq, on whose A6700 seven such words cured it (a6700-open-gate-test pull request 32). Made for this body by the rule that Sony's own pairs of
-# records follow, and checked with Sony's two routines from this body's program: emulated only.
+# records follow, and checked with Sony's two routines from this body's program.
+# The same records say which of the sensor's focus rows comes first and how many there are, and a 3:2 size sends more of them, from an earlier one: with
+# Sony's 16:9 numbers left in there the camera focused beside the chosen spot (issue 58; found by Maximapple, measured on a tester's FX30). Since v8 the
+# step writes all that follows from the size's focus rows, by the rule that the records of every one of Sony's modes follow (src/focus/focus_rows.py).
+# zafrec60 is the same for the mode of 4K 3:2 at 60p and 50p, on top of lynchseattle's step, which has most of those numbers already: the first focus row is
+# row 0, not 1, and the second record's number of all lines 2249, not 2245.
+# focus32 (level 16, words), also since v8: in Movie Sony's program takes every picture for 16:9 when it turns a chosen spot or the box of a face into a
+# place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
+# says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
+# Both are emulated only: no camera has run them.
 [families.ntsc]
 mode = 0x8c0
 more = [0x880, 0x820]                 # 0x820: 59.94p and 50p
-order = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1", "vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v1", "ogh2560_a7r5_v1", "og60_a7r5_v7"]
-hooks = [["clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], ["ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1"], ["ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1"]]
+order = ["focus32_a7r5_cave_v1", "ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1", "vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v2", "zafrec60_a7r5_v1", "ogh2560_a7r5_v1", "og60_a7r5_v7", "focus32_a7r5_commit_v1"]
+hooks = [["focus32_a7r5_cave_v1", "focus32_a7r5_commit_v1"], ["clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], ["ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1"], ["ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = "ogh2560_a7r5_v1", l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
-  { name = "4K 3:2 60p", label = "4K 3:2 (60p)", l5 = ["ogh2560_a7r5_v1", "og60_a7r5_v7"], l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC HS 4K" = ["60P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = "ogh2560_a7r5_v1", l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v2", "focus32_a7r5_cave_v1", "focus32_a7r5_commit_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
+  { name = "4K 3:2 60p", label = "4K 3:2 (60p)", l5 = ["ogh2560_a7r5_v1", "og60_a7r5_v7"], l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v2", "zafrec60_a7r5_v1", "focus32_a7r5_cave_v1", "focus32_a7r5_commit_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC HS 4K" = ["60P"] } },
 ]
 
 [families.pal]                          # the same steps on a PAL camera (25p, 50p). Both have recorded on a tester's A7R V in tries in RAM (issue 16; 50p with the ratio before v7)
 mode = 0x880
 more = [0x8c0, 0x820]
-order = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1", "vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v1", "ogh2560_a7r5_v1", "og60_a7r5_v7"]
-hooks = [["clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], ["ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1"], ["ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1"]]
+order = ["focus32_a7r5_cave_v1", "ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1", "vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v2", "zafrec60_a7r5_v1", "ogh2560_a7r5_v1", "og60_a7r5_v7", "focus32_a7r5_commit_v1"]
+hooks = [["focus32_a7r5_cave_v1", "focus32_a7r5_commit_v1"], ["clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], ["ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1"], ["ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogh2560_a7r5_v1", l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
-  { name = "4K 3:2 50p", label = "4K 3:2 (50p)", l5 = ["ogh2560_a7r5_v1", "og60_a7r5_v7"], l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC HS 4K" = ["50P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogh2560_a7r5_v1", l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v2", "focus32_a7r5_cave_v1", "focus32_a7r5_commit_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
+  { name = "4K 3:2 50p", label = "4K 3:2 (50p)", l5 = ["ogh2560_a7r5_v1", "og60_a7r5_v7"], l16 = ["vwin_a7r5_v2", "outsz2560_a7r5_v1", "ddxcopy_a7r5_cave_v1", "ddxcopy_a7r5_commit_v1", "ddxbase_a7r5_cave_v1", "ddxbase_a7r5_commit_v1", "zafrec_a7r5_v2", "zafrec60_a7r5_v1", "focus32_a7r5_cave_v1", "focus32_a7r5_commit_v1"], l19 = ["ogfile2560_hs_s_a7r5_v3", "ogfilesi2560_a7r5_v2", "ogfile2560_60p_a7r5_v1", "encmem_a7r5_v1", "clipinfo_a7r5_cave_v1", "clipinfo_a7r5_commit_v1"], takes = { "XAVC HS 4K" = ["50P"] } },
 ]

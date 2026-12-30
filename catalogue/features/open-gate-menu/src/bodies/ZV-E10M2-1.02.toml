@@ -15,7 +15,7 @@
 model = "ZV-E10M2"
 firmware = "1.02"
 magic = 0x3245474f                      # the block's first word ("OGE2")
-design = { ntsc = "ogmenu_e10_v7", pal = "ogmenu_pal_e10_v7" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits
+design = { ntsc = "ogmenu_e10_v8", pal = "ogmenu_pal_e10_v8" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v8: where the camera focuses, below
 
 [appfw]
 data_delta = 0x10000
@@ -182,27 +182,34 @@ screen = "lcdfill_zve10m2_v1"           # S16: the whole 3:2 picture on the 3:2 
 # as the picture's one, after it, from a table of its own (ZafSgcTable), and that table still held the stock number of lines: from stills into Movie the
 # live view then had a band at the bottom or turned purple, until the next switch. The step gives those records the size's own values.
 # Found by Himpq, on whose A6700 seven such words cured it (a6700-open-gate-test pull request 32). Made for this body by the rule that Sony's own pairs of
-# records follow, and checked with Sony's two routines from this body's program: emulated only.
+# records follow, and checked with Sony's two routines from this body's program.
+# The same records say which of the sensor's focus rows comes first and how many there are, and a 3:2 size sends more of them, from an earlier one: with
+# Sony's 16:9 numbers left in there the camera focused beside the chosen spot (issue 58; found by Maximapple, measured on a tester's FX30). Since v8 the
+# step writes all that follows from the size's focus rows, by the rule that the records of every one of Sony's modes follow (src/focus/focus_rows.py).
+# focus32 (level 16, words), also since v8: in Movie Sony's program takes every picture for 16:9 when it turns a chosen spot or the box of a face into a
+# place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
+# says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
+# Both are emulated only: no camera has run them.
 [families.ntsc]
 mode = 0x8c0
 more = [0x830, 0x880, 0x890, 0x8d0]
-order = ["ogfile2560_hs_s_zve10m2_v2", "ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1", "outsz2560_zve10m2_v1", "og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v1", "ogsq_zve10m2_v1"]
-hooks = [["clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], ["ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1"], ["ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"]]
+order = ["focus32_zve10m2_cave_v1", "ogfile2560_hs_s_zve10m2_v2", "ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1", "outsz2560_zve10m2_v1", "og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v2", "ogsq_zve10m2_v1", "focus32_zve10m2_commit_v1"]
+hooks = [["focus32_zve10m2_cave_v1", "focus32_zve10m2_commit_v1"], ["clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], ["ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1"], ["ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (24p)", l5 = "ogsq_zve10m2_v1", l16 = ["outsz2560_zve10m2_v1", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v1"], l19 = ["ogfile2560_hs_s_zve10m2_v2", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"] } },
-  { name = "5.7K 3:2", label = "5.7K 3:2 (24p)", l5 = "ogsq_zve10m2_v1", l16 = ["og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v1"], l19 = ["ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (24p)", l5 = "ogsq_zve10m2_v1", l16 = ["outsz2560_zve10m2_v1", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v2", "focus32_zve10m2_cave_v1", "focus32_zve10m2_commit_v1"], l19 = ["ogfile2560_hs_s_zve10m2_v2", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"] } },
+  { name = "5.7K 3:2", label = "5.7K 3:2 (24p)", l5 = "ogsq_zve10m2_v1", l16 = ["og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v2", "focus32_zve10m2_cave_v1", "focus32_zve10m2_commit_v1"], l19 = ["ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P"] } },
 ]
 
 [families.pal]                         # 25p: XAVC S 4K only (XAVC HS 4K offers 50p and 100p)
 mode = 0x8c0
 more = [0x830, 0x880, 0x890, 0x8d0]
-order = ["ogfile2560_hs_s_zve10m2_v2", "ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1", "outsz2560_zve10m2_v1", "og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v1", "ogsq_zve10m2_v1"]
-hooks = [["clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], ["ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1"], ["ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"]]
+order = ["focus32_zve10m2_cave_v1", "ogfile2560_hs_s_zve10m2_v2", "ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1", "outsz2560_zve10m2_v1", "og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v2", "ogsq_zve10m2_v1", "focus32_zve10m2_commit_v1"]
+hooks = [["focus32_zve10m2_cave_v1", "focus32_zve10m2_commit_v1"], ["clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], ["ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1"], ["ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_zve10m2_v1", l16 = ["outsz2560_zve10m2_v1", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v1"], l19 = ["ogfile2560_hs_s_zve10m2_v2", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
-  { name = "5.7K 3:2", label = "5.7K 3:2 (25p)", l5 = "ogsq_zve10m2_v1", l16 = ["og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v1"], l19 = ["ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1"], takes = { "XAVC S 4K" = ["25P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_zve10m2_v1", l16 = ["outsz2560_zve10m2_v1", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v2", "focus32_zve10m2_cave_v1", "focus32_zve10m2_commit_v1"], l19 = ["ogfile2560_hs_s_zve10m2_v2", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
+  { name = "5.7K 3:2", label = "5.7K 3:2 (25p)", l5 = "ogsq_zve10m2_v1", l16 = ["og57cp_zve10m2_v2", "ddxcopy_zve10m2_cave_v1", "ddxcopy_zve10m2_commit_v1", "ddxbase_zve10m2_cave_v1", "ddxbase_zve10m2_commit_v1", "zafrec_zve10m2_v2", "focus32_zve10m2_cave_v1", "focus32_zve10m2_commit_v1"], l19 = ["ogfile57r300m1_zve10m2_v4", "clipinfo_zve10m2_cave_v1", "clipinfo_zve10m2_commit_v1", "play57_zve10m2_v1", "play57end_zve10m2_v1"], takes = { "XAVC S 4K" = ["25P"] } },
 ]
 
 [[leftover]]                            # the scaler unit-count byte the kit's 5.7K step sets, which the camera saves (menu.c left_ok): 3 is accepted, and 0 is put back when a choice goes in

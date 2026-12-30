@@ -37,6 +37,7 @@ Prints one line per case (PASS / FAIL) and a count per family; exits 1 when a ca
 
 import argparse
 import concurrent.futures
+import itertools
 import json
 import random
 import re
@@ -976,9 +977,11 @@ class Emu:
         assert struct.unpack("<I", self.mu.mem_read(BUSY, 4))[0] == 1, "the camera's memory is worked on without the lock"
 
     def hook_alone(self, code_keys, hook_keys):
-        """A byte of a hook step is other than stock, and not every byte of its code step is in place (as one of the states has it)."""
+        """A byte of a hook step is other than stock, and not every byte of its code step is in place, as one of the states that have the step has it (a
+        16:9 row does not: its bytes there are the camera's own, an empty place)."""
         F = self.X.F
-        return any(self.at(k) != F.stock[k] for k in hook_keys) and not any(all(self.at(k) == F.val[s][k] for k in code_keys) for s in range(1, len(F.states)))
+        has = [s for s in range(1, len(F.states)) if any(F.val[s][k] != F.stock[k] for k in code_keys)]
+        return any(self.at(k) != F.stock[k] for k in hook_keys) and not any(all(self.at(k) == F.val[s][k] for k in code_keys) for s in has)
 
     def hook_check(self):
         """After every write to the coprocessor and to libmpr.so: no hook stands without the whole of its code. What is seen is kept on the body
@@ -1420,19 +1423,48 @@ def no_keep_cases(X, mk, case, names, n):
 
 def hooks_case(X, case):
     """What every run of every case of this family showed of its hooks (Emu.hook_check): the last case."""
-    if X.hook_keys and not X.fmtw:
+    if X.hook_keys:
         case("hooks: in every run of every case of this family, after each of %d looks at a write, no hook stood without the "
              "whole of its code (%s)" % (X.hook_writes, "; ".join("%s then %s" % (c, h) for _a, _b, c, h in X.hook_keys)),
              X.hook_writes > 0 and not X.hook_bad)
 
 
+def way(X, s, t):
+    """A change from state s to state t as menu.c's switch_to is to write it on a body with `order`: first the spans that go back to the camera's own
+    bytes, last first, then all others in their order. Each as the write it takes: the coprocessor's lines, or the place in libmpr.so."""
+    F, back, on = X.F, [], []
+    for area, a, ln, _lv in F.spans:
+        keys = [(area, a + i) for i in range(ln)]
+        if area in (A_AV, A_CODE) or all(F.val[s][k] == F.val[t][k] for k in keys):
+            continue
+        p = X.recs[area] + a if REC_AREAS(area) else a
+        at = ("lm", a, ln) if area == A_LM else ("cp", p & ~63, (p + ln + 63 & ~63) - (p & ~63))
+        (back if all(F.val[t][k] == F.stock[k] for k in keys) else on).append(at)
+    return back[::-1] + on
+
+
+def went(X, e, s, t):
+    """What the block did write of way(X, s, t)'s places, in its order (the rear screen's words and the raw write buffer's are no step of the order)."""
+    at = [("lm", int(c[1], 16) - LMBASE, c[2]) if c[0] == "pwrite" else ("cp", c[2], c[3]) for c in wrote(e.calls) if c[0] in ("pwrite", "xfer")]
+    known = set(way(X, s, t))
+    return [x for x in at if x in known]
+
+
 def order_cases(X, mk, case, names, n, A0, fmt_ok):
     """A family that keeps its kit's step order (the body file's `order`, menu.c RANKED) on a body with stills and movie: the writes
-    toward a gate in that order and toward Off in the reverse. And its hooks (`hooks`: a code step, then the step whose words send the
-    camera's own code into it): whatever fails, the hook is never in place without the whole of its code. That is looked at after
-    every write to the coprocessor and to libmpr.so of every run of every case of this family (Emu.hook_check); the last case here says
-    what was seen."""
+    toward a gate in that order and toward Off in the reverse; from one gate straight to another first what goes back, then the rest. And its
+    hooks (`hooks`: a code step, then the step whose words send the camera's own code into it): whatever fails, the hook is never in place
+    without the whole of its code. That is looked at after every write to the coprocessor and to libmpr.so of every run of every case of this
+    family (Emu.hook_check); the last case here says what was seen."""
     F = X.F
+    for s in range(1, n):
+        for t in range(1, n):
+            if s != t:
+                bad = len(X.hook_bad)
+                e = mk(state=s, fmt=fmt_ok(t))
+                r = e.call("og_commit", X.opts[t])
+                case("order: %s -> %s directly: what goes back to the camera's own bytes first, last step first, then the rest in the kit's order; no word leads "
+                     "into a routine that is not whole" % (names[s], names[t]), r == 1 and e.levels() == {l: t for l in L} and went(X, e, s, t) == way(X, s, t) and len(X.hook_bad) == bad)
     big = X.big
     steps = F.step_order
     # the steps that change between Off and the last state, by where they write: a coprocessor line, or libmpr.so as a whole. The
@@ -1504,15 +1536,19 @@ def code_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
     words = sorted({a & ~3 for ar, a in F.order if ar == A_CODE})
     word = lambda s, w: bytes(F.val[s][(A_CODE, w + i)] for i in range(4))
 
+    def in_order(t):
+        """The block's spans as a commit to t goes through them: those that go back to the camera's own bytes, the last one first, then the others (way())."""
+        own = [sp for sp in F.spans if all(F.val[t][(sp[0], sp[1] + i)] == F.stock[(sp[0], sp[1] + i)] for i in range(sp[2]))]
+        return own[::-1] + [sp for sp in F.spans if sp not in own]
+
     def diff(s, t):
-        """The words a commit s -> t stores, in its order: the block's spans (toward Off from the last to the first), each upward."""
-        spans = [sp for sp in F.spans if sp[0] == A_CODE]
-        return [w for _ar, a, ln, _lv in (spans if t else spans[::-1]) for w in range(a, a + ln, 4) if word(s, w) != word(t, w)]
+        """The words a commit s -> t stores, in its order, each span upward."""
+        return [w for ar, a, ln, _lv in in_order(t) if ar == A_CODE for w in range(a, a + ln, 4) if word(s, w) != word(t, w)]
 
     def kinds(s, t):
         """The kinds of write of a commit s -> t in its order, repeats as one: libmpr.so, instructions, the coprocessor (av-cam.bin's
         tables are left out: they are plain stores)."""
-        ks = [{A_LM: "pwrite", A_CODE: "code"}.get(ar, "xfer") for ar, a, ln, _lv in (F.spans if t else F.spans[::-1])
+        ks = [{A_LM: "pwrite", A_CODE: "code"}.get(ar, "xfer") for ar, a, ln, _lv in in_order(t)
               if ar != A_AV and any(F.val[s][(ar, a + i)] != F.val[t][(ar, a + i)] for i in range(ln))]
         return [k for i, k in enumerate(ks) if not i or ks[i - 1] != k]
 
@@ -1532,7 +1568,8 @@ def code_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
             r = e.call("og_commit", X.opts[t])
             want = [(w, int.from_bytes(word(t, w), "little")) for w in diff(s, t)]
             case("instructions: commit %s -> %s: %s; the caches fresh, the pages otherwise as in the file, released"
-                 % (names[s], names[t], "%d words stored, each once, in the order of the steps (toward Off the reverse)" % len(want) if want else "none stored"),
+                 % (names[s], names[t], "%d words stored, each once, those that go back to Sony's first, in the reverse order of the steps, then the others in it" % len(want)
+                    if want else "none stored"),
                  r == 1 and e.stores == want and code_is(e, t) and e.fresh() and e.released() and e.only_sites_changed() and set(e.synced) >= {(w & ~0xFFF, w & 0xFFF) for w in words})
     for s in range(n):
         e = mk(state=s)
@@ -1546,10 +1583,13 @@ def code_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
     e.call("og_commit", X.opts[s])
     case("instructions: Off -> %s: the cache sequence ran over every word before the first store (were it not allowed, nothing would be changed)" % names[s],
          first and first[0] >= {(w & ~0xFFF, w & 0xFFF) for w in words})
-    want = kinds(0, s)
+    want, first = kinds(0, s), around(X)[0]
+    head = ["xfer"] if first else []
+    lead = [c[2] for c in itertools.takewhile(lambda c: c[0] == "xfer", (c for c in e.calls if c[0] in ("pwrite", "code") or (c[0] == "xfer" and c[1] == 1)))]
     case("instructions: Off -> %s: the writes in the order of the steps (%s): the instructions after the encoder's step and before the first "
-         "coprocessor write" % (names[s], ", ".join({"pwrite": "libmpr.so", "code": "instructions", "xfer": "coprocessor"}[k] for k in want)),
-         seen(e) == want and want[0] == "pwrite" and want[-2:] == ["code", "xfer"] and want.count("xfer") == 1)
+         "coprocessor write%s" % (names[s], ", ".join({"pwrite": "libmpr.so", "code": "instructions", "xfer": "coprocessor"}[k] for k in want),
+                                  " but the autofocus' routine, which goes before everything" if first else ""),
+         seen(e) == want and want[:len(head) + 1] == [*head, "pwrite"] and lead == first and want[-2:] == ["code", "xfer"] and want.count("xfer") == 1 + len(head))
     e = mk(state=s, sysmode=2, fmt=fmt_ok(s))
     e.call("og_commit", A0)
     case("instructions: %s -> Off: the reverse: put back after the last of the sensor's and output words, the encoder's step last" % names[s],
@@ -1824,6 +1864,19 @@ def level_lines(X, lv, state=None):
             if F.level[k] == lv and O.cp_area(k[0]) and (state is None or F.val[state][k] != F.val[0][k])}
 
 
+def around(X):
+    """The pair of `hooks` that stands around all other steps, its routine as the very first step of `order` and the words that lead to it as the very last
+    (the autofocus', src/focus/): the first line of each of its coprocessor writes toward a 3:2 size, (the routine's, the words'). Two empty lists without one."""
+    F = X.F
+    if not F.step_order or [F.step_order[0], F.step_order[-1]] not in [list(h) for h in F.hooks]:
+        return [], []
+    line = lambda area, a: (X.recs[area] + a if REC_AREAS(area) else a) & ~63
+    first, last = ([line(area, a) for area, a, _ln, _lv in F.spans if F.rank[(area, a)] == r] for r in (0, len(F.step_order) - 1))
+    O.need(first and last and not {*first, *last} & {line(area, a) for area, a, _ln, _lv in F.spans if O.cp_area(area) and 0 < F.rank[(area, a)] < len(F.step_order) - 1},
+           "another step writes into a line of the outer pair")
+    return first, last
+
+
 def only_lines(X):
     """Lines only level 16 writes and lines only level 5 writes: a line both write (a step on top of another, as the A7R V's fine window
     on its sensor tables) is written in both phases."""
@@ -1866,14 +1919,16 @@ def base_cases(X, mk, case, names, n, A0, fmt_ok):
     big = X.big
     e = mk(state=0, fmt=fmt_ok(big))
     e.call("og_commit", X.opts[big])
-    seq = [c for c in e.calls if c[0] in ("pwrite", "xfer") and (c[0] == "pwrite" or c[1] == 1)]
-    first_cp = next(i for i, c in enumerate(seq) if c[0] == "xfer")
-    only16, only5 = only_lines(X)
-    cpw = [c[2] for c in seq[first_cp:]]
-    last16 = max(i for i, a in enumerate(cpw) if a in only16)
-    first5 = min(i for i, a in enumerate(cpw) if a in only5)
-    case("Off -> %s: the libmpr.so writes (level 19) before the first coprocessor write; the level 16 words before the level 5 tables" % names[big],
-         all(c[0] == "pwrite" for c in seq[:first_cp]) and all(c[0] == "xfer" for c in seq[first_cp:]) and last16 < first5)
+    at = [c[2] if c[0] == "xfer" else None for c in e.calls if c[0] == "pwrite" or (c[0] == "xfer" and c[1] == 1)]       # a coprocessor line, or None: libmpr.so
+    (first, last), (only16, only5) = around(X), only_lines(X)
+    steps = [a for a in at if a in {w[1] for w in way(X, 0, big)}]                          # without the rear screen's words and the raw write buffer's, which are no step
+    rest = [a for a in at[len(first):] if a not in last]
+    first_cp = next(i for i, a in enumerate(rest) if a is not None)
+    last16 = max(i for i, a in enumerate(rest) if a in only16)
+    first5 = min(i for i, a in enumerate(rest) if a in only5)
+    case("Off -> %s: %sthe libmpr.so writes (level 19) before the first coprocessor write; the level 16 words before the level 5 tables%s"
+         % (names[big], "the autofocus' routine before everything; then " if first else "", "; the words that lead to that routine after everything" if last else ""),
+         at[:len(first)] == first and steps[len(steps) - len(last):] == last and not {*first} & {*rest} and None not in rest[first_cp:] and last16 < first5)
     bad1 = X.fmt_bad(1)
     for mode in (1, 2, 3, 4):
         case("item availability in system mode %d: 0 (never greyed: Sony's dialog for a greyed item does not know this menu id)" % mode,
@@ -2266,8 +2321,12 @@ def wake_cases(X, mk, case, names, n, A0, fmt_ok, fmt_bad):
         seq = [c[2] for c in cpw(e)]
         scr = {a & ~63 for a in stock_w}
         tab = [a for a in seq if a not in scr]
-        case("wake: %s again: %s" % (names[k], "the level 16 words before the level 5 tables, the screen words last" if tall else "the level 5 tables, no screen word"),
-             tab and (max(i for i, a in enumerate(tab) if a in only16) < min(i for i, a in enumerate(tab) if a in only5) if tall else set(tab) <= only5)
+        first, last = around(X) if tall else ([], [])
+        rest = tab[len(first):len(tab) - len(last)]
+        case("wake: %s again: %s" % (names[k], "%sthe level 16 words before the level 5 tables%s, the screen words last"
+                                     % (("the autofocus' routine, ", ", the words that lead to it") if first else ("", "")) if tall else "the level 5 tables, no screen word"),
+             rest and (max(i for i, a in enumerate(rest) if a in only16) < min(i for i, a in enumerate(rest) if a in only5) if tall else set(tab) <= only5)
+             and tab[:len(first)] == first and tab[len(tab) - len(last):] == last and not {*first, *last} & {*rest}
              and all(a in scr for a in seq[len(tab):]) and seq[:len(tab)] == tab and (tall or seq == tab))
         e = mk(levels=half(k), screen="fill")
         v = e.call("og_get")
@@ -3921,10 +3980,33 @@ def fault_cases(X, case, names, runs=4, most=12, events=60):
     case("faults: together %d openings on a gate: enough to say something" % gates, gates >= 12)
 
 
+def live_hook_cases(X, mk, case, names, big, ok):
+    """The same for the hooks of a body without stills (order_cases has the others): the writes happen on the way into Movie, and any of them may fail."""
+    F = X.F
+    stock = lambda e, keys: all(e.at(k) == F.stock[k] for k in keys)
+    lines = lambda keys: sorted({k[1] & ~63 for k in keys})
+    for code_keys, hook_keys, code, hook in X.hook_keys:
+        O.need({k[0] for k in code_keys + hook_keys} == {A_CP}, "%s, %s: a pair lies in the coprocessor's memory" % (code, hook))
+        for what, keys in ((hook, hook_keys), (code, code_keys)):
+            for which, at in (("first", lines(keys)[0]), ("last", lines(keys)[-1])):
+                bad = len(X.hook_bad)
+                e = mk(state=0, fmt=ok(big), fail={"cp_write_at": at, "cp_persist": 1})
+                e.call("og_commit", X.opts[big])
+                e.go(X.idle).go(MOVIE)
+                case("hooks: into Movie with %s chosen, the write of %s's %s line fails every time: %s and %s are back to stock, every level Off, released"
+                     % (names[big], what, which, hook, code), e.data()["why"] in (E_WRITE, E_UNDO) and stock(e, hook_keys) and stock(e, code_keys) and e.levels() == ALL(0) and e.released() and len(X.hook_bad) == bad)
+        e = mk(state=big, fmt=ok(big), fail={"cp_write_at": lines(code_keys)[0], "cp_persist": 1})
+        e.call("og_commit", X.option0)
+        e.go(X.idle).go(MOVIE)
+        at = [c[2] for c in wrote(e.calls) if c[0] == "xfer"]
+        case("hooks: into Movie with Off chosen, the write that takes %s out fails every time: %s is out by then (it goes first), and no word leads into half a routine"
+             % (code, hook), e.data()["why"] in (E_WRITE, E_UNDO) and max(at.index(x) for x in lines(hook_keys)) < min(at.index(x) for x in lines(code_keys) if x in at) and not X.hook_bad)
+
+
 def live_cases(X, mk, case, names, n, A0):
     """A body without stills whose states need several setting words (the FX6's branch: appfw.format_words). The leaf's set gives the
     confirmed row's value (no browsing stage). A choice is remembered and shown at once; it is written on the next way from playback into
-    Movie, before Sony's step, in the kit's own order toward a gate and in the reverse order toward Off (pool.h RANKED). The value is kept
+    Movie, before Sony's step, in the kit's own order toward a gate and in the reverse order toward Off (menu.c RANKED). The value is kept
     in Sony's leaf cache as well, once the item is installed."""
     saved_case(X, case, n)
     F, big, ok = X.F, n - 1, X.fmt_ok
@@ -3963,7 +4045,8 @@ def live_cases(X, mk, case, names, n, A0):
                 case("%s: %s in place, %s chosen: remembered and shown, nothing opened or written; into playback: still nothing; into movie: every level %s "
                      "before Sony's step, only the sites written, released" % ("set by the row's value" if how == "og_set" else "set by the option's number", names[s], names[t], names[t]),
                      a and b and at == ALL(t) and e.opened == [("mode step", t, True)] and e.only_sites_changed() and e.released() and e.data()["want"] == t + 1
-                     and bool(wrote(e.calls)) == (s != t) and e.call("og_get") == t and e.call("og_val") == t and cache(e) == t)
+                     and bool(wrote(e.calls)) == (s != t) and went(X, e, s, t) == way(X, s, t) and e.call("og_get") == t and e.call("og_val") == t and cache(e) == t)
+    live_hook_cases(X, mk, case, names, big, ok)
     e = mk(state=0, fmt=ok(big))
     e.call("og_commit", X.opts[big])
     e.call("og_commit", A0)

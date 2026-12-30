@@ -263,17 +263,17 @@ class Family:
         self.wide = [s.get("shape") == "16:9" for s in f["states"]]
         need(all(w or "shape" not in s for w, s in zip(self.wide, f["states"])) and not self.wide[0] and False in self.wide[1:]
              and not any(w and s[2][16] for w, s in zip(self.wide, self.states)), "%s: shape is 16:9, of a state without an output size step" % fam)
-        # order: the kit's own order of its steps (the FX6's: memory, sensor, encoder, output size), which the block keeps (menu.c RANKED);
-        # without it the block writes level 19, 16, 5
+        # order: the kit's own order of its steps (the FX6's: memory, sensor, encoder, output size), which the block keeps toward a gate; what goes
+        # back to the camera's own bytes goes before that and in the reverse order (menu.c RANKED). Without it the block writes level 19, 16, 5
         self.step_order = list(f.get("order", ()))
         named = {x for _n, _l, ds in self.states for v in ds.values() for x in v}
         need(not self.step_order or (set(self.step_order) == named and len(self.step_order) == len(named)),
              "%s: order names every step of the states once" % fam)
         # hooks: pairs [code step, hook step] of `order`. The hook step's words send the camera's own code into the bytes the code step
         # writes (the kits' ddxbase: a routine in a free place of the coprocessor's program, then the branches into it). So the code
-        # must be whole before any of the hook is written, and stay whole until all of the hook is put back. The order gives that
-        # (menu.c RANKED: toward a gate the table's order; toward Off, and when a write fails, the reverse); emu_block.py holds every
-        # run of every case to it.
+        # must be whole before any of the hook is written, and stay whole until all of the hook is put back. The order gives that, also from
+        # one state straight to another (menu.c switch_to; until 30 December 2026 a change from a 3:2 size to a 16:9 row took the code out
+        # first, and the hook some milliseconds later); emu_block.py holds every run of every case to it.
         self.hooks = [tuple(h) for h in f.get("hooks", ())]
         for h in self.hooks:
             need(len(h) == 2 and all(x in self.step_order for x in h) and self.step_order.index(h[0]) < self.step_order.index(h[1]),
@@ -373,8 +373,8 @@ class Family:
             key = (AREAS[x["area"]], x["address"])
             need(key not in self.stock and key[0] == A_CP and x["value"] != x["stock"], "a left-over byte is a coprocessor byte no state writes")
             self.stock[key], self.level[key], self.leftover[key] = x["stock"], L16, x["value"]
-            if self.step_order:
-                self.rank[key] = min(self.step_order.index(s) for _n, _l, ds in self.states[1:] for s in ds[16])
+            if self.step_order:                             # written with the first step of level 16 that is no part of a pair in `hooks`
+                self.rank[key] = min(self.step_order.index(s) for _n, _l, ds in self.states[1:] for s in ds[16] if not any(s in h for h in self.hooks))
         for k in range(len(self.states)):                   # a byte a state does not write holds its stock value in that state
             for key, s in self.stock.items():
                 self.val[k].setdefault(key, s)

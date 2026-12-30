@@ -350,6 +350,12 @@ contributed:
   second table, the focus rows' controller's. The steps zafrec on all 13 bodies
   follow them. MattMillerDP (fx3-open-gate-test, issue 9) and aumenfilmco
   (a7siii-open-gate-test, issue 3) had reported what it looks like.
+- Maximapple: the first focus row and the number of rows in the same table,
+  which every open gate had left at 16:9 (this repository, issue 58). The steps
+  zafrec set them now, on all 13 bodies; they are Arcane Lantern's own, made
+  after that finding. salt-fx30 (issue 58) and christian-ofigueiredo
+  (fx30-open-gate-test, issue 5) had reported what it looks like, and salt-fx30
+  measured it on a camera.
 - Jungly78: XAVC S-I 4K at 4224 x 2816 on the ZV-E1 (zve1-open-gate-test, issue
   60), found and recorded on their camera, and by i30mb1 on another. The step
   here is Arcane Lantern's own, made after it.
