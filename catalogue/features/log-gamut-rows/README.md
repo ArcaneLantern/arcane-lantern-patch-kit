@@ -72,7 +72,9 @@ from the card (loader 1.9), so they are `works` there. On 23 December 2026 a tes
 appear in Picture Profile and the picture is visibly log-like; nobody has measured it there yet (issue 30). That was the block's first version, so it
 may have been Sony's S-Log3 curve. On 26 December 2026 a tester reported from an A7C II 2.01 that the rows appear and the gamut rows change the colors, but
 the curve stays S-Log3 (issue 32). With the first test build of 0.3.2, the same block, clips at ISO 800 and 3200 had the right curves that day, and some minutes later they were
-S-Log3 again. After that nothing brought the curves back: not another row in the same profile, not another profile. Only the colors changed. These reports are the reason for the changes above. No camera has run the block as it is now. For the other bodies no result has been reported.
+S-Log3 again. After that nothing brought the curves back: not another row in the same profile, not another profile. Only the colors changed. These reports are the reason for the changes above.
+With them the same A7C II gives the right curves, in a try in RAM of the second test build: on 28 December 2026 the tester measured the median brightness of clips of one scene, 31, 25 and 21% at ISO 800 for S-Log3,
+Log R and Log A4, and 46, 38 and 32% at ISO 3200. The curves were still right after the camera had restarted or slept once. For the other bodies no result has been reported.
 
 **Status:** by the run records of each camera (`catalogue.py matrix`). A body without a run record is `test`.
 

@@ -4525,8 +4525,7 @@ it, and only then asks for the second. `NONE` is asked for only while `NEUTRAL` 
 `ogmenu_fx3_v6n`, in RAM and then from the card with the loader installed: 4K 3:2, 4.2K 3:2 and Off, at 25p, without a restart. Version 7 has that way in unchanged, with what this section adds; it has not
 run.
 
-**The De-Squeeze menu** has the old question still, on the three bodies where it has code of its own (A7CR, A6700, A7S III): on PAL in XAVC HS 4K it takes no choice in movie. Its page says so. It is not
-changed here.
+**The De-Squeeze menu** had the old question too, on the three bodies where it has code of its own (A7CR, A6700, A7S III): section 53.
 
 | Body | The File Format item: its function, the greying byte | Designs | The block's cases, NTSC / PAL | Sony's menu code, checks |
 |---|---|---|---|---|
@@ -4558,3 +4557,143 @@ changed here.
 - What takes the A7R V's 50p out, and which place of the FX30 is only half there after a sleep.
 - Open gate with Sony's cinematic mode (Cinematic Vlog where the menu has it). The rules of nine bodies know it, as one of the settings that grey the frame rate. Before, a size could go in with it from
   stills only.
+
+## 53. The De-Squeeze menu: a choice in movie where Sony's frame rate has none (2026-12-28; emulated only)
+
+**What was wrong.** The block built here for the A7CR, the A6700 and the A7S III asked the old question of section 52: a listed Rec Frame Rate item that is greyed meant a camera at work, and no choice was
+taken. Sony greys that item for settings too. On an A7CR on PAL in XAVC HS 4K it is greyed for good, because the format has 50p alone there. The A6700 and the A7S III have 100p as well, so on them it takes a
+setting that fixes the rate: Sony's cinematic mode, RAW output, the quality of a stream. No tester had reported it; it was seen while the Open Gate item was corrected.
+
+**The change** (`dsq.c`, `blocked()`). In movie the camera is busy when a listed Rec Frame Rate item is greyed and Sony's File Format item is greyed too. The function for the second is found by the Open Gate
+item's `steps.py` (`format_item()`), which the builder now asks. The same step makes sure that the body file names every Rec Frame Rate item Sony has. Nothing else in the block or in its records changed.
+
+**Why that is the right question here.** Sony's rules for these items were read again on the three bodies. A recording, a card being written to, the self-timer of a movie, a stream that connects or runs, a
+preview and a still lock grey both. Ten more causes grey the File Format item and no Rec Frame Rate item: stages of focus bracketing, interval shooting and pixel shift, a still being recorded, a picture
+being transferred. The item takes a choice there, as before. When the rate alone is greyed, Sony's own menu still lets the File Format be changed, which opens the recorder again. A choice of this item does
+less: it changes how the preview is drawn, and asks for one new layout of the screen. And no new state can come about: a shape chosen in photo mode was in place in movie with such a setting before, too.
+
+| Body | The File Format item: its function, the greying byte | Design | The block's cases | Sony's menu code, checks | The Open Gate item's block beside it, checks |
+|---|---|---|---|---|---|
+| A7CR 2.01 | 0x1be0dc8, 0x7e6cbf4 | `dsqmenu_cr_v3` | 4,691 | 433 | 66 |
+| A6700 2.00 | 0x2342224, 0x8d36030 | `dsqmenu_a67_v4` | 4,854 | 419 | 402 |
+| A7S III 5.01 | 0x1c423e0, 0x7f81c2c | `dsqmenu_s3_v4` | 6,454 | 433 | 194 |
+
+**Checked.**
+- 15,999 cases, all passed. New are every mode with each Rec Frame Rate item greyed or none, and the File Format item greyed or not; and the same with Sony's own functions answering, for every File Format.
+- 18 blocks that are broken on purpose, three of them new: busy by Rec Frame Rate alone (the old question), by File Format alone, and by a rate item that is not the one listed. Each is noticed on all three
+  bodies.
+- `test_desqueeze_menu.py` looks for the new question in the camera files; the files of the third test build fail it.
+- Sony's own menu code with the new blocks: 1,285 checks, all passed.
+- A choice made through Sony's own menu code in movie, for every File Format, with Sony's own two bytes set. With the rate greyed alone the block of the third test build refuses it, and the new one takes it. With
+  both greyed, both refuse it. The menu itself shows one item turn grey for each byte: Rec Frame Rate and File Format. 243 checks, all passed.
+- The whole loader emulation with the new cards: three bodies, 120 checks each, none failed.
+
+**The other menus.** The six De-Squeeze designs from the USB kits never asked this question. The Noise Reduction menu asked the old one as well: section 54.
+
+**Not known.** No camera has run the new blocks. On the A7S III two of a tester's RAM-only tries put the designs before this one in place (issue 42), and no report says whether a shape was chosen there. No
+report of an A7CR or an A6700 had this item on its card.
+
+## 54. The Noise Reduction menu: the same question (2026-12-29; emulated only)
+
+**What was wrong.** This menu asked the old question of section 52 on all of its bodies: in movie a listed Rec Frame Rate item that is greyed meant a camera at work, and no choice was taken. On PAL in XAVC HS
+4K that item is greyed for good on the six bodies without 4K at 100p (A7 IV, A7C II, A7CR, A7R V, FX2, ZV-E10 II), so there the menu took choices in photo mode only. On the A6700, A7S III, FX3, FX3A, FX30
+and ZV-E1 it takes a setting that fixes the rate. No tester had reported it. It was seen while the Open Gate item was corrected.
+
+**The change** (`nr.c`, `blocked()`). In movie the camera is busy when a listed Rec Frame Rate item is greyed and Sony's File Format item is greyed too, as in sections 52 and 53. `nrmenu.py` asks the Open Gate
+item's `steps.py` for the second function (`format_item()`). The same answer decides something else. A sleep starts the coprocessor anew, and what was chosen is written again at the end of the next change of
+mode. If that did not reach it, the block makes up for it when Sony builds its main menu, but only looks while the camera is busy. Where the rate was greyed for good it only looked. Now it writes there as well.
+
+The FX6 has no File Format item. There the question is Sony's Codec and Video Format items, as before, and its camera file did not change. On the other twelve the new files differ from the old ones in the
+design's name, the code, and the addresses that follow from the code's length.
+
+**Why that is the right question here.** Sony's rules were compared on these same twelve bodies for section 52: the causes that grey the rate alone are settings, all of them. What a choice writes does not
+depend on the frame rate, and a choice with such a setting brings about no new state: one made in photo mode was in place in movie with it before, too.
+
+| Body | The File Format item: its function, the greying byte | Design | The block's cases | Sony's menu code, checks | Choices made through it, checks |
+|---|---|---|---|---|---|
+| A7 IV 6.02 | 0x1c83604, 0x7feaeec | `nrsw_v5` | 11,832 | 265 | 147 |
+| A7C II 2.01 | 0x1be0ce8, 0x7e6cbf4 | `nrsw_c2_v5` | 7,915 | 265 | 147 |
+| A7CR 2.01 | 0x1be0dc8, 0x7e6cbf4 | `nrsw_cr_v5` | 7,723 | 265 | 147 |
+| A7R V 4.00 | 0x1c444b4, 0x7f1cc64 | `nrsw_r5_v5` | 7,915 | 265 | 147 |
+| A7S III 5.01 | 0x1c423e0, 0x7f81c2c | `nrsw_s3_v5` | 9,811 | 265 | 147 |
+| A6700 2.00 | 0x2342224, 0x8d36030 | `nrsw_a67_v5` | 7,642 | 229 | 131 |
+| FX2 1.01 | 0x1f2068c, 0x8661db4 | `nrsw_fx2_v5` | 4,943 | 229 | 139 |
+| FX3 7.02 | 0x1e2fb54, 0x8319b74 | `nrsw_fx3_v5` | 9,954 | 229 | 147 |
+| FX3A 2.02 | 0x1e2fb54, 0x8319b74 | `nrsw_fx3a_v5` | 9,954 | 229 | 147 |
+| FX30 6.01 | 0x1e2f748, 0x831db7c | `nrsw_fx30_v5` | 7,866 | 229 | 147 |
+| ZV-E1 2.02 | 0x1d1d9fc, 0x7e47ebc | `nrsw_zv_v5` | 9,974 | 265 | 147 |
+| ZV-E10 II 1.02 | 0x1b420ec, 0x9f8328c | `nrsw_e10_v5` | 3,826 | 199 | 139 |
+
+**Checked.**
+- 99,355 cases on the twelve bodies, and 1,326 on the FX6 with its file as it was: all passed. New are every mode with each Rec Frame Rate item greyed or none, and the File Format item greyed or not; and the
+  same with Sony's own functions answering, for every File Format.
+- Five blocks a body that are broken on purpose, among them the old question. The cases find every one on all twelve.
+- `test_nr_menu.py` looks for the new question in the camera files; the twelve files of the third test build fail it.
+- Sony's own menu code with the new blocks, alone and beside the Open Gate item: 2,934 checks, all passed.
+- A choice of every item made through Sony's own menu code in movie, for every File Format, with Sony's own two bytes set. With the rate greyed alone the block of the third test build refuses it, and the new
+  one takes it. With both greyed, both refuse it. 1,732 checks, all passed. That machine has no coprocessor, so a choice that is taken ends there at the first look at it.
+- The whole loader emulation with the new cards: twelve bodies, 120 checks each (the A7 IV 111), none failed. The cards of the A7CR, A6700 and A7S III carry the corrected De-Squeeze item of section 53 as well.
+
+**Not known.** No camera has run the new blocks. The design before this one ran on a tester's A7C II in a RAM-only try: they switched the noise reduction off and on and measured the difference (issue 32).
+
+## 55. The Open Gate item: a reason that can be read, a row that was only moved to, and the A7R V's shape at 50p (2026-12-30, issue 16; emulated only)
+
+**What a tester found.** alexdknv's A7R V (4.00, PAL) had version 6 of the item from the third test build, in a try in RAM, with XAVC HS 4K at 50p. On stills the menu showed `4K 3:2 (50p)`. In movie it still showed
+that size, the item's name said `go to stills`, and the clip was 3840 x 2160. The third way from stills into movie put the size in: 3840 x 2560 at 50 frames a second for 12.5 seconds, stretched upward, on the
+camera's screen too. After the power switch a message with the word power showed for a moment. What had kept the size out, the row Off never said.
+
+**Two ways to hide the reason** (`menu.c`).
+- *A choice that waits.* A size that had failed in movie was chosen again there, as anybody would. The item then showed that size, and the row Off lost the code, though nothing was in place. Maximapple noted
+  this in issue 16: the reason is empty while a choice waits. Now a code stays beside the new choice (`KEPT`) until a size is in place, Off is chosen, or something else goes wrong. A reason that is a setting
+  needs no such thing, for the settings are looked at anew each time. On the bodies whose way in is playback a code also stays on the way through stills, where no size is ever in place.
+- *A row that was only moved to.* Sony's menu calls the item's set function for each row a person moves to, and its commit when they confirm. Nothing is called when they leave the list without confirming. The
+  item kept showing the row it was told last, on stills and in movie, and until the next choice it did not look at what the camera held. So a menu could show a size that nobody had chosen, and no reason. The
+  moved-to row is now dropped when Sony builds the menu page the next time (`og_page_vis()`), which is after the list was left.
+Whether the second of these happened on that A7R V, its photos do not show.
+
+**The shape at 50p and 60p.** Bytes 4 to 7 of a mode's stored record are two ratios: across and down. The camera asks the sensor's window for a 16:9 picture, so for a whole 3:2 picture the second ratio has to be 27/32 of
+Sony's (at 24p: 27 to 16 for Sony's 2 to 1). The step for 60p and 50p, `og60_a7r5_v6` as contributed, had left Sony's 3 to 1. The second scaler then takes 2,160 of the 2,560
+lines and draws them over all of them, which makes everything 1.185 times too tall. `og60_a7r5_v7` has 81 to 32 at both rates, and nothing else differs. The camera's own two
+pieces of scaling code, run on all of this body's 3:2 sizes, now give a whole picture in its true shape (1.0000 at 60p and 50p, 1.0002 at the other rates). With the old ratio they give 1.1852, and 400 lines are lost. The
+other 12 bodies' step tables were read for the same ratio: every 3:2 size there has 27/32 of Sony's, or 16/19, which is 0.2% less (4K 3:2 on the A7S III, FX3, FX3A, FX6 and ZV-E1). The clip of the USB run at 59.94p (section 52) had the old ratio as well; its report says nothing on the shape.
+
+**The builder refuses such a step now** (`_shape()` in `ogmenu.py`). For every 3:2 size it takes each mode record that the size changes, and compares its ratio down over its ratio across with Sony's own. That has to be 27/32, give or
+take 0.4%. With version 6 of the A7R V's table the build stops and says how much too tall the picture would be. The other bodies' steps all pass, and no camera file changed by it. Until now nothing looked at the shape, not in the
+builder and not in the block's cases.
+
+**The coprocessor's saved areas.** The block's emulator refuses every write into an area that the camera saves when it is switched off. It had taken each area for 256 bytes. Eight of the thirteen programs hold the
+lengths beside the table, and one area has 320, so 64 bytes were not watched. They are now, on all bodies. No size writes there.
+
+**A write that changes nothing.** A block goes onto the card in pieces of 4,096 bytes. With the new code the FX3A's NTSC block ended 8 bytes past such a piece, and those 8 bytes are zeros, as is the memory they go to. `alext
+check` refuses a write whose old and new bytes are the same, so the job that runs it over every feature would have stopped; nothing in the catalogue's own tests had noticed. The importer (`import_design.py`) now counts the
+room of such a piece and leaves the write out, for every menu, and `catalogue.py check` refuses one in any feature. No other camera file had one, and all 13 blocks built again came out the same.
+
+| Body | Designs | The block's cases, NTSC / PAL | Sony's menu code, checks |
+|---|---|---|---|
+| A6700 2.00 | `ogmenu_a67_v8`, `ogmenu_pal_a67_v8` | 829 / 827 | 144 / 144 |
+| A7 IV 6.02 | `ogmenu_v13`, `ogmenu_pal_v13` | 900 / 890 | 139 / 139 |
+| A7C II 2.01 | `ogmenu_c2_v8`, `ogmenu_pal_c2_v8` | 922 / 914 | 144 / 144 |
+| A7CR 2.01 | `ogmenu_cr_v7`, `ogmenu_pal_cr_v7` | 451 / 447 | 144 / 144 |
+| A7R V 4.00 | `ogmenu_r5_v7`, `ogmenu_pal_r5_v7` | 507 / 502 | 139 / 139 |
+| A7S III 5.01 | `ogmenu_s3_v7`, `ogmenu_pal_s3_v7` | 690 / 683 | 139 / 139 |
+| FX2 1.01 | `ogmenu_fx2_v8`, `ogmenu_pal_fx2_v8` | 918 / 908 | 144 / 144 |
+| FX3 7.02 | `ogmenu_fx3_v8`, `ogmenu_pal_fx3_v8` | 813 / 811 | 134 / 134 |
+| FX30 6.01 | `ogmenu_fx30_v8`, `ogmenu_pal_fx30_v8` | 786 / 783 | 138 / 138 |
+| FX3A 2.02 | `ogmenu_fx3a_v7`, `ogmenu_pal_fx3a_v7` | 761 / 759 | 134 / 134 |
+| FX6 6.02 | `ogmenu_fx6_v7` | 328 | 38 |
+| ZV-E1 2.02 | `ogmenu_zv_v7`, `ogmenu_pal_zv_v7` | 970 / 957 | 144 / 144 |
+| ZV-E10 II 1.02 | `ogmenu_e10_v7`, `ogmenu_pal_e10_v7` | 898 / 897 | 144 / 144 |
+
+**Checked.**
+- All cases of the table pass, 19,151 of them. New are two groups for each body: a code beside a new choice, with each setting against it, with Off, with another size and with the way through stills; and rows
+  that are moved to, left, and come upon again.
+- Six wrong forms of the block, one for each condition above. Each is noticed.
+- Sony's own menu code with the new blocks: 25 runs, 3,412 checks, all passed. New there, in every run but the FX6's: a row that Sony's own function moved to, and that was not confirmed, is gone when Sony builds the main menu again.
+- The two other menus beside the new item, in Sony's own menu code: Noise Reduction on 12 bodies (2,934 checks) and De-Squeeze on the A6700, A7CR and A7S III (1,285 checks), all passed.
+- The whole loader emulation with the new cards: all 13 bodies, 120 checks a body (A7 IV 111, FX6 119), none failed.
+
+**Not known.**
+- None of this has run on a camera.
+- What takes the A7R V's 50p out. It is still open, and the row can now tell.
+- What an FX2 had against every size after its first clip (cristinivideo-rgb, issue 29 of the FX2's kit; version 6, which has no words for it): it was most likely the setting *APS-C S35 Shooting*. With it on Off, and with
+  version 7, the camera took 5.7K on stills and recorded it (504 pictures at 25p), and again after the power switch. Whether it had stood on On or on Auto is not known. On Auto with a full-frame lens the item should not mind.

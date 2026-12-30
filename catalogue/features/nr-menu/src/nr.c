@@ -249,8 +249,10 @@ __attribute__((noinline)) static u32 work(u32 how, u32 i, u32 k)
     return r;
 }
 
-/* ---- the camera's state: a choice waits off stills and movie, and in movie while Sony's own Rec Frame Rate item is greyed (while recording,
- * ...), as in the Open Gate menu */
+/* ---- the camera's state: a choice waits off stills and movie, and in movie while the camera is busy (it records, ...): Sony greys the Rec
+ * Frame Rate item it shows then, and its File Format item too. The first alone is greyed for good where a setting leaves no frame rate to
+ * choose (an A7 IV on PAL in XAVC HS 4K has 50p alone), and a choice is taken there. The Open Gate menu goes by the same (its menu.c,
+ * sony_busy). The FX6 has no File Format item: there Sony's Codec and Video Format items are the whole question. */
 __attribute__((noinline)) static u32 blocked(void)
 {
 #ifndef NO_SYSMODE                                      /* a body without stills (the FX6): always movie */
@@ -262,6 +264,9 @@ __attribute__((noinline)) static u32 blocked(void)
     const u32 *f = K(u32, K_RFR);
     for (u32 k = 0; k < NRFR; k++, f += 2)
         if (FN(vis_t, f[0])() & 0xff) r |= FN(vis_t, f[1])() & 0xff;
+#ifdef FORMAT_GREYED
+    r = r && (FN(vis_t, FORMAT_GREYED)() & 0xff);
+#endif
     return r;
 }
 #if HAVE_SUBPAGE

@@ -57,8 +57,13 @@ On the A7CR, the A6700 and the A7S III the item
   size of that item on the body. If anything else is there it changes nothing, and the item goes back to what it was. It does the same when a
   step fails;
 - needs no other feature. With any Open Gate size chosen, Off gives back that item's own preview;
-- can be chosen for photos and movies, but not in playback and not while the camera records. On PAL with XAVC HS 4K it takes no choice in movie either, because Sony's Rec Frame Rate is greyed there for good:
-  choose the shape in photo mode, or with another File Format set.
+- can be chosen for photos and movies, but not in playback, and not while the camera is at work: it records, writes a movie to the card,
+  streams, or counts down for one. Sony greys its own Rec Frame Rate and File Format then, and the item goes by the two together.
+
+**Up to the third test build of 0.3.2 (28 December 2026) these three went by Rec Frame Rate alone.** Sony greys that one too where a setting
+leaves no frame rate to choose. An A7CR on PAL in XAVC HS 4K has 50p alone, so there the item took no choice in movie at all. The A6700 and
+the A7S III have 100p there as well; on them it takes a setting that fixes the rate, such as Sony's cinematic mode. The Open Gate item had the
+same fault (issue 16). For this one nobody had reported it.
 
 The other six designs read nothing that differs between the Open Gate sizes, so they do the same with each of them. On the A7 IV, A7C II, FX2,
 ZV-E1 and ZV-E10 II the first choice, 3:2, is the preview of the Open Gate item in movie mode, not the camera's own. If Open Gate goes Off
@@ -100,8 +105,8 @@ borrowed from another hidden item, which the body's file names.
 
 - `src/emu_dsq_block.py` runs the block with the camera's own code that turns the numbers into a picture: every choice from every state, for
   photos and movies, without an Open Gate size and with each one, NTSC and PAL, also when the size changes while a shape is chosen; places
-  and picture sizes that are not known; and a lost, refused or wrong transfer at each step. Last it runs 15 blocks that are broken on
-  purpose, and its cases must find every one of them.
+  and picture sizes that are not known; a lost, refused or wrong transfer at each step; and every way in which Sony's own functions can say
+  that a setting is greyed. Last it runs 18 blocks that are broken on purpose, and its cases must find every one of them.
 - The sizes are read out of the Open Gate item's own camera file when the block is built. When that item gets another size, build this one again.
 - Sony's own menu code of each body around the item, alone and beside the other features of that body (Arcane Lantern's research tools): the
   item is listed once, every other item answers as before, and what the camera would save is what its own menu saves.

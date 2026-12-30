@@ -19,7 +19,7 @@ stops the sensor stabiliser from turning the sensor, for anamorphic lenses.
 The noise reduction items change movies and the live view, not photos. Roll Lock has nothing to do with them: Noise Reduction Off, On or
 Custom never touches it.
 
-**Nobody has reported yet how the version here works on a camera, and nobody has seen Roll Lock hold the picture still.** The menu's first version, without Roll
+**The version before this one works on an A7C II, by clips its tester measured (see the end of this page). Nobody has seen Roll Lock hold the picture still.** The menu's first version, without Roll
 Lock, worked on one FX30, in its tester's words. Roll Lock's five changes ran on one ZV-E1, from the USB kit's step: the camera went on as
 usual, but whether the roll was locked could not be told on its screen (see the end of this page). Every body below is `emulated`.
 
@@ -114,10 +114,18 @@ There are six items, five on the FX2, FX6 and ZV-E10 II.
 The A1, A1 II and A9 III have the same four switches, but no menu place has been worked out for them. The A7C and A7 III run older software
 and were not looked at.
 
-A choice is refused, and the item goes back to what it was, when the camera is in playback, while it records (the same rule as Sony's
-Rec Frame Rate), and when any byte the block looks at in the coprocessor is not one it knows. It looks at the lines of all its places each
-time, so a strange byte beside the stabiliser's places also stops a noise reduction choice, and the other way round. The FX6 has no stills
-mode: its choices are written while the picture runs.
+A choice is refused, and the item goes back to what it was, when the camera is in playback, while it is at work (it records, writes a movie
+to the card, streams, or counts down for one), and when any byte the block looks at in the coprocessor is not one it knows. It looks at the
+lines of all its places each time, so a strange byte beside the stabiliser's places also stops a noise reduction choice, and the other way
+round. The FX6 has no stills mode: its choices are written while the picture runs.
+
+**How it knows that the camera is at work.** Sony greys two of its own items then, Rec Frame Rate and File Format, and the block goes by the
+two together. On the FX6 it goes by Sony's Codec and Video Format items.
+
+**Up to the third test build of 0.3.2 (28 December 2026) it went by Rec Frame Rate alone.** Sony greys that one too where a setting leaves no
+frame rate to choose. On PAL in XAVC HS 4K the A7 IV, A7C II, A7CR, A7R V, FX2 and ZV-E10 II have 50p alone, so there the menu took no choice
+in movie at all, only in photo mode. The A6700, A7S III, FX3, FX3A, FX30 and ZV-E1 have 100p there as well; on them it takes a setting that
+fixes the rate, such as Sony's cinematic mode. The Open Gate item had the same fault (issue 16). For this menu nobody had reported it.
 
 **In the first test build of 0.3.2 the menu took no choice on some cameras.** The block reads and writes the coprocessor's memory through a piece of memory that it asks the camera for. It wanted
 the piece to begin at a multiple of 4,096 bytes, but the camera hands out any multiple of 64. With another piece every choice was refused without a word, and the item went on reading On. That is what
@@ -141,7 +149,9 @@ numbers) and the Open Gate menu's body file for the same camera (the menu's plac
 
 - `src/emu_nr_block.py`: the block's cases on each body: every start and choice, a lost, refused or wrong transfer at each step, bytes that are
   nobody's, other modes, the switch-on, and the menu's refusals. After a failed choice the places are as before. Roll Lock goes through all of
-  it as well: beside each state of the noise reduction, from each half-written state, with a write that fails at each of its five places.
+  it as well: beside each state of the noise reduction, from each half-written state, with a write that fails at each of its five places. In
+  movie Sony's own functions also say what is greyed, for every File Format. Last come five blocks that are broken on purpose (not on the
+  FX6), and the cases must find every one of them.
 - In the same file, the camera's own roll code: the filter's start and the three functions run with the five places in all 32 mixtures, and
   after every single write of the block. With all five in place, or the first alone, the filter does exactly what Sony's own hold does.
 - **Beside the Open Gate menu.** Sony runs a mode change as a step on a thread of its own, which deletes the step right after. The Open Gate
@@ -181,9 +191,12 @@ Maximapple's exists they are the same, and on the A7CR they are the tools' own.
 **What ran on a camera:**
 
 - The first version, `nrsw_fx30_v1`, on one FX30 (6.01) in a try in RAM on 24 December 2026; it works, in the tester's words (issue 34).
-  Every body has had three versions since: the second takes another word of Sony's step, the third brings Roll Lock, the fourth takes any piece of memory (above).
+  Every body has had more versions since: the second takes another word of Sony's step, the third brings Roll Lock, the fourth takes any piece of memory, and the fifth, on every body but the FX6, takes a choice
+  in movie where Sony's frame rate is greyed for good (above).
 - The third, `nrsw_*_v3`, on two cameras in tries in RAM on 26 December 2026: an A7C II, where no choice was taken (issue 32), and an FX30, whose tester wrote nothing about it
-  (issue 40). The fourth went in place on an A7 IV on PAL on 27 December, in a try in RAM (issue 45); whether it takes a choice there has not been reported.
+  (issue 40).
+- The fourth, `nrsw_c2_v4`, on the same A7C II (2.01) in a try in RAM: Noise Reduction can be switched off and on. In two pairs of clips at ISO 12800, On took out 20 to 25% of the brightness grain and 50 to 65% of the color
+  noise (cheilladalv-commits, issue 32, 28 December 2026). It also went in place on an A7 IV on PAL on 27 December, in a try in RAM (issue 45); whether it takes a choice there has not been reported.
 - Roll Lock's five changes as a USB step, on Maximapple's own ZV-E1 (2.02) on 5 December 2026 (zve1-open-gate-test, pull request 58). With
   SteadyShot on, the live view and movie mode ran on without trouble, and so did putting the change back. The difference could not be told on the
   camera's screen without an anamorphic lens. No recording was compared.

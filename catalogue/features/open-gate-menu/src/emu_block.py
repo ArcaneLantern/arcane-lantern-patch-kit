@@ -359,19 +359,23 @@ class Held(int):
 
 
 SAVED_IDS = struct.pack("<8I", 0x30072, 0x30074, 0x300AF, 0x30137, 0x3015A, 0x30019, 0x30089, 0x3008A)
+SAVED_BYTES = (0x100, 0x100, 0x100, 0x80, 0x140, 0x40, 4, 4, 0x20, 0x20, 4, 4, 4, 4, 4)
 
 
 def saved_areas(cpapp):
     """The coprocessor's RAM areas the camera keeps in its own storage (written there at a normal switch-off, loaded at each start): its
     table in the file is 15 addresses, a zero, one more address, a zero, then the 15 items' numbers; the same shape on every body.
-    [(start, end)]: 256 bytes each (the settings block's length), or up to the next area."""
+    [(start, end)]: 320 bytes each, or up to the next area. Eight of the thirteen files hold the areas' lengths behind the table, the same ones: 320 bytes for
+    the fifth item, 256 and less for the others. (Until 30 December 2026 every area ended at 256 here.)"""
     at = cpapp.find(SAVED_IDS)
     O.need(at >= 72, "the coprocessor's table of saved areas is not found")
     words = struct.unpack_from("<18I", cpapp, at - 72)
     starts = sorted({x for x in words if x})
     O.need([k for k, x in enumerate(words) if not x] == [15, 17] and len(starts) == 16 and starts[0] > 0x1000000 and starts[-1] < 0x4000000,
            "the coprocessor's table of saved areas is not of the known shape")
-    return [(a, min([a + 0x100] + [x for x in starts if x > a])) for a in starts]
+    lengths = cpapp.find(struct.pack("<15I", *SAVED_BYTES), at, at + 0x100)
+    O.need(lengths >= 0 or SAVED_BYTES[0] not in struct.unpack_from("<32I", cpapp, at + 60), "the lengths of the coprocessor's saved areas are not the known ones")
+    return [(a, min([a + max(SAVED_BYTES)] + [x for x in starts if x > a])) for a in starts]
 
 
 def dmm_header(t):
@@ -1177,7 +1181,12 @@ class Emu:
     def why(self):
         """The data page's word `why`: (who asked, the error, where)."""
         w, = struct.unpack("<I", self.mu.mem_read(WHY, 4))
-        return w >> 16, w >> 12 & 15, w & 0xFFF
+        O.need(not w >> 21, "a bit of `why` that has no meaning: %#x" % w)
+        return w >> 16 & 15, w >> 12 & 15, w & 0xFFF
+
+    def kept(self):
+        """Whether that is a code kept beside a newer choice that waits (menu.c KEPT)."""
+        return struct.unpack("<I", self.mu.mem_read(WHY, 4))[0] >> 20 & 1
 
     def screen_words(self):
         return {a: self.cp.read(a, 4) for a, _s, _f in self.X.F.screen}
@@ -1326,11 +1335,11 @@ def groups_of(X):
     """The groups of cases this body and family has, in their order. Each builds its own models, so they may run in processes of their
     own (--jobs); only the last word on the hooks (hooks_case) needs what every one of them saw."""
     if X.from_playback:
-        return groups_of(X.usual()) + ["back", "back_title", "back_why", "back_again", "back_ways", "back_fit", "back_wake", "back_fail", *(["back_detour", *["back_detour_walk%d" % k for k in range(3)]] if X.sony.detour else []), *(["back_player"] if "player" in X.body else []),
+        return groups_of(X.usual()) + ["back", "back_title", "back_why", "back_stays", "back_browse", "back_again", "back_ways", "back_fit", "back_wake", "back_fail", *(["back_detour", *["back_detour_walk%d" % k for k in range(3)]] if X.sony.detour else []), *(["back_player"] if "player" in X.body else []),
                                        *["back_walk%d" % k for k in range(WALKS)], "back_faults"]
     if X.fmtw:
-        return ["live", "live_fit", "live_wake", *(["live_left"] if X.left else []), "texts", "title", "why", "again", "tables", "steps", "no_crop", "lock", *["walk%d" % k for k in range(WALKS)], "faults"]
-    return ["base", "fit", "texts", "title", "why", "again", "tables", "screen", "dialog", "wake", "dmm" if X.has_dmm else "no_dmm", *(["order"] if X.F.step_order else []),
+        return ["live", "live_fit", "live_wake", *(["live_left"] if X.left else []), "texts", "title", "why", "stays", "browse", "again", "tables", "steps", "no_crop", "lock", *["walk%d" % k for k in range(WALKS)], "faults"]
+    return ["base", "fit", "texts", "title", "why", "stays", "browse", "again", "tables", "screen", "dialog", "wake", "dmm" if X.has_dmm else "no_dmm", *(["order"] if X.F.step_order else []),
             *(["code"] if X.F.code_file else []), "keep" if X.keep_ms else "no_keep", "steps", "crop" if X.crop else "no_crop", "lock",
             *["walk%d" % k for k in range(WALKS)], "faults"]
 
@@ -1377,6 +1386,8 @@ def cases(X, groups=None):
             "title": lambda: title_cases(X, mk, case, names, n),
             "back_title": lambda: title_cases(X, mk, case, names, n),
             **{g: lambda: why_cases(X, mk, case, names, n) for g in ("why", "back_why")},
+            **{g: lambda: stays_cases(X, mk, case, names, n) for g in ("stays", "back_stays")},
+            **{g: lambda: browse_cases(X, mk, case, names, n) for g in ("browse", "back_browse")},
             **{g: lambda: again_cases(X, mk, case, names, n) for g in ("again", "back_again")},
             "tables": lambda: table_cases(X, mk, case, names, n),
             "steps": lambda: step_cases(X, mk, case, names, n, A0),
@@ -3221,6 +3232,187 @@ def why_cases(X, mk, case, names, n):
         e.mu.mem_write(DATA + at, b"\xA5" * 4)
     told(e, choose(k), look)
     case("why: before the item is in Sony's menu nothing is written to its row Off", all(bytes(e.mu.mem_read(DATA + at, 4)) == b"\xA5" * 4 for at in X.off_at))
+
+
+def stays_cases(X, mk, case, names, n):
+    """A code in the row Off outlives a new choice that has to wait (menu.c KEPT), and on a body with the way in from playback the way through stills: until
+    a gate is in place, Off is chosen or something else is against it. A person whose gate did not go in chooses it again before anything else; the
+    code is all they can report."""
+    F = X.F
+    choose, look, menu = lambda k: lambda e: e.call("og_commit", X.opts[k]), lambda e: e.call("og_get"), lambda e: e.call("og_page_vis")
+    go = lambda m: lambda e: e.go(m)
+    put = 6 if X.no_mode else PLAY if X.from_playback else STILLS                        # where a choice that waits goes in, or on the way from there
+    odd = lambda key: next(v for v in range(256) if all(F.val[s][key] != v for s in range(n)) and X.left.get(key) != v)
+    is_code = lambda s: (s or "").startswith("Off (code ")
+
+    def told(e, *acts):
+        out = []
+        for act in acts:
+            act(e)
+            out.append(e.off())
+        return out
+
+    def failed(g, i, read, mode=MOVIE):
+        """Gate g chosen in Movie with a byte of no state at place i: it did not go in. read: the menu has been built since, so the code has its text."""
+        e = mk(state=0, sysmode=MOVIE, fmt=X.fmt_ok(g)).listed()
+        key = span_keys(X, i)[0]
+        was = e.at(key)
+        e.put(key, odd(key))
+        e.begin()
+        told(e, choose(g), go(put), go(MOVIE), look, *([menu, look] if read else []))
+        if mode != MOVIE:
+            told(e, go(mode), look)
+        return e, lambda: (e.put(key, was), e.begin())
+    for g in range(1, n):
+        by = spans_of(X, g)
+        first = by[min(by)][0]
+        for read in (True, False):
+            e, right = failed(g, first, read)
+            code, seen = e.off(), e.why()
+            ok = is_code(code) == read and e.x0 == 0 and not e.kept()
+            t = told(e, choose(g), look)                                                 # chosen again in Movie: it waits, and the item shows it
+            ok = ok and t == [code] * 2 and e.x0 == g and e.title() == 1 and e.kept() and e.why() == seen
+            t = told(e, menu, look)
+            code = t[-1]
+            ok = ok and is_code(code) and t == [code] * 2 and e.x0 == g and e.data()["want"] == g + 1 | PEND
+            t = told(e, go(put), go(MOVIE), look, menu, look)                            # it fails again: Off, and the same code
+            ok = ok and set(t[2:]) == {code} and e.x0 == 0 and not e.kept() and e.why()[1:] == seen[1:] and e.data()["want"] == g + 1
+            t = told(e, choose(g), look, menu, look)
+            right()
+            u = told(e, go(put), go(MOVIE), look, menu, look)                            # what was wrong is right again: it goes in, and there is no word of it any more
+            case("stays: %s did not go in (%s), and is chosen again in Movie: the item shows it, the title where to go, and the row Off still has the code; it fails again: the same; "
+                 "it goes in: Sony's own word" % (names[g], "its code was read" if read else "the menu was not opened since"),
+                 ok and t == [code] * 4 and u[-3:] == [""] * 3 and e.x0 == g == e.whole() and e.why() == (0, 0, 0) and not e.kept())
+        e, right = failed(g, first, True)
+        t = told(e, choose(g), choose(0), look, menu, look)
+        case("stays: %s did not go in, is chosen again, then Off is chosen: Sony's own word at once" % names[g], is_code(t[0]) and t[1:] == [""] * 4 and e.x0 == 0 and e.why() == (0, 0, 0))
+        other = next((j for j in range(1, n) if j != g and e.takes(j)), None)
+        if other:
+            e, right = failed(g, first, True)
+            code = e.off()
+            t = told(e, choose(other), look, menu, look)
+            shown = e.x0
+            right()
+            u = told(e, go(put), go(MOVIE), look)
+            case("stays: %s did not go in, and %s is chosen: the code stays until that one is in place" % (names[g], names[other]),
+                 t == [code] * 4 and shown == other and u[-1] == "" and e.x0 == other == e.whole() and e.why() == (0, 0, 0))
+        res = []
+        for what, st, bits, kind in pick(X, g):                                          # a setting against it while it waits: that is said, with the item at Off
+            e, right = failed(g, first, True)
+            code, before = e.off(), dict(e.settings)
+            told(e, choose(g), look)
+            e.set(**st)
+            t = told(e, look, menu, look)                                                # (before a step of Sony's has looked at it)
+            ok = t == [X.reasons[(bits & -bits).bit_length() - 1]] * 3 and e.x0 == 0
+            e.set(**before)
+            t = told(e, look, menu, look)
+            ok = ok and t == [code] * 3 and e.x0 == g
+            for cured in (False, True):                                                  # the same with a step of Sony's that goes by it: while the place is wrong, and right again
+                if cured:
+                    right()
+                e.set(**st)
+                e.step(kind)
+                t = told(e, look)
+                e.set(**before)
+                e.step(kind)
+                t += told(e, look, menu, look)
+                ok = ok and t == [X.reasons[(bits & -bits).bit_length() - 1]] + ["" if cured else code] * 3 and e.x0 == g and e.data()["want"] == g + 1 | PEND
+            res.append((what, ok))
+        case("stays: %s did not go in and waits again, then each setting that is against it (%d): the row says that one, with the item at Off, and the code again when it "
+             "fits, with a step of Sony's in between too; and nothing more once that step has found the camera's memory right%s"
+             % (names[g], len(res), "".join(" [NOT: %s]" % w for w, ok in res if not ok)), all(ok for _w, ok in res))
+        if not X.no_mode:                                                                # the way through stills
+            if X.from_playback:
+                ok = True
+                for cured in (False, True):                                              # what was wrong is still so on stills, or it was only for that moment
+                    e, right = failed(g, first, True)
+                    code = e.off()
+                    if cured:
+                        right()
+                    t = told(e, go(STILLS), look, menu, look, choose(g), look, menu, go(MOVIE), look)
+                    ok = ok and t == [code] * 9 and e.x0 == g and e.title() == 1
+                    right()
+                    t = told(e, go(PLAY), go(MOVIE), look)
+                    ok = ok and t == [""] * 3 and e.whole() == g == e.x0 and e.why() == (0, 0, 0)
+                case("stays: %s did not go in from playback, for something that lasts or for the moment: the code stays on stills, where it is chosen again, and in Movie, until it "
+                     "is in place" % names[g], ok)
+                e = mk(state=g, sysmode=MOVIE).listed()
+                e.fail = {"alloc": 1}
+                e.step(pick(X, g)[0][3])                                                 # in place, and a step inside Movie that could not look: a code without a gate that failed
+                e.fail = {}
+                had = e.why()[1]
+                t = told(e, go(STILLS), look, menu, look)
+                case("stays: %s in place, one of Sony's steps could not look at it, then stills: Off there has no reason" % names[g], had == E_SETUP and t == [""] * 4 and e.why() == (0, 0, 0))
+            else:
+                e, right = failed(g, first, True)
+                code = e.off()
+                t = told(e, go(STILLS), look, menu, look)                                # the getter's three tries, on stills
+                ok = t == [code] * 4 and e.x0 == 0
+                right()
+                t = told(e, choose(g), look, menu)
+                case("stays: %s did not go in: the code on stills too; chosen there it is written at once, and there is no word of it any more" % names[g],
+                     ok and t == [""] * 3 and e.whole() == g and e.why() == (0, 0, 0) and not e.kept())
+                e = mk(state=0, sysmode=STILLS, fmt=X.fmt_ok(g)).listed()                # refused on stills: the person's own choice, and no gate is chosen yet
+                key = span_keys(X, first)[0]
+                was = e.at(key)
+                e.put(key, odd(key))
+                e.begin()
+                t = told(e, choose(g), menu, look, go(MOVIE), look)
+                code, ok = t[1], is_code(t[1]) and t[1:] == [t[1]] * 4 and e.why()[0] == 0 and not e.data()["want"]
+                t = told(e, choose(g), look, menu, look)
+                ok = ok and t == [code] * 4 and e.x0 == g and e.kept()
+                e.put(key, was)
+                e.begin()
+                t = told(e, go(STILLS), look)
+                case("stays: %s refused on stills by the camera's memory, then chosen in Movie, where it waits: the code stays until it is in place" % names[g],
+                     ok and t == [""] * 2 and e.whole() == g == e.x0 and e.why() == (0, 0, 0))
+
+
+def browse_cases(X, mk, case, names, n):
+    """A row that was only browsed to. Sony's menu hands the item each row the person goes to (og_set) and asks for its value again; only the row that is
+    confirmed is a choice (og_commit). When the person leaves the list without confirming, nothing of Sony's tells the item. So the next time Sony
+    builds the menu (og_page_vis) the item must answer as if nobody had been in the list: each case is run twice, with and without."""
+    choose, look, menu = lambda k: lambda e: e.call("og_commit", X.opts[k]), lambda e: e.call("og_get"), lambda e: e.call("og_page_vis")
+    if X.no_mode:                                                                        # Sony calls the item once, with the row that was confirmed
+        res = []
+        for b in range(n):
+            e = mk(state=0, fmt=X.fmt_ok(max(b, 1))).listed()
+            e.call("og_set", b)
+            d = e.data()
+            res.append(d["staged"] == 0 and d["commits"] & 0xFFFF == 1)
+        case("browse: the item's list has no browsing here: each value handed over is a choice, and none is kept aside", all(res))
+        return
+    before = {"stills": lambda e: None, "a choice that waits": lambda e: (e.go(MOVIE), choose(e.want_)(e)),
+              "a sleep, the dial on stills": lambda e: e.sleep().wake(STILLS), "a sleep, the dial on MOVIE": lambda e: e.sleep().wake(MOVIE)}
+    held = lambda e: [sorted(v.states) if isinstance(v, Held) else v for v in e.levels().values()]
+    seen = lambda e: (e.x0, held(e), e.title(), e.off(), {k: v for k, v in e.data().items() if k not in ("gets", "vis")}, e.session)
+    for s in range(n):
+        g = s or X.big
+        wants = next((j for j in range(n) if j != s and mk(fmt=X.fmt_ok(g)).takes(j)), 0)
+        for where, act in before.items():
+            def run_(b):
+                """What the item says at the next two menus, with the list opened before at row b (None: not opened); and whether it was as it should be while open."""
+                e = mk(state=s, sysmode=MOVIE if X.from_playback else STILLS, fmt=X.fmt_ok(g)).listed()
+                e.want_, ok = wants, True
+                look(e)
+                act(e)
+                if b is not None:
+                    now = held(e)
+                    for row in (n - 1 - b, b):                                           # over one row to another: while the list is open the row browsed to is the answer
+                        e.call("og_set", row)
+                        look(e)
+                        ok = ok and e.x0 == row
+                    ok = ok and held(e) == now and e.data()["staged"] == b + 1
+                out = []
+                for _again in range(2):
+                    menu(e)
+                    look(e)
+                    out.append(seen(e))
+                return out if ok and not e.data()["staged"] else None
+            plain = run_(None)
+            res = [run_(b) == plain for b in range(n)]
+            case("browse: %s in place, %s, over the rows to each and out without confirming (%d): from the next menu on as if nobody had been in the list"
+                 % (names[s], where if where != "stills" else "nothing more", n), plain and all(res))
 
 
 def step_cases(X, mk, case, names, n, A0):

@@ -190,8 +190,9 @@ __attribute__((noinline)) static u32 go(struct io *io, u32 k)
 }
 
 static u32 sysmode(void) { return *FN(mode_t_, APPFW_SYSTEM_MODE)(); }
-/* A choice waits off stills and movie, and in movie while Sony's own Rec Frame Rate item is greyed (while recording, ...), as in the Open
- * Gate menu. */
+/* A choice waits off stills and movie, and in movie while the camera is busy (it records, ...): Sony greys the Rec Frame Rate item it shows
+ * then, and its File Format item too. The first alone is greyed for good where a setting leaves no frame rate to choose (an A7CR on PAL in XAVC
+ * HS 4K has 50p alone), and a choice is taken there. The Open Gate menu goes by the same (its menu.c, sony_busy). */
 __attribute__((noinline)) static u32 blocked(void)
 {
     u32 m = sysmode(), r = 0;
@@ -199,7 +200,7 @@ __attribute__((noinline)) static u32 blocked(void)
     if (m != 3) return 1;
     for (u32 k = 0; k < NRFR; k++)
         if (FN(vis_t, RFR[k][0])() & 0xff) r |= FN(vis_t, RFR[k][1])() & 0xff;
-    return r;
+    return r && (FN(vis_t, FORMAT_GREYED)() & 0xff);
 }
 
 /* LOOK: the choice the camera holds into *k, nothing written. Otherwise choice *k; then one request for a new layout of the preview, as Sony's

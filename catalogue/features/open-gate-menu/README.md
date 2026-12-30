@@ -57,6 +57,10 @@ make that mode read the whole height the way Sony's Full HD does, three by three
 restarted the camera. It is 589 million pixels a second, more than an A7 IV could write; this A7R V lost no picture. Set SteadyShot and Proxy
 Recording to Off, as they were on that camera; nothing else was tried. PAL's 50p has the same steps with that rate's own values.
 
+**Its shape is corrected in this version.** With the third test build of 0.3.2 alexdknv's A7R V recorded 3840 x 2560 at 50p, but the picture was stretched upward (issue 16).
+One ratio in the mode's record says how the lines are scaled. A whole 3:2 picture needs 27/32 of Sony's. Every other 3:2 size here has that, or 16/19, which is nearly the same (4K 3:2 on the A7S III, FX3, FX3A, FX6 and ZV-E1); the contributed table had left Sony's own there,
+which makes everything 1.185 times too tall. It is 81 to 32 now, in place of 3 to 1, at 60p and 50p. This is worked out from the camera's own code; nobody has measured the clip, and no camera has run the new ratio yet. A clip from that build is right again when its height is scaled to 84.4%.
+
 **30p on the FX30 and A6700, by gudelgado1** ([their own project](https://github.com/gudelgado1/fx30-opengate-4k)). At 29.97p these cameras give a picture 16.7
 milliseconds, and the full height of their sensor takes 19.6. gudelgado1 found the byte that says how many of the sensor's periods a picture lasts. With two of them it has
 33.4 milliseconds, more than enough. Their FX30 recorded that way in XAVC S 4K 4:2:2 10-bit and in XAVC
@@ -116,29 +120,34 @@ In XAVC S-I 4K, which has no B pictures anyway, garethharman's recorded two clip
 
 **The A7R V and A7CR read the whole height of their sensor by lynchseattle's step** (`vwin`; a7rv-open-gate-test, pull request 6). Without it the A7R V's
 open gate read the 16:9 band only. The A7CR has the same sensor and had no such step, neither in this item up to 0.3.1 nor in its USB kit. Here it has
-one, made for its places. On one tester's A7CR the item was put in place in a try in RAM (issue 51); nobody has told us of a clip from it yet.
+one, made for its places. On two testers' A7CRs the item was put in place in tries in RAM (issues 51 and 57). Lukasedv writes that open gate works well there, but the box of the subject
+recognition flickers (*Known problems*).
 
 ## What ran on a camera, and what has not
 
 **What the second test build of 0.3.2 corrected, the place of the camera's mode (the next chapter), has run on four cameras.** An FX3 recorded 4K 3:2 at 25p (Stormbreaker-248, issue 22; the
 chapter on the way through playback has the details). turbojosh22's FX30 recorded all three of its sizes in a try in RAM, and every clip decodes without an error (issue 44). grlessa's FX30 recorded 4K 3:2 from
 the card with the loader installed (issue 40). An A7R V on PAL recorded 4K 3:2 at 25p in a try in RAM (alexdknv, issue 16). The longer name of a choice that waits showed on the FX30 of issue 44 and on
-the A7R V. **What is new since that build has not run on a camera:** the reason in the row Off, the second go after a wake, and the choice in movie where Sony greys its frame rate for good (all three in the
-next chapter). All the rest is emulated (`catalogue.py matrix` has each camera's state). What is known from cameras:
+the A7R V.
+
+**The third test build (28 December 2026) has run on more.** djnfix's ZV-E1 on PAL, after a try in RAM, recorded all four of its sizes from the card for every start, with no computer (issue 56). An FX30 on PAL recorded 4K 3:2 at 25p
+(Aleksandr19932803, issue 55), and an FX2 on PAL 5.7K 3:2 at 25p (cristinivideo-rgb, issue 29 of the FX2's kit). The A7R V recorded 4K 3:2 at 50p, too tall (above). And Stormbreaker-248's FX3 records from the card for every start since then (pull request 47). A message in the row Off showed on the A7R V, the
+one about the power switch. **Not run on a camera yet:** the second go after a wake, a choice in movie where Sony greys its frame rate for good, the other reasons and the codes, and what is newer than that
+build: the A7R V's right shape, a code that stays beside a new choice, and a row that was only moved to (all in the next chapter). The rest is emulated (`catalogue.py matrix` has each camera's state). What is known from cameras:
 
 | Size | From this menu (with the corrected place: the FX3's clips, those of issues 16 and 40, and of issue 44 the newest of each size; the others with earlier versions) | The same steps over USB, by the kits' reports |
 |---|---|---|
-| 4K 3:2 at 24p or 25p | A7 IV (17 December 2026), FX30 (issues 21, 34 and 44; issue 40, on NTSC, the rate not said), ZV-E1 (issue 30), A7C II in a try in RAM (issue 28), FX3 at 25p in a try in RAM (issue 22; by the way in it had up to 0.3.1, it restarted that FX3), A6700 on PAL in a try in RAM (issue 41), A7R V at 25p on PAL in a try in RAM, 3840 x 2560 by DaVinci Resolve, with the lens's OSS switch on (alexdknv, issue 16), A7S III in tries in RAM, in the tester's words, with no size named; with 0.3.1's item that camera restarted on the way into movie, with 0.3.2's it does not (issues 36 and 42) | A7 IV, A7C II, FX2, A7S III, FX3, FX3A (ImweBa and Sanm7r, issues 6 and 8 of the FX3's kit), FX30, ZV-E1, A7R V, FX6, two of ten ZV-E10 IIs, and one more with VariadAgency's own port, in XAVC HS 4K at 24p, whose sensor step is the one here, byte for byte (a6700-open-gate-test, issue 13); two A6700s at 25p with the window this item has now (TaoirTTV, 696 pictures, pull request 8 there; antodellarte, in XAVC S-I 4K, pull request 27 there), and at 24p with the kit's older window by the words of resaviewsgit, who ported it |
+| 4K 3:2 at 24p or 25p | A7 IV (17 December 2026), FX30 (issues 21, 34 and 44; issue 40, on NTSC, the rate not said; issue 55, on PAL, 840 pictures in a try in RAM), ZV-E1 (issue 30; issue 56, at 25p on PAL: one take of 5 minutes 43 seconds, 8,592 pictures, in a try in RAM, and 240 pictures from the card for every start, none lost in either), A7C II in a try in RAM (issue 28), FX2 at 25p on PAL in a try in RAM: one clip of 612 pictures (cristinivideo-rgb, issue 29 of the FX2's kit), FX3 at 25p in a try in RAM (issue 22; by the way in it had up to 0.3.1, it restarted that FX3) and from the card for every start, A6700 on PAL in a try in RAM (issue 41), A7R V at 25p on PAL in a try in RAM, 3840 x 2560 by DaVinci Resolve, with the lens's OSS switch on (alexdknv, issue 16), A7S III in tries in RAM, in the tester's words, with no size named; with 0.3.1's item that camera restarted on the way into movie, with 0.3.2's it does not (issues 36 and 42) | A7 IV, A7C II, FX2, A7S III, FX3, FX3A (ImweBa and Sanm7r, issues 6 and 8 of the FX3's kit), FX30, ZV-E1, A7R V, FX6, two of ten ZV-E10 IIs, and one more with VariadAgency's own port, in XAVC HS 4K at 24p, whose sensor step is the one here, byte for byte (a6700-open-gate-test, issue 13); two A6700s at 25p with the window this item has now (TaoirTTV, 696 pictures, pull request 8 there; antodellarte, in XAVC S-I 4K, pull request 27 there), and at 24p with the kit's older window by the words of resaviewsgit, who ported it |
 | 4K 3:2 at 29.97p | an FX30 on NTSC in a try in RAM: one clip of 285 pictures, 4:2:2 10-bit (turbojosh22, issue 44) | A7 IV: 14 minutes, 25,320 pictures, none lost (Max-Sum, pull request 36 there); A7S III (mlafx, pull request 32 there); ZV-E1: XAVC S-I 4K for about a minute (LK-Filmmaker, issue 66 there) with Maximapple's steps, whose encoder bytes are the ones here; FX3A: sizzune, with ImweBa's loader; FX2: one clip of 50 seconds in XAVC S 4K 4:2:0 8-bit, 1,500 pictures, none lost (yanispap, pull request 36 there). The sensor and encoder bytes of that run are the ones this item writes. FX30: gudelgado1's, with their own tool, in XAVC S 4K 4:2:2 10-bit and XAVC S-I 4K, none lost. No A6700, and no FX3 at this size |
-| 4K 3:2 at 59.94p (A7R V) | not yet. PAL's 50p was tried in RAM (alexdknv, issue 16): in one session it went in on stills and was Off in movie, in the next it was Off on stills at once. The cause is not known; the row Off now names it (below) | an A7R V on NTSC (lynchseattle, pull request 10 there), XAVC HS 4K 4:2:2 10-bit: one clip of 6 minutes 20 seconds, 22,800 pictures, none lost, no restart. 50p has not run |
+| 4K 3:2 at 59.94p (A7R V) | not yet. PAL's 50p in tries in RAM (alexdknv, issue 16): a clip of 12 seconds in XAVC HS 4K 200M 4:2:2 10-bit, 3840 x 2560, too tall (corrected since, above). It goes in only sometimes: that time at the third way from stills into movie, and once more after the power switch, when the tester had changed modes and chosen it again. The cause is not known; the row Off should name it (below) | an A7R V on NTSC (lynchseattle, pull request 10 there), XAVC HS 4K 4:2:2 10-bit: one clip of 6 minutes 20 seconds, 22,800 pictures, none lost, no restart. 50p has not run |
 | 4K 3:2 at 50p (FX30, A6700) | not yet | FX30 on PAL (t2r05, issues 13 and 29 there): on firmware 6.00 XAVC S 4K for up to 2 minutes 49 seconds and XAVC HS 4K 4:2:0 10-bit for up to 11 minutes 46 seconds, on 6.01 25 clips in XAVC HS 4K 4:2:0 10-bit of up to 50 seconds; no picture lost. Two A6700s on PAL, with the kit's older window: XAVC HS 4K 4:2:2 10-bit, one clip of 18 seconds with all its 912 pictures (InhyukChoi03, issue 28 there), and XAVC S 4K 4:2:2 10-bit (TaoirTTV, issue 3 there); no long clips |
-| 4.2K 3:2 | FX3 at 25p on PAL (issue 22): in a try in RAM through playback one take of 20 minutes, 30,120 pictures, none lost, and by the way below without the playback button 792 pictures, none lost | ZV-E1: two on NTSC at 24p (lostfoundead, AndrewCis), two at 29.97p with Maximapple's steps (ff-mish, and LK-Filmmaker for about a minute at 295 Mb/s; issue 66 there), three on PAL (Maximapple, Jungly78, and danyelurdea777 with one take of 4 minutes, 6,012 pictures, none lost); A7S III at 24p and 29.97p (mlafx); FX3 at 24p and 29.97p (SamuelAleks, issue 15 there) and at 25p, 17 seconds (Titu63); FX3A at 29.97p, 375 pictures, none lost (Sanm7r, issue 8 of the FX3's kit) |
+| 4.2K 3:2 | FX3 at 25p on PAL (issue 22): in a try in RAM through playback one take of 20 minutes, 30,120 pictures, none lost, by the way below without the playback button 792 pictures, none lost, and 552 from the card for every start. ZV-E1 at 25p on PAL, from the card for every start: 240 pictures, none lost (djnfix, issue 56) | ZV-E1: two on NTSC at 24p (lostfoundead, AndrewCis), two at 29.97p with Maximapple's steps (ff-mish, and LK-Filmmaker for about a minute at 295 Mb/s; issue 66 there), three on PAL (Maximapple, Jungly78, and danyelurdea777 with one take of 4 minutes, 6,012 pictures, none lost); A7S III at 24p and 29.97p (mlafx); FX3 at 24p and 29.97p (SamuelAleks, issue 15 there) and at 25p, 17 seconds (Titu63); FX3A at 29.97p, 375 pictures, none lost (Sanm7r, issue 8 of the FX3's kit) |
 | 5K 3:2 | not yet | A7 IV (Max-Sum), with an earlier form of one step |
-| 5.7K 3:2 | A7 IV (17 December 2026), A7C II in a try in RAM (issue 28), A6700 on PAL in a try in RAM (issue 41): smooth at one focal length, it stuttered heavily while the lens zoomed; another A6700 on NTSC in a try in RAM, at 24p in XAVC S-I 4K: two clips of 4 and 16 seconds, 4:2:2 10-bit, none repeated (garethharman, issue 43); an FX30 on NTSC in a try in RAM, at 24p in XAVC HS 4K 4:2:2 10-bit: four clips, the longest 10 minutes 49 seconds on a V60 card, 15,552 pictures, none repeated (turbojosh22, issue 44) | A7 IV and A7C II at 24p and 25p (an A7C II for more than six minutes: lucacuzzavaglio, issue 3 there); FX2s at 24p (zayday2255, Khromabberation) and at 25p (yanispap, 912 pictures); two ZV-E10 IIs at 24p; FX30s at 24p (one clip of 75 minutes, one of 57 in XAVC HS 4K) and at 25p; an A6700 at 25p with the read-out this item has now, in XAVC S-I 4K: 372 pictures, none lost (TaoirTTV, pull request 8 there), and A6700s with the kit's enlarged one (resaviewsgit, antodellarte) |
+| 5.7K 3:2 | A7 IV (17 December 2026), A7C II in a try in RAM (issue 28), A6700 on PAL in a try in RAM (issue 41): smooth at one focal length, it stuttered heavily while the lens zoomed; another A6700 on NTSC in a try in RAM, at 24p in XAVC S-I 4K: two clips of 4 and 16 seconds, 4:2:2 10-bit, none repeated (garethharman, issue 43); an FX30 on NTSC in a try in RAM, at 24p in XAVC HS 4K 4:2:2 10-bit: four clips, the longest 10 minutes 49 seconds on a V60 card, 15,552 pictures, none repeated (turbojosh22, issue 44); an FX2 on PAL in a try in RAM, at 25p in XAVC S 4K 4:2:2 10-bit: one clip of 20 seconds, 504 pictures, and another after the power switch (cristinivideo-rgb, issue 29 of the FX2's kit) | A7 IV and A7C II at 24p and 25p (an A7C II for more than six minutes: lucacuzzavaglio, issue 3 there); FX2s at 24p (zayday2255, Khromabberation) and at 25p (yanispap, 912 pictures); two ZV-E10 IIs at 24p; FX30s at 24p (one clip of 75 minutes, one of 57 in XAVC HS 4K) and at 25p; an A6700 at 25p with the read-out this item has now, in XAVC S-I 4K: 372 pictures, none lost (TaoirTTV, pull request 8 there), and A6700s with the kit's enlarged one (resaviewsgit, antodellarte) |
 | 6.9K 1.6x | not yet | A7 IV at 24p (20 November 2026), with an earlier encoder step; the one here has not run |
 | XAVC HS 4K at 24p on the FX30 | 4K 3:2, three clips of up to 720 pictures, and 5.7K (its own row), in a try in RAM (turbojosh22, issue 44). Nobody has reported a change to this format in movie mode | 4K 3:2: one FX30 recorded with the kit (ae-stardust, issue 12 there), three restarted when the format was changed in movie; gudelgado1's records with their own tool. 5.7K: 57 minutes 42 seconds in one take, 83,004 pictures, none lost (turbojosh22, issue 49 there) |
 | XAVC S-I 4K | 5.7K at 24p on an A6700 (garethharman, issue 43; the row of 5.7K). Another A6700, with a card the camera calls too slow, stopped at once, with and without Open Gate (issue 41; the reason is on the page of `cardspeed-off`) | 5.7K at 24p on an A7 IV, and at 25p on an FX2, as 4K 3:2 too (yanispap, issue 7 there); 4K 3:2 on FX3s at 24p (Seibeltron, Titu63) and 25p (Stepz97, 1,428 pictures), and on ZV-E1s, NTSC and PAL, at 29.97p too (the row above); an A6700 on PAL with a V60 card and Maximapple's change to the recorder's card check (antodellarte, pull request 27 there): 4K 3:2 at 25p for up to ten minutes, and the kit's enlarged 5.7K at 25p, which started but lost pictures while zooming in; 4K 3:2 on gudelgado1's FX30 at 23.98p, 25p and 29.97p, with their own tool; 4.2K 3:2 on two ZV-E1s, by Jungly78's step: 84 seconds at 25p with all 2,100 pictures (Jungly78) and 14 at 23.98p with all 336 (i30mb1) |
-| 4K 3:2 300M, 4K 16:9 300M (ZV-E1) | not yet | one ZV-E1, both in XAVC S 4K 140M 4:2:2 10-bit: 3:2 at 25p for 6 seconds, 16:9 at 29.97p for 5.5 seconds (Maximapple, pull request 38 there). Nothing else |
+| 4K 3:2 300M, 4K 16:9 300M (ZV-E1) | a ZV-E1 at 25p on PAL, from the card for every start, 4:2:2 10-bit: 3:2 with 132 pictures at 282 Mb/s, 16:9 with 192 at 300, none lost (djnfix, issue 56) | one ZV-E1, both in XAVC S 4K 140M 4:2:2 10-bit: 3:2 at 25p for 6 seconds, 16:9 at 29.97p for 5.5 seconds (Maximapple, pull request 38 there). Nothing else |
 | HD from 6K | A6700 on PAL in a try in RAM: good clips with File Format on XAVC S HD, in the tester's words (issue 41). With XAVC S-I set the item did not take the choice: this size is made for XAVC S HD only. An FX30 on NTSC in a try in RAM, at 59.94p in XAVC S HD 50M: "clearly more fine detail and about 19% less noise" than Sony's own HD of the same scene (turbojosh22, issue 44) | one FX30 at 59.94p: two clips of 6 seconds, with gudelgado1's own tool (pull request 34 there). Not at 50p, and not on an A6700 |
 | the FX6 without `E95-311` | not yet | one FX6 with zayday2255's step (pull request 3 there), which also leaves out the lens correction, by other means than 4K 3:2 Dist.Off here |
 | HD 10-bit (PAL) | not yet | A7 IV: 100 pictures a second, none repeated, the sound in step; the clips read as High 4:2:2 10-bit (Max-Sum, pull request 37 there) |
@@ -176,13 +185,16 @@ What to know (the first three points are not for the FX3, FX3A and ZV-E10 II, wh
   and back to movie. An Off chosen there waits in the same way: the size still records until then.
 - **While a choice waits, the item's name says where to go:** `Open Gate: go to stills` (on the FX3, FX3A and ZV-E10 II `Open Gate: go to playback`, on the
   FX6 `Open Gate: go to thumbnails`). Go there and back. In movie the plain name, `Open Gate`, means that the camera records with what the item shows.
-- **While the size you chose is Off, the row Off says why** (new in this version, emulated only). `Off (File Format)`, `Off (frame rate)`, `Off (S&Q)`, `Off (APS-C S35)` and `Off (RAW Output)` name
+- **A row you only move to is not chosen.** Confirm it with the center button. Up to the third test build of 0.3.2, a size that you had moved to and then left without confirming still showed as if it were on; now the item shows what the camera holds.
+- **While the size you chose is Off, the row Off says why** (new in this version; the one about the power switch has shown on an A7R V, the others are emulated only). `Off (File Format)`, `Off (frame rate)`, `Off (S&Q)`, `Off (APS-C S35)` and `Off (RAW Output)` name
   the setting that is against it, the first one if there are several; on the FX6 `Off (Codec)`, `Off (Video Format)`, `Off (Frequency)`, `Off (Imager Scan Mode)`, `Off (S&Q)`, `Off (Proxy Rec)` and `Off (RAW Output)`.
   Change it, and choose the size again, or go there and back. `Off (power switch)`: the camera was switched on with the dial on movie. `Off (camera busy)`: the choice came while the camera recorded, or on a screen
-  where none is taken; choose again afterwards.
+  where none is taken; choose again afterwards. **If every size goes back to Off at once, look at *APS-C S35 Shooting* first:** on a tester's FX2 none went in, on stills or in movie, until that was set to Off (cristinivideo-rgb,
+  issue 29 of the FX2's kit; the version on that card could not say so yet).
 - **`Off (code 15-0A7)`, or other digits,** means that a place in the camera's memory was not as the item expects it, or could not be written. The item then puts back to Off what it can, and tries again on the next way in. The camera
   mostly records in 16:9 then. If the code stays, do not record open gate: take the battery out for ten seconds, which brings back the camera's own state. And please tell us: open the menu once more, because the
-  digits appear only then, take a photo of the row, and put it into an issue. `ogmenu.py why` turns the digits back into the place (*How it is built*).
+  digits appear only then, take a photo of the row, and put it into an issue. The code stays until a size is in place again, you choose Off, or something else goes wrong, also when you choose the size anew and it still waits (until the third test build the row said nothing then, as Maximapple noted in issue 16). `ogmenu.py why` turns
+the digits back into the place (*How it is built*).
 - **After a switch-on with the dial on movie** the size is Off until you go to stills and back: Sony enters movie before the coprocessor's
   memory can take it.
 - **From playback to movie** a size stays as it is or goes Off; it is not put in place there, because the 5.7K state changes the player.
@@ -204,7 +216,7 @@ What to know (the first three points are not for the FX3, FX3A and ZV-E10 II, wh
 - In the narrow list of a custom key the end of a row's name, the rate, is cut off.
 
 Testers have seen parts of this. A size chosen in movie went in after stills and back (turbojosh22's FX30, issue 44). After the power switch a size came back on the way from stills into movie (grlessa's FX30,
-issue 40; on turbojosh22's only the second time, see below). An A7R V's 4K 3:2 at 25p, chosen on stills, stayed in movie (alexdknv, issue 16). The rest is emulated, and no camera has shown yet that a size goes Off
+issue 40; on turbojosh22's only the second time, see below). An FX2 still had its 5.7K after the power switch, and recorded again (cristinivideo-rgb, issue 29 of its kit). An A7R V's 4K 3:2 at 25p, chosen on stills, stayed in movie (alexdknv, issue 16); its 50p did so only at the third try. The rest is emulated, and no camera has shown yet that a size goes Off
 in time. It does not explain the FX3's restart (below), where the rate was right. `loader/DESIGN.md`
 section 37 has the details, section 38 those of the new sizes and rates, section 52 those of the next two points and of the row Off.
 
@@ -214,7 +226,7 @@ there, and puts everything to Off; from Off the size goes in. That is why the se
 the same refusal from the report. The item now makes that second try itself, as soon as everything is at Off, and so it does when a write has failed once. In the emulator the first way into movie then has the size, whichever
 place we spoiled. Which place it was on that FX30 is not known. If it is one that takes nothing until movie has run once, the size stays Off the first time as before, and the row's code names the place.
 
-**In XAVC HS 4K on PAL the item took no choice in movie (issue 16).** Sony has 50p alone in that format there, so its own Rec Frame Rate is greyed for good, and the item took that for a camera that is recording. It now looks
+**In XAVC HS 4K on PAL the item took no choice in movie (issue 16).** A camera without 4K at 100p has 50p alone in that format there, so Sony's own Rec Frame Rate is greyed for good, and the item took that for a camera that is recording. It now looks
 at Sony's File Format item too: a camera that is recording greys both, a setting greys the rate alone. alexdknv met it on their A7R V; Maximapple read the same cause from the report. Why that camera's 50p went Off after a choice on
 stills is another matter, and not known yet.
 
@@ -281,8 +293,8 @@ Which of the three keeps the restart away there is not known: the way in, the cu
 | `ogmenu_pal_fx3_v6n` | the card for every start, loader 1.9 installed, no computer | nothing: the size went in and out by itself after a cold boot, and the item was there after several restarts |
 
 Every picture of the five clips was decoded: no error, no gap in the time stamps, no picture twice. The block's own words showed all three levels at the chosen state and no error. In the try in
-RAM of `v6n`, Off had to be chosen twice once: after the first time the item still showed 4.2K. It did not come back later, and the reason is not known. Not tried yet: NTSC, 24p and
-30p, and a recording from the card for every start.
+RAM of `v6n`, Off had to be chosen twice once: after the first time the item still showed 4.2K. It did not come back later, and the reason is not known. On 28 December the camera
+recorded from the card for every start too, after a night without a battery and with no computer: 4K 3:2, 4.2K 3:2 and Off, one clip each at 25p, 552 pictures each, none lost. Not tried yet: NTSC, 24p and 30p.
 
 If yours restarts, set the item to Off, and tell us. The app can read why, before you switch the
 camera off: *Read the log*, after the loader's three steps. `loader/DESIGN.md` sections 44 and 47 have the details.
@@ -327,7 +339,7 @@ a second try froze the player until the battery was out.
 
 | Body | Clips | Steps in the state | What ran |
 |---|---|---|---|
-| FX2 | 5.7K 3:2 | `play57`, `play57end` (yanispap) | one 10-bit XAVC HS clip, 23.98p, 300 pictures, played to its end on one FX2 on NTSC, over USB (the FX2 kit's pull request 37) |
+| FX2 | 5.7K 3:2 | `play57`, `play57end` (yanispap) | one 10-bit XAVC HS clip, 23.98p, 300 pictures, played to its end on one FX2 on NTSC, over USB (the FX2 kit's pull request 37). One FX2 on PAL from this menu, in a try in RAM: its XAVC S 4K clip of 504 pictures, 25p in 4:2:2 10-bit, plays smoothly (cristinivideo-rgb, issue 29 there) |
 | A7 IV | 5.7K 3:2 | the same two, at its own places | emulated only |
 | FX30 | 5.7K 3:2 | the same two, and `avdec8k` | one FX30 from this menu, in a try in RAM: its clip plays (turbojosh22, issue 44) |
 | A7C II, A6700 | 5.7K 3:2 | the same two, and `avdec8k` | emulated only |
@@ -335,16 +347,16 @@ a second try froze the player until the battery was out.
 | FX30 | 4K 3:2 | `avdec8k` | one FX30, over USB: the clips play and recording works afterwards; HDMI shows the picture stretched to 16:9 (that kit's issue 27). Three FX30s from this menu: they play (issues 34 and 44, in tries in RAM; issue 40, whose tester says they fill the screen instead of keeping 3:2; on the FX30's rear screen, which is 4:3, a right 3:2 picture leaves only a thin bar above and below, so that is not settled) |
 | ZV-E10 II | 4K 3:2 | none needed | one ZV-E10 II plays them, over USB (that kit's issue 14) |
 | A7C II, A7CR, A6700 | 4K 3:2 | `avdec8k` | emulated only |
-| ZV-E1 | 4K 3:2 | `avdec32` (Maximapple) | one ZV-E1 on PAL, over USB: a clip played at 3:2 (that kit's pull request 43) |
+| ZV-E1 | 4K 3:2 | `avdec32` (Maximapple) | one ZV-E1 on PAL, over USB: a clip played at 3:2 (that kit's pull request 43). One from this menu: its clip plays, with sound (djnfix, issue 56) |
 | A7S III | 4K 3:2 | `avdec32` (Maximapple) | emulated only |
-| A7 IV, FX2 | 4K 3:2 | none needed | they play: the player opens its 8K decoder, which these clips fit |
+| A7 IV, FX2 | 4K 3:2 | none needed | they play: the player opens its 8K decoder, which these clips fit. An FX2 played its clip from this menu (issue 29 of its kit) |
 | A7R V | 4K 3:2 | none | the player opens the same 8K decoder as the A7 IV's. 24p: not tried. 60p: on the one camera that played such clips they stopped at random with "Movie file error"; the files are whole and play on a computer |
 | FX3, FX3A | any | none | **do not play them in the camera**: a second try after "Unable to display" froze testers' FX3s until the battery was out. The way into open gate opens the playback screen: go straight back |
 | A7C II | 5K, 6.9K | `avdec8k`, as in its other sizes | **do not play them in the camera**, as on the others below |
 | A7 IV, A7C II, FX2 | HD 10-bit | none | nobody has tried: play them on a computer |
 | FX30, A6700 | HD from 6K | none needed | not tried. Apart from the sharper picture these are Sony's own Full HD clips |
-| ZV-E1 | 4K 3:2 300M, 4K 16:9 300M | as 4K 3:2: `avdec32`; for the 16:9 one none | nobody has tried a clip with that many bits: play them on a computer |
-| all others | 4.2K, 5K, 6.9K | none | **do not play them in the camera**: a tester's ZV-E1 could not show its 4.2K clips, and a repeat hung it |
+| ZV-E1 | 4K 3:2 300M, 4K 16:9 300M | as 4K 3:2: `avdec32`; for the 16:9 one none | one ZV-E1 from this menu: short clips of both play, with sound, from a V90 card (djnfix, issue 56) |
+| all others | 4.2K, 5K, 6.9K | none | **do not play them in the camera**: a tester's ZV-E1 could not show its 4.2K clips, and a repeat hung it. Another's froze at the first try until the battery was out (djnfix, issue 56) |
 | FX6 | 4K 3:2 | none | nobody has tried: play them on a computer |
 
 - `play57` changes one word of `libmpr.so`, so that a 5760-pixel-wide clip gets the decoder's 8K type. `play57end` changes three
@@ -390,7 +402,7 @@ level in the MP4's header. In open gate both described Sony's own 16:9 picture. 
 - 4K 16:9 300M has neither step either. Size and shape are right; the MP4's header keeps Sony's level, 5.1 (5.0 in
   XAVC HS 4K), while the stream says 6.1, or 6.0 at 200 Mb/s.
 
-**This form has not run on a camera.** jeromykovatana was the first to publish where the camera writes these things (zve1-open-gate-test, pull request 10).
+**Two cameras have run this form:** the FX3 of issue 22, and djnfix's ZV-E1, where the information file of a 4.2K clip names the picture's own size, 4224 x 2816 (issue 56). On the others it is emulated only. jeromykovatana was the first to publish where the camera writes these things (zve1-open-gate-test, pull request 10).
 Two forms made there have run, over USB, and this one is made from both: lynchseattle's on two A7R Vs (a7rv-open-gate-test, pull request 9) and Maximapple's `xml3x2` on a ZV-E1 and an A7 IV (their pull requests in nine kits). The files then said 3840 x 2560, and an ordinary
 clip recorded afterwards was as usual.
 
@@ -400,12 +412,30 @@ clip recorded afterwards was as usual.
 taken, and entering Movie then flashed pink, went black and the camera restarted, each time. After the restart the camera is stock again and the loader is still installed. The
 item's 4K state is the USB kit's default one byte for byte, and the item put it in place the way that had restarted FX3s over USB too. It now has the way that held there (above:
 into open gate through playback). The same report shows two more faults. The item took 4K 3:2 at 59.94p, a rate its state is not made for: it now looks at the rate too (above). And
-it never says why it refuses a choice: that is still so.
+it never said why it refuses a choice: the row Off does so now (above).
 
 The tester read the camera's log after another such restart, on 25 December 2026. It is the stop described for the ZV-E10 II below: eleven frames did not finish, and the
 coprocessor's program stopped the camera on purpose. What keeps them from finishing is not shown. One candidate is the focus rows' table (above): on the FX3 it tells the receiver to expect 2,515
 lines where open gate sends 3,059, and the restarts came with a pink picture. The item has the cure for that table. The other is SteadyShot, by SonyHax's finding (above). Whether the
 restarts are gone, only a camera can show.
+
+**The autofocus measures beside the place it means.** On an FX30 in 4K 3:2 and 5.7K 3:2 the focus went back and forth between the person and the background, while the box stayed on the eye (salt-fx30, issue 58).
+On another a small focus frame can be moved into the added strips at the top and bottom, but the camera does not focus on what is under it there (christian-ofigueiredo, fx30-open-gate-test, issue 5). Two
+numbers in the camera's own program fit that. Both still stand for 16:9 in every open gate of ours, over USB too:
+- **The first focus row.** The sensor sends its focus data in rows, and a table (`ZafSgcTable`, above) tells the program which row comes first. In 16:9 that is row 8 of 97 on the A7 IV, A7C II and FX2, row 9 of 86 on the
+  A6700, FX30 and ZV-E10 II, and row 2 of 29 on the A7S III, FX3, FX3A, FX6 and ZV-E1. In open gate the sensor starts that much earlier and sends more rows, but the table keeps its number. So the camera should measure 7 to 8% of
+  the picture's height beside the place it means, always to the same side, in the middle of the picture too, and use none of the rows beyond the 16:9 count. Maximapple found this in the FX30's and the A6700's programs (issue 58). We
+  followed it through the A7 IV's; the table and its use are the same on all 13 bodies. On the A7R V and A7CR the rows start at row 1 of 57 in 16:9 already, so there it hardly matters.
+- **The shape of the picture.** The coprocessor keeps a number for it, and in movie mode it always takes the one for 16:9. A face, an eye or a chosen point is turned into a place on the sensor by that number, as if the picture were 360 of
+  the sensor's 428 units high instead of all 428. The place is then too near the middle: right in the middle of the picture, 8% of its height off at the top and bottom edge. This is so on all 13 bodies.
+
+Together that can be 16% at one edge and next to nothing at the other. With the camera held upright it is to the left or right. All of this is read in the programs, and the item does not cure it yet. Until then
+focus by hand where it matters, or place the focus point so that the subject reaches well beyond it along the picture's short side.
+
+The first of the two shows on a camera. salt-fx30 moved the smallest focus spot over a bottle in front of a white wall, with the FX30 upright and its USB kit's open gate, which has the same table: the bottle was sharp with the
+spot two to three steps of the joystick to its right, in the middle of the picture and from both directions. In 16:9 it was even on both sides. How much of the picture one step is, and whether the second number shows, is not known.
+
+**The A7CR: the box of the subject recognition flickers** in open gate, on one tester's camera (Lukasedv, issue 57). Whether it shows in the clips is not known, and neither is the cause.
 
 **The ZV-E10 II: most of these cameras restart with open gate.** The item puts its USB kit's default state in place, the taller sensor window with it. Over USB that window
 restarted eight of the ten cameras with a clear report; two record (that kit's issues 2, 3, 4, 6, 7, 9, 14 and 17). The cameras' own logs name the reason: with the taller window
@@ -505,7 +535,8 @@ On the FX30 three words of Maximapple's routine are changed. With the four older
 the camera's own program, nearly every correction missed there. With the change they are right, and every other mode comes out as before.
 
 From the menu the steps were in place on two FX30s and two A6700s, each in a try in RAM (issues 34, 41, 43 and 44); their testers do not mention such
-pixels. On the other bodies the menu's step is emulated only. The FX3 has a design for it that is not in the menu yet (it waits for
+pixels. Two testers have looked for them. djnfix's ZV-E1 shows two faint bright spots after it has warmed up, with Off as well; the many conspicuous ones of its older 3:2 clips did not come back like that (issue 56).
+On an FX30 none were found in 16 pictures of a dark room (issue 55). On the other bodies nobody has looked. The FX3 has a design for it that is not in the menu yet (it waits for
 issue 22); the FX3A and FX6 have none.
 
 **The FX2 has its own routine.** The places are those of the FX2 kit's pull request 31 (Maximapple). The routine proposed there takes over
@@ -565,7 +596,7 @@ same way: our own check found that before any version with it was published. Wit
 noted for later instead of refused (nothing is switched on in movie). So the item now reads the word of every File Format the camera has. The builder looks
 in the camera's own file which format each one belongs to, and finds every one Sony has there: a list that lacks one ends the build.
 
-**When the camera is busy.** The item refuses a choice in movie when Sony's Rec Frame Rate item and its File Format item are both greyed (the FX6: its Rec Frame Rate items alone, as before). In Sony's own table of what greys
+**When the camera is busy.** The item refuses a choice in movie when Sony's Rec Frame Rate item and its File Format item are both greyed (the FX6: when its Codec or its Video Format item is greyed, as before). In Sony's own table of what greys
 what, on the twelve bodies that have both items, every cause by which a working camera greys the first greys the second as well, and what greys the first alone is a setting. The builder finds the File Format item in the
 camera's own file, by the byte that this table gives for it: exactly one function reads it, or the build ends.
 

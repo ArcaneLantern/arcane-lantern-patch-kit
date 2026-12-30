@@ -12,8 +12,8 @@
 model = "ILCE-7CR"
 firmware = "2.01"
 magic = 0x52435344                      # the block's first word ("DSCR")
-design = "dsqmenu_cr_v2"
-design_build = "99ee5028a63979c9f021e083ab0eedca"
+design = "dsqmenu_cr_v3"
+design_build = "383555beba0bedd1c135efd479920b6d"
 note = "De-Squeeze Display is in this camera's own menu but hidden: Setup, Display Option, right after Display LUT. It is shown there again, with nine choices of ours: Off, and eight shapes of the finished picture. Movie (rear screen and viewfinder) and stills (HDMI too). It needs no other feature and stores no setting. With the Open Gate item on, Off gives back that item's full 3:2 preview. It is not offered for My Menu or a custom key."
 
 [item]

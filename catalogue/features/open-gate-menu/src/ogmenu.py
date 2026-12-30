@@ -379,6 +379,7 @@ class Family:
             for key, s in self.stock.items():
                 self.val[k].setdefault(key, s)
         self.val[0] = dict(self.stock)
+        self._shape()
         self.guards = {}
         for key, vs in guards.items():
             if key in self.stock:
@@ -409,6 +410,21 @@ class Family:
         self._spans()
         self._encode()
         self.left = [(self.index[k], v) for k, v in self.leftover.items()]
+
+    def _shape(self):
+        """A 3:2 size keeps the picture's shape. Bytes 4 to 7 of a mode's stored record are two ratios, across and down, each a number and its divisor. The
+        camera asks the sensor's window for a 16:9 picture, so a whole 3:2 one needs 27/32 of Sony's ratio down for the same ratio across (the bodies
+        with the 12-megapixel sensor have 16/19 in 4K, 0.2% less). With Sony's own ratio everything comes out 32/27 times too tall: the A7R V's 50p did,
+        from a table that had left it (issue 16). A byte no step writes is the same before and after, so it counts as 1 on both sides."""
+        for k, (name, _label, ds) in enumerate(self.states):
+            for area, mode in zip((A_REC, *range(A_REC2, A_REC2 + len(self.more))), (self.mode, *self.more)) if ds and not self.wide[k] else ():
+                if all(self.val[k][key] == s for key, s in self.stock.items() if key[0] == area):
+                    continue                                    # another size's mode: this state leaves its record as Sony has it
+                now, was = ([v.get((area, o), 1) for o in range(4, 8)] for v in (self.val[k], self.stock))
+                need(all(now + was), "%s, %s: a ratio of 0 in the record of mode %#x" % (self.fam, name, mode))
+                down, across = (now[i] * was[i + 1] / (now[i + 1] * was[i]) for i in (2, 0))
+                need(0.840 < down / across < 0.846, "%s, %s: the record of mode %#x has %.4f of Sony's ratio down for that across, not 27/32: the picture would come out %.3f times too tall"
+                     % (self.fam, name, mode, down / across, down / across * 32 / 27))
 
     def _spans(self):
         """Runs of consecutive keys of one area and level, in write order (level 19, 16, 5; within a level by area, address). A

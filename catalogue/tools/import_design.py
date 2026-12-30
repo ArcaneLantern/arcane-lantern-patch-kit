@@ -147,6 +147,8 @@ def convert(source, stock):
                     code_end = max(code_end, end)
                 else:
                     data_end = max(data_end, end)
+                if o["op"] == "write" and not any(bytes.fromhex(o["new"])):
+                    continue                                          # zeros into a block that is zeros (the end of one just past a page): its room counts, but there is nothing to write
             ops.append(r)
         modules.append({"name": m["name"].replace("-", "_"), "kind": m.get("kind", "patchset"), "ops": ops})
     allocs = []

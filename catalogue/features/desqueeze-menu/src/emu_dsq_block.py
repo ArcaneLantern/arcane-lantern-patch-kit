@@ -6,8 +6,9 @@ into a model of that camera made from its own files, and the block run in it.
 
 The model: appFw.so at a load address of its own, page by page as the camera's loader leaves it (relocated; code and records read-only), with
 the records' writes and pointers in it; the coprocessor's memory behind sen_dma_transfer (cpapp-b.bin, and the output size's word); the
-kernel's calls the block makes; and stand-ins for the functions of Sony's it calls (dlsym, the text maker, the mode, Rec Frame Rate's
-functions, the request for a new layout). Sony's own menu code is not run here. What the camera then makes of a choice is: the
+kernel's calls the block makes; and stand-ins for the functions of Sony's it calls (dlsym, the text maker, the mode, what greys its Rec Frame
+Rate and File Format items, the request for a new layout). Some cases let Sony's own functions say what is greyed. Sony's own menu code is not
+run here. What the camera then makes of a choice is: the
 coprocessor's own fit() and ratio() are run on the memory the block left, for every screen and picture.
 
 The cases: every choice from every state, with the Open Gate menu's item off and in each of its sizes; the picture and the focus frames that
@@ -70,7 +71,16 @@ class Body:
         self.files = f = M.Files(b, firmware)
         self.menu = m = M.Menu(b, f)
         self.a, self.lay = b["menu"]["appfw"], m.lay
-        self.code, self.sym = M.compile_block(M.pool(b, f, m))
+        self.pool = M.pool(b, f, m)
+        self.code, self.sym = M.compile_block(self.pool)
+        # what greys Sony's items, for the cases in which Sony's own functions say it: the function for its File Format item, the bytes they read
+        # ({File Format: the one for its Rec Frame Rate item}, and the File Format item's), and the lock of Sony's model, their first and last call
+        s, one = O.sony(b["menu"], f), self.a["rec_frame_rate"]["items"][0][1]
+        self.format_fn, self.format_grey = s.format_item()
+        self.rate_grey = dict(s.grey)
+        calls = [s.call(at) for at in range(one, next(at for at in range(one, one + 160, 4) if s.u32(at) == O.steps.RET), 4) if s.u32(at) >> 26 == 0x25]
+        self.lock = {calls[0], calls[-1]}
+        del f.sony                                       # (large, and not needed any more)
         self.inputs, _r = M.build(path, firmware)
         (mod,), self.guards, self.trees = self.inputs["modules"], [], []
         self.app_writes, self.slots = [], {"code": bytearray(0x3000), "data": bytearray(0x1000)}
@@ -109,6 +119,7 @@ class Body:
         self.relocs, e = rel, M.catalib.Elf(f.app)
         self.loads, self.relro = e.loads, next(((p[3], p[3] + p[6]) for p in e.ph if p[0] == 0x6474E552), (0, 0))
         self.pagecache = {}
+        del f.rel, f.written                             # (the second is a set of eight million addresses; only the build asks for them)
 
     def page(self, va):
         """(bytes, permissions) of one page of appFw.so as loaded at BASE, with the records in it."""
@@ -139,13 +150,12 @@ class Body:
     def break_it(self):
         """The blocks that are broken on purpose, compiled: [(what is wrong, the groups that must find it, a model like this one with it)]."""
         text = (M.HERE / "dsq.c").read_text(encoding="utf-8")
-        pool = M.pool(self.body, self.files, self.menu)
         for what, changes, groups in BROKEN:
             changed = text
             for old, new in changes:
                 assert changed.count(old) == 1, "broken on purpose, %s: %r is not once in dsq.c" % (what, old)
                 changed = changed.replace(old, new)
-            code, sym = M.compile_block(pool, changed)
+            code, sym = M.compile_block(self.pool, changed)
             self.broken.append((what, [g for g, least in groups if len(self.sizes) >= least], bytes(code), sym))
 
     def with_block(self, code, sym):
@@ -161,10 +171,12 @@ class Body:
 
 class Cam:
     """One run's camera. cp: the coprocessor's bytes that differ from its file. gate: the Open Gate menu's item: 0 Off, else the number of the
-    size it is on. fail: what goes wrong (see the uses of self.fail)."""
+    size it is on. grey: the Rec Frame Rate item of this number (1..) is the one listed, and greyed; busy: the File Format item is greyed (while
+    the camera records both are). own: Sony's own functions say so, (the File Format that is set, those whose Rec Frame Rate items are greyed).
+    fail: what goes wrong (see the uses of self.fail)."""
 
-    def __init__(self, X, cp=None, sysmode=MOVIE, grey=0, gate=0, fail=None, words=None):
-        self.X, self.fail, self.sysmode, self.grey, self.gate = X, dict(fail or {}), sysmode, grey, gate
+    def __init__(self, X, cp=None, sysmode=MOVIE, grey=0, gate=0, fail=None, words=None, busy=0, own=None):
+        self.X, self.fail, self.sysmode, self.grey, self.gate, self.busy = X, dict(fail or {}), sysmode, grey, gate, busy
         self.mu = mu = U.Uc(U.UC_ARCH_ARM64, U.UC_MODE_ARM)
         self.cp, self.calls, self.fds, self.maps, self.clock = {}, [], {}, {}, 5_000_000
         self.nx, self.next_id, self.pokes, self.layouts = 0, 0x01000100, 0, []
@@ -186,11 +198,19 @@ class Cam:
         a = X.a
         self.fn(BASE + a["dlsym"], self.h_dlsym)
         self.fn(BASE + a["system_mode"], lambda: (mu.mem_write(HEAP, struct.pack("<I", self.sysmode)), self.ret(HEAP)))
-        items = a["rec_frame_rate"]["items"]                 # item `grey` of them (1..) is the one listed, and greyed
-        for c in {c for c, _v in items}:
-            self.fn(BASE + c, lambda js=[j for j, x in enumerate(items) if x[0] == c]: self.ret(self.grey - 1 in js))
-        for v in {v for _c, v in items}:
-            self.fn(BASE + v, lambda js=[j for j, x in enumerate(items) if x[1] == v]: self.ret(self.grey - 1 in js))
+        items = a["rec_frame_rate"]["items"]
+        if own:                                              # only the lock of Sony's model is stood in for
+            for at in X.lock:
+                self.fn(BASE + at, lambda: self.ret(0))
+            for at, v in [(a["file_format"], struct.pack("<I", own[0])), (X.format_grey, bytes([busy]))] + [(g, bytes([n in own[1]])) for n, g in X.rate_grey.items()]:
+                self.rd(BASE + at, len(v))
+                mu.mem_write(BASE + at, v)
+        else:
+            for c in {c for c, _v in items}:
+                self.fn(BASE + c, lambda js=[j for j, x in enumerate(items) if x[0] == c]: self.ret(self.grey - 1 in js))
+            for v in {v for _c, v in items}:
+                self.fn(BASE + v, lambda js=[j for j, x in enumerate(items) if x[1] == v]: self.ret(self.grey - 1 in js))
+            self.fn(BASE + X.format_fn, lambda: self.ret(self.busy))
         self.fn(BASE + X.menu.it["layout_request"], self.h_layout)
         for i, k in enumerate(FNS):
             self.fn(FAKE + 0x10 * i, getattr(self, "h_" + k))
@@ -482,6 +502,9 @@ BROKEN = (
     ("writes the numbers of 2:1 for 2.25:1", [("MOVIE[k ? k + 1u", "MOVIE[k ? (k == 2u ? 2u : k + 1u)")], (("pictures", 2), ("choices", 2))),
     ("keeps the buffer", [("if (handle) dfree(handle);", "")], (("choices", 2), ("setup", 2))),
     ("takes a choice at any time", [("blocked() ? E_MODE : work(CHOICE, &k)", "blocked() > 1u ? E_MODE : work(CHOICE, &k)")], (("modes", 2),)),
+    ("goes by Sony's Rec Frame Rate item alone, as before", [("return r && (FN(vis_t, FORMAT_GREYED)() & 0xff);", "return r;")], (("modes", 2),)),
+    ("goes by Sony's File Format item alone", [("return r && (FN(vis_t, FORMAT_GREYED)() & 0xff);", "return (r | m) && (FN(vis_t, FORMAT_GREYED)() & 0xff);")], (("modes", 2),)),
+    ("waits for a rate item that is not the one listed", [("if (FN(vis_t, RFR[k][0])() & 0xff) r |=", "r |=")], (("modes", 2),)),
     ("is in My Menu's list", [("return label() && from != appfw() + MYMENU_RET;", "return label() | (from == 0);")], (("labels", 2),)),
     ("keeps its last answer for a minute", [("#define KEEP_MS 1000u", "#define KEEP_MS 60000u")], (("getter", 2),)),
 )
@@ -632,12 +655,19 @@ def cases(X, group, part=0, parts=1):
                     c.fail = {}
                     case("from %s to %s: no transfer from %d on; the next choice puts it right" % (start, want, at), ok and choose(c, k) == 1 and c.holds(*want))
     elif group == "modes":
-        for mode, g in itertools.product(range(9), range(len(X.a["rec_frame_rate"]["items"]) + 1)):
-            e = Cam(X, sysmode=mode, grey=g)
+        def asked(e, ok, text):
             r, d = choose(e, 2), e.d()
-            ok = mode == STILLS or mode == MOVIE and not g
-            case("mode %d, Rec Frame Rate item %d greyed: a choice is %s" % (mode, g, "taken" if ok else "refused"),
+            case("%s: a choice is %s" % (text, "taken" if ok else "refused"),
                  r == ok and d["err"] == (E_OK if ok else E_MODE) and (e.holds(3, 2) if ok else e.holds(0, 0) and not e.n("alloc", "read", "write", "open") and not e.layouts))
+        for mode, g, busy in itertools.product(range(9), range(len(X.a["rec_frame_rate"]["items"]) + 1), (0, 1)):
+            asked(Cam(X, sysmode=mode, grey=g, busy=busy), mode == STILLS or mode == MOVIE and not (g and busy),
+                  "mode %d, Rec Frame Rate %s, File Format %s" % (mode, "item %d greyed" % g if g else "not greyed", "greyed" if busy else "not greyed"))
+        own = X.a["rec_frame_rate"]["formats"]               # Sony's own functions: the item of the File Format that is set is the one that counts
+        for f in own:
+            for grey, busy, ok, text in (([f], 1, 0, "its rate item and the File Format's greyed (it records)"), ([f], 0, 1, "its rate item greyed alone (a setting leaves no rate to choose)"),
+                                         ([], 0, 1, "nothing greyed"), ([], 1, 1, "the File Format's item greyed alone"),
+                                         ([x for x in own if x != f], 1, 1, "every other format's rate item and the File Format's greyed")):
+                asked(Cam(X, busy=busy, own=(f, grey)), ok, "Sony's own functions, movie, File Format %d, %s" % (f, text))
         for mode in range(9):
             e = Cam(X, X.state(6, 5), sysmode=mode)
             case("mode %d: the item shows the choice" % mode, e.call("dsq_get") == 5 and e.call("dsq_zero") == 0 and e.call("dsq_one") == 1 and e.released())
@@ -903,7 +933,12 @@ def main(argv=None):
     report, total, failed, groups = {}, 0, 0, a.group or list(GROUPS)
     with tempfile.TemporaryDirectory() as td:
         model = Path(td) / "model"
-        model.write_bytes(pickle.dumps(X, 5))
+        with model.open("wb") as fh:
+            pickle.dump(X, fh, 5)
+        body = X.body
+        O.rela.cache_clear()
+        O.relocated.cache_clear()
+        del X                                                # each worker has a copy of its own, and it is large
         ex = concurrent.futures.ProcessPoolExecutor(a.jobs, initializer=take_model, initargs=(str(model),))
         got = {g: [] for g in groups}
         for g, res in ex.map(run_group, [(g, k) for g in groups for k in range(GROUPS[g])]):
@@ -915,9 +950,9 @@ def main(argv=None):
         for label in bad[:12]:
             print("        " + label)
         report[g], total, failed = [{"case": x, "ok": ok} for x, ok in res], total + len(res), failed + len(bad)
-    print("%s %s (%s): %d cases, %d failed" % (X.body["model"], X.body["firmware"], X.body["design"], total, failed))
+    print("%s %s (%s): %d cases, %d failed" % (body["model"], body["firmware"], body["design"], total, failed))
     if a.out:
-        Path(a.out).write_bytes((json.dumps({"body": "%s %s" % (X.body["model"], X.body["firmware"]), "design": X.body["design"], "groups": report}, indent=1) + "\n").encode())
+        Path(a.out).write_bytes((json.dumps({"body": "%s %s" % (body["model"], body["firmware"]), "design": body["design"], "groups": report}, indent=1) + "\n").encode())
     return 1 if failed else 0
 
 

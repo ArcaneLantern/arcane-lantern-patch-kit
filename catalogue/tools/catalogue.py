@@ -312,6 +312,14 @@ def recorded_reader(doc):
     return read
 
 
+def empty_writes(doc):
+    """[(module, record number, place)]: the writes of a feature file that change nothing, their old and new bytes being the same. `alext check`
+    refuses such a write, and so would the job that runs it over every feature; a place that is only looked at is a guard."""
+    return [(m.get("name"), k + 1, "%s %s" % (op.get("alloc") or op.get("file") or op.get("space"), op.get("addr")))
+            for m in doc.get("target", {}).get("modules", []) for k, op in enumerate(m.get("ops", []))
+            if op.get("op") == "write" and op.get("old") == op.get("new")]
+
+
 def check_feature_file(path, mod, fw, model, firmware, rep, data):
     where = C.rel(path)
     doc = C.load_json(path)
@@ -333,6 +341,8 @@ def check_feature_file(path, mod, fw, model, firmware, rep, data):
     if C.dumps(want) != path.read_text(encoding="utf-8"):
         rep.bad("%s: not what the recipe makes from its inputs%s; change only inputs, then run the recipe"
                 % (where, "" if data is not None else " (checked without the firmware)"))
+    for name, k, place in empty_writes(doc):
+        rep.bad("%s: module %s, record %d: the write at %s changes nothing (old and new are the same)" % (where, name, k, place))
     return doc
 
 

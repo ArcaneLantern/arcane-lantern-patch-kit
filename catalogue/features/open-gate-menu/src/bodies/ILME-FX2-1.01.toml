@@ -9,7 +9,7 @@
 model = "ILME-FX2"
 firmware = "1.01"
 magic = 0x3146474f                      # the block's first word ("OGF1")
-design = { ntsc = "ogmenu_fx2_v7", pal = "ogmenu_pal_fx2_v7" }   # the module of each family (v2: playback; v3: the hot-pixel step, below; v4: the settings and steps below; v5: more sizes and rates, below; v6: the mode a step enters read at its right place; v7: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off)
+design = { ntsc = "ogmenu_fx2_v8", pal = "ogmenu_pal_fx2_v8" }   # the module of each family (v2: playback; v3: the hot-pixel step, below; v4: the settings and steps below; v5: more sizes and rates, below; v6: the mode a step enters read at its right place; v7: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v8: a row that was only browsed to is dropped, and a code stays beside a new choice that waits)
 
 [appfw]
 data_delta = 0x10000

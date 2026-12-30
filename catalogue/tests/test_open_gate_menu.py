@@ -443,7 +443,8 @@ class MadeUp:
     """A kit's step tables of our own: `wide` and `tall` write the same places, `tall` one more word, and `late` goes on top of `tall`."""
 
     def __init__(self, **other):
-        self.sites = {"wide": ([(0x1000, b"\1\2", b"\3\4")], {0x8C0: {0: (9, 8)}}), "tall": ([(0x1000, b"\1\2", b"\5\2")], {0x8C0: {0: (9, 7)}})}
+        # (byte 6 of a record: the number of its ratio down, 27/32 of the camera's own for a 3:2 picture)
+        self.sites = {"wide": ([(0x1000, b"\1\2", b"\3\4")], {0x8C0: {0: (9, 8), 6: (32, 27)}}), "tall": ([(0x1000, b"\1\2", b"\5\2")], {0x8C0: {0: (9, 7), 6: (32, 27)}})}
         self.words = {"size": ([(0x2000, b"\0\0\0\0", b"\1\0\0\0")], [(0x2010, b"\xaa\xbb"), (0x2020, b"\0\0\0\0")]),
                       "more": ([(0x2020, b"\0\0\0\0", b"\2\0\0\0")], []), "late": ([(0x2020, b"\2\0\0\0", b"\3\0\0\0")], [])}
         self.media = {"file": ({O.A_AV: [(0x100, 1, b"\5\6", b"\7\6"), (0x110, 0, b"\x11", b"")]}, (0x100, 0x20))}
@@ -500,6 +501,22 @@ class Builder(unittest.TestCase):
         self.assertEqual([x[(O.A_REC, 0)] for x in (off, wide, tall)], [9, 8, 7])
         self.assertEqual([x[(O.A_AV, 0x100)] for x in (off, wide, tall)], [5, 7, 7])
         self.assertEqual({(area, at): n for area, at, n in F.gspans}, {(O.A_CP, 0x2010): 2, (O.A_AV, 0x110): 1})      # never a place a size writes
+
+    def test_a_3_2_size_that_would_stretch_the_picture_is_refused(self):
+        """The A7R V's 4K 3:2 at 50p came out 1.185 times too tall: the ratio down in its record was still the one for 16:9 (issue 16)."""
+        size = lambda rec: MadeUp(**{x: ([(0x1000, b"\1\2", new)], {0x8C0: {0: (9, 7), **rec}}) for x, new in (("wide", b"\3\4"), ("tall", b"\5\2"))})
+        for why, rec in (("27/32", {6: (1, 27), 7: (1, 32)}), ("27/16 where the camera has 2/1", {6: (2, 27), 7: (1, 16)}), ("81/32 with 3/1 across, 2/1 both before", {4: (2, 3), 6: (2, 81), 7: (1, 32)}),
+                         ("16/19", {6: (1, 16), 7: (1, 19)})):
+            with self.subTest(why):
+                made_up(size(rec))
+        for why, rec in (("the camera's own", {}), ("3/1 both ways, where it has 2/1", {4: (2, 3), 6: (2, 3)}), ("the ratio across instead", {4: (32, 27), 6: (32, 32)}), ("too flat", {6: (32, 24)})):
+            with self.subTest(why), self.assertRaisesRegex(O.Refused, "not 27/32"):
+                made_up(size(rec))
+        sony = {"name": "HD", "label": "HD (24p)", "l16": [], "shape": "16:9"}
+        one = MadeUp(tall=([(0x1000, b"\1\2", b"\5\2")], {0x8C0: {0: (9, 7)}}))              # the second size leaves the ratio down as it is
+        self.assertEqual(made_up(one, states=[(1, sony)]).wide, [False, False, True])         # right for a picture of Sony's own shape
+        with self.assertRaisesRegex(O.Refused, "1.185 times too tall"):
+            made_up(one)
 
     def test_a_later_step_goes_on_top_of_an_earlier_one_or_not_at_all(self):
         F = made_up(states=[(1, {"l16": ["size", "more", "late"]})])

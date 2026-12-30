@@ -64,14 +64,15 @@ struct hdr {
     u32 e_avail, e_get, e_set, e_commit, e_cond, e_vis;
     u32 pad[6];
 };
-/* The data page: staged, gets, commits, the last state shown; `label` the install state (0 not tried, 9 in progress, 1 registered and
- * listed; 2 libObj not found or not the code expected, 3 no text record made, 6 the page not as expected, 7 its next child slot is not
- * free, 8 the item is already registered, 10 a registration did not read back, 11 /proc/self/mem not open, 12 the child entry or count
- * did not read back, 13 the block's tables are not as they were built); the state of each level (19, 16, 5; 0xff none); err (0 ok, see
- * E_*); spans written by the last commit; 1 when an undo did not complete; `vis` counts the calls of the page's visibility function; `inst`
- * is 1 once the item is listed; `want` the person's choice (0 none since the battery was put in, else the state + 1, with PEND while it
- * waits to be put in place); `wid` the text id of the title while a choice waits; `odd` the place the last look or write stumbled over (WHY IT IS
- * OFF, below); the RecordPtrs of the texts; `yid` the reasons' text ids; `code` and `cid` the codes that have a text, and its id */
+/* The data page: staged (the row browsed to in the open list + 1; 0 once it is confirmed, or when Sony builds the menu anew), gets, commits, the
+ * last state shown; `label` the install state (0 not tried, 9 in progress, 1 registered and listed; 2 libObj not found or not the code expected,
+ * 3 no text record made, 6 the page not as expected, 7 its next child slot is not free, 8 the item is already registered, 10 a registration did
+ * not read back, 11 /proc/self/mem not open, 12 the child entry or count did not read back, 13 the block's tables are not as they were built);
+ * the state of each level (19, 16, 5; 0xff none); err (0 ok, see E_*); spans written by the last commit; 1 when an undo did not complete; `vis`
+ * counts the calls of the page's visibility function; `inst` is 1 once the item is listed; `want` the person's choice (0 none since the battery
+ * was put in, else the state + 1, with PEND while it waits to be put in place); `wid` the text id of the title while a choice waits; `odd` the
+ * place the last look or write stumbled over (WHY IT IS OFF, below); the RecordPtrs of the texts; `yid` the reasons' text ids; `code` and `cid`
+ * the codes that have a text, and its id */
 #define NCODES 4u
 struct data {
     u32 staged, gets, commits, last, label, dbg, lv[3], err, wrote, undo_failed, fmt, pad, vis, inst, tid, gerr, want, keyst, wid, odd;
@@ -79,6 +80,7 @@ struct data {
     u32 yid[NWHY], code[NCODES], cid[NCODES];
 };
 _Static_assert(sizeof(struct data) <= 0x3e0 && NLABELS == NST + 1 + NWHY, "the data ends before the page's last words");
+_Static_assert(NWHY <= 12u, "in the word `why` the reasons' bits lie below the error");
 /* The first six words, as a reader of the data page sees them: staged, gets, commits, last, label, dbg.
  *   commits  low 16 bits: how many times Sony called the commit; high 16 bits: the option number it passed last
  *   last     the state the getter last read (0 Off, 1.. a gate)
@@ -1293,6 +1295,10 @@ static void seen_put(u32 s)
  * does not take the place of the one that kept the gate out. The row is about the gate that was picked last, taken or refused (REFUSED); a refusal
  * while another gate is shown is not kept, for that one stays. A code's text is made when Sony builds its menu the next time (say): in the thread and
  * at the moment the labels are made.
+ * A code outlives a new choice that has to wait (KEPT), until a gate is in place, Off is chosen or something else fails: the row Off carries it beside the
+ * gate that waits. A tester whose gate had gone Off in Movie chose it again at once, as anybody would, and the code was gone before it was read (an
+ * A7R V, issue 16). A reason that is a setting needs no such thing: it is looked at anew. For the same reason a code stays when a body with
+ * FROM_PLAYBACK goes through stills, where no gate is ever in place.
  *
  * Words of the data page: +0x3f0 `wake`: how many times something was put right << 8 | who asked last << 4 (BY_*) | its first error (E_*,
  * 0 none); +0x3f4 `busy`: 1 while a thread works on the camera's memory; +0x3f8 `tries`: failed tries of the getter in a row (it stops at
@@ -1352,13 +1358,16 @@ static u32 shown(void)                                                        /*
 /* The person's own choice was refused while no gate was shown. It is newer than the gate that is chosen, if one is, so the row Off is about it: until
  * the next choice, until that gate is in place, or until that gate fails too. */
 #define REFUSED(w) (!((w) >> 16) && (w) >> 12)
+/* An error whose text is a code, and the bit `why` gets when such a code is kept beside a newer choice that waits (its digits stay as they are). */
+#define CODED(w) (((w) >> 12 & 15u) > E_FORMAT)
+#define KEPT 0x100000u
 /* The text of the row Off while there is something to say (WHY IT IS OFF), else 0. The settings are looked at now, against the gate that was picked
  * last: a refused one, or the chosen one. When they fit the chosen one again, what it went Off for stands until it is in place. */
 static u32 reason(void)
 {
     volatile struct data *d = DATA();
     const u32 w = *WHY, e = w >> 12 & 15u, c = active() && !REFUSED(w) ? (d->want & 0xffu) - 1u : 0;
-    if (w >> 16 != BY_LOOK && shown()) return 0;                              /* the item shows a gate */
+    if (w >> 16 != BY_LOOK && shown() && !(w & KEPT && !d->last)) return 0;   /* the item shows a gate, and no older code stands beside it */
     u32 b = e == E_FORMAT ? unfit(w & 15u) : e == E_MODE ? 1u << WHY_BUSY : 0;
     if (!b) b = unfit(c);
     if (!b && c && !e) b = w;
@@ -1409,6 +1418,7 @@ u32 og_page_vis(void)
 {
     volatile struct data *d = DATA();
     d->vis++;
+    d->staged = 0;                                  /* the list is closed: a row that was browsed to and not confirmed was not chosen */
     SEEN_DROP();
     if (!d->label) {
         d->label = 9;
@@ -1495,8 +1505,9 @@ __attribute__((noinline)) static u32 settle(u32 t, u32 how, u32 by)
     if ((r == E_OK && chosen == d->last + 1u) || (asked && why)) d->want = chosen;     /* in place; or the camera did not take it: it no longer waits */
     if (REFUSED(*WHY) && !(r == E_OK && c && d->last == c) && !(asked && why)) why = *WHY;
     else if (r == E_OK && d->last == c) why = 0;
-    else if (why) { if (!asked && (*WHY >> 12 & 15u) > E_FORMAT) why = *WHY; }        /* only Off failed: what had kept the gate out stands */
-    else if (asked_how == AWAY) { }                                                 /* on its way out of Movie a gate is Off without a reason */
+    else if (why) { if (!asked && CODED(*WHY)) why = *WHY; }                        /* only Off failed: what had kept the gate out stands */
+    else if (asked_how == AWAY) { if (!was && CODED(*WHY)) why = *WHY; }            /* on its way out of Movie a gate is Off without a reason; one that */
+                                                                                    /* was not there keeps the code of what had kept it out */
     else if ((bits = unfit(c)) || (bits = unfit(was))) why = bits;
     else if (asked_how == SIDE) why = 1u << WHY_SLEPT;
     else why = n ? by << 16 | E_UNKNOWN << 12 | d->odd : *WHY;                      /* it was only partly there; or nothing new */
@@ -1527,7 +1538,8 @@ u32 og_avail(void) { return 0; }                 /* +0xa8: never greyed (see BLO
 /* +0x70: the leaf's own predicate (Sony's tests file format and frame rate): always listed */
 u32 og_cond(void) { return 1; }
 
-/* +0x78: the value staged while browsing; in Movie a choice that waits for the next way into it; else what memory holds (level 5: the
+/* +0x78: the value staged while the list is open (og_page_vis drops it: a row the person left without confirming hid what the camera held, and kept the
+ * getter from putting it right); in Movie a choice that waits for the next way into it; else what memory holds (level 5: the
  * sensor side decides what is recorded), on a body with the getter's short memory the answer kept from the last whole read while it is
  * young enough. When the camera does not hold what it should, the getter puts it right where a choice may be made (BLOCKED) and no step of
  * Sony's is on its way (the mode asked for is the mode the camera is in): on stills the chosen state, or Off when the settings do not take
@@ -1637,7 +1649,8 @@ static u32 commit_core(u32 alias, u32 *tp)
 #endif
     }
     if (r == E_OK) {
-        *TRIES = *WHY = 0;
+        *TRIES = 0;
+        *WHY = t && (d->want & PEND) && !d->last && CODED(*WHY) ? *WHY | KEPT : 0;      /* it waits, and none is in place: the code can still be read */
         d->err = E_OK;
     } else refused(r, d->odd);
     leave();

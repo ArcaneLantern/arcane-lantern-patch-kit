@@ -16,7 +16,7 @@
 model = "ILME-FX6"
 firmware = "6.02"
 magic = 0x3658474f                      # the block's first word ("OGX6")
-design = { ntsc = "ogmenu_fx6_v6" }     # v5: the mode a step enters read at its right place; v6: a second go after a sleep, and why a size is Off. 23.98p only: the kit's sensor step changes the 23.98p mode (0x8c0); its 25p was never run
+design = { ntsc = "ogmenu_fx6_v7" }     # v5: the mode a step enters read at its right place; v6: a second go after a sleep, and why a size is Off; v7: a code stays beside a new choice that waits. 23.98p only: the kit's sensor step changes the 23.98p mode (0x8c0); its 25p was never run
                                         # (v2: the module's condition reads the Frequency word; v1 read another setting's, below; v3: the settings and
                                         # steps below)
 

@@ -216,6 +216,19 @@ class CameraFiles(unittest.TestCase):
             table = b"".join(struct.pack("<II", *x) for x in b["menu"]["appfw"]["rec_frame_rate"]["items"])
             self.assertEqual(slot(cell_of(b), "code").count(table), 1, path.stem)
 
+    def test_the_block_asks_for_the_file_format_item_too(self):
+        """The camera is busy when Sony greys the Rec Frame Rate item it shows and the File Format item: the first alone is greyed for good on PAL in a format with one rate. The builder finds the
+        second one's function in the camera's file. On these bodies it stands right behind the one for the first format's rate, so it can be looked for here, as the compiler puts a number together."""
+        for path in BODIES:
+            b, low, made = D.load_body(path), {}, set()
+            code = slot(cell_of(b), "code")
+            for (w,) in struct.iter_unpack("<I", code[:len(code) & ~3]):
+                if w & 0x7FE00000 == 0x52800000:                                     # movz: the low half
+                    low[w & 31] = w >> 5 & 0xFFFF
+                elif w & 0x7FE00000 == 0x72A00000 and w & 31 in low:                 # movk, the high half
+                    made.add((w >> 5 & 0xFFFF) << 16 | low[w & 31])
+            self.assertIn(b["menu"]["appfw"]["rec_frame_rate"]["items"][0][1] + 0x150, made, path.stem)
+
     def test_the_labels_sony_has_no_text_for_are_in_the_block(self):
         for path in BODIES:
             b = D.load_body(path)

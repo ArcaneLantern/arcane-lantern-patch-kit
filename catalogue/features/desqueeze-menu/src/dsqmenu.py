@@ -452,7 +452,8 @@ def pool(body, files, menu):
     states = lambda g, count: [b"".join(s[t] for _l, _a, _n, gg, s in places if gg == g) for t in range(count)]
     hx = lambda b: "{ " + ", ".join("0x%02x" % x for x in b) + " }"
     made = [k for k in range(len(CHOICES)) if menu.text(k) is None]
-    rfr = a["rec_frame_rate"]["items"]
+    rfr, sony = a["rec_frame_rate"]["items"], ogmenu.sony(body["menu"], files)
+    sony.rate_items(rfr, a["rec_frame_rate"]["formats"], [])                     # every one Sony has, each worked out from the camera's file
     gtext = struct.unpack("<15I", so[lo["inst"]:lo["inst"] + 28] + so[lo["mktext"]:lo["mktext"] + 32])
     old = lambda k: (files.u32(menu.rows[k] + lay["text_at"]), files.u32(menu.rows[k] + lay["help_at"]))
     need(len(lines) <= 32 and len(places) < 256, "too many lines")
@@ -466,6 +467,7 @@ def pool(body, files, menu):
         "#define ROWS_AT 0x%xu" % ROWS_AT, "#define ROW_BYTES 0x%xu" % lay["row_bytes"], "#define ROW_TEXT 0x%xu" % lay["text_at"],
         "#define ROW_HELP 0x%xu" % lay["help_at"],
         "#define NRFR %du" % len(rfr), "static const u32 RFR[NRFR][2] = { %s };" % ", ".join("{ 0x%x, 0x%x }" % tuple(x) for x in rfr),
+        "#define FORMAT_GREYED 0x%xUL             /* Sony's File Format item: whether it is greyed */" % sony.format_item()[0],
         "static const u32 ALIAS[NCHOICE] = { %s };" % ", ".join(map(str, menu.it["rows"])),
         "#define NLABEL %du" % len(made),
         "/* the rows whose text the block makes: the row's place in appFw.so, its two text numbers there, its choice, the label */",

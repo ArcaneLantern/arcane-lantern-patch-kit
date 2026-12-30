@@ -288,6 +288,18 @@ class Importer(M.MadeUpCamera):
         R.check_inputs(inputs)
         R.verify(inputs, {"appFw.so": self.data})
 
+    def test_a_write_of_zeros_into_a_block_is_left_out_and_its_room_stays(self):
+        src = self.source()
+        ops = src["targets"][0]["modules"][0]["ops"]
+        whole = len(I.convert(self.source(), R.Stock(self.data))[0][0]["ops"])
+        ops.insert(5, {"op": "write", "space": "app", "file": ".code", "addr": "0x1018", "old": "00" * 0x1000, "new": "00" * 0x1000})
+        modules, allocs = I.convert(src, R.Stock(self.data))
+        self.assertEqual(allocs[0]["bytes"], 0x3000, "the zeros reach into a third page, and it is the block's")
+        self.assertEqual(len(modules[0]["ops"]), whole)
+        self.assertNotIn("0x1018", [o.get("addr") for o in modules[0]["ops"]])
+        ops[5]["new"] = "00" * 0xfff + "01"
+        self.assertIn("0x1018", [o.get("addr") for o in I.convert(src, R.Stock(self.data))[0][0]["ops"]], "one byte is enough to keep it")
+
     def test_what_is_not_the_files_is_refused(self):
         stock = R.Stock(self.data)
         bad_guard = self.source()

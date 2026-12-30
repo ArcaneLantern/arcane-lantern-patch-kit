@@ -6,16 +6,16 @@ against a model of that camera made from its own files.
 
 The model: appFw.so at a load address of its own, page by page as the camera's loader leaves it (relocated; code and records read-only, only
 its data writable); the coprocessor's memory behind sen_dma_transfer (cpapp-b.bin, and the bytes an earlier step may have left); the kernel's
-calls the block makes; and stand-ins for the functions of Sony's it calls (dlsym, the text maker, the mode's getters, Rec Frame Rate's
-functions, the containers' inserters, the function that deletes a step). Sony's own menu code is not run here; the piece of Sony's step thread
-that runs a step and deletes it is.
+calls the block makes; and stand-ins for the functions of Sony's it calls (dlsym, the text maker, the mode's getters, what greys its Rec Frame
+Rate and File Format items, the containers' inserters, the function that deletes a step). Some cases let Sony's own functions say what is
+greyed. Sony's own menu code is not run here; the piece of Sony's step thread that runs a step and deletes it is.
 
 The cases: every choice from every state the switches can be in, with every mixture of left bytes; what the items show; a transfer that
 fails, is lost or goes wrong at every place, and the undo; a byte that is not the camera's own at every place of the instructions' lines; the
 modes in which a choice is refused; the mode change (what was chosen is put back), by itself and in Sony's own step thread; two callers at
 once; the ways the set-up can fail; adding the items to the menu, with and without the Open Gate menu's item, and each way that can fail; and
 Sony's own handler of Enter. In every case: the pages of code and constants are never written, the areas the camera saves are written with its
-own values only, and nothing stays open.
+own values only, and nothing stays open. Last, blocks that are broken on purpose (BROKEN): the cases must find each of them.
 
 On a body with the Roll Lock item all of that with the roll lock too: beside every state of the noise reduction, from every mixture of its five
 places, and with a write that fails at each of them. The group "roll" runs the camera's own roll code (cpapp-b.bin): the filter's start and
@@ -28,6 +28,7 @@ Prints one line per group (PASS / FAIL), each failed case, and a count; exits 1 
 
 import argparse
 import concurrent.futures
+import copy
 import functools
 import itertools
 import json
@@ -56,12 +57,19 @@ E_OK, E_MODE, E_ALIAS, E_BUSY, E_SETUP, E_MEM, E_UNKNOWN, E_WRITE, E_UNDO = rang
 WORDS = ("label", "vis", "want", "now", "mix", "busy", "err", "gerr", "rerr", "commits", "runs", "again", "wrote", "undo_failed")
 ALL, ROLL = 15, 4                        # the noise reduction's four parts as bits; the roll lock is part 4, and no part of the noise reduction
 FNS = ("alloc", "free", "xfer", "inst_none")
+# nr.c with one thing wrong: (what the block then does, the text as it is, and as it is then). The cases of the modes must find each. Not on the
+# FX6, where Sony has no File Format item to ask
+BUSY = "r = r && (FN(vis_t, FORMAT_GREYED)() & 0xff);"
+BROKEN = (("goes by Sony's Rec Frame Rate item alone, as before", BUSY, ""), ("goes by Sony's File Format item alone", BUSY, BUSY.replace("r && (", "(r | m) && (")),
+          ("waits for a rate item that is not the one listed", "if (FN(vis_t, f[0])() & 0xff) r |=", "r |="),
+          ("takes a choice at any time", "r = blocked() ? E_MODE : work(CHOICE,", "r = work(CHOICE,"),
+          ("puts the parts back while the camera is busy", "work(blocked() ? READ : KEEP, 0, 0)", "work(KEEP, 0, 0)"))
 
 
 class Body:
     """Everything the model needs of one body: the body file, its files, and the block built from them."""
 
-    def __init__(self, path, firmware):
+    def __init__(self, path, firmware, broken=False):
         self.body = b = N.load_body(path)
         self.files = f = N.Files(b["menu"], firmware)
         text, constants, self.konst_at = N.pool(b, f)
@@ -90,9 +98,31 @@ class Body:
         lo = b["menu"]["libobj"]
         self.so, self.mk = f.data[lo.get("lib", "libObj.so")], f.data[lo.get("mktext_lib", lo.get("lib", "libObj.so"))]
         self.mk_own = "mktext_lib" in lo and lo["mktext_lib"] != lo.get("lib", "libObj.so")
+        # what greys Sony's items, for the cases in which Sony's own functions say it: the function for its File Format item (None: the body has no
+        # such item), the bytes they read ({File Format: the one for its Rec Frame Rate item}, and the File Format item's), and the lock of
+        # Sony's model, their first and last call
+        s, rate, self.format_fn, self.broken = O.sony(b["menu"], f), self.a["rec_frame_rate"], None, []
+        if "formats" in rate:
+            one = rate["items"][0][1]
+            (self.format_fn, self.format_grey), self.rate_grey = s.format_item(), dict(s.grey)
+            calls = [s.call(at) for at in range(one, next(at for at in range(one, one + 160, 4) if s.u32(at) == O.steps.RET), 4) if s.u32(at) >> 26 == 0x25]
+            self.lock = {calls[0], calls[-1]}
+            source = (N.HERE / "nr.c").read_text(encoding="utf-8")
+            for what, was, now in BROKEN if broken else ():
+                assert source.count(was) == 1, "broken on purpose, %s: %r is not once in nr.c" % (what, was)
+                code, sym = N.compile_block(text, source.replace(was, now))
+                self.broken.append((what, {"image": N.block_image(b, code), "konst": constants(sym), "sym": sym}))
+        for k in ("sony", "_rel"):                               # (large, and not needed any more)
+            f.__dict__.pop(k, None)
         self.leaf_no = [b["item"]["data_index"] + i for i in range(self.nitem)] if self.lay.get("subpage") else []
         self.take, self.sub = bool(self.lay.get("takeover")), bool(self.lay.get("subpage"))
         self.pagecache = {}
+
+    def with_block(self, block):
+        """This model with another block in it."""
+        x = copy.copy(self)
+        x.__dict__.update(block)
+        return x
 
     def num(self, k):
         return int(self.defs[k].rstrip("ULu"), 0)
@@ -121,10 +151,12 @@ class Body:
 
 
 class Cam:
-    """One run's camera. st: the places that hold the changed bytes, a bit each. fail: what goes wrong (see the uses of self.fail)."""
+    """One run's camera. st: the places that hold the changed bytes, a bit each. grey: the Rec Frame Rate item of this number (1..) is the one listed,
+    and greyed; busy: the File Format item is greyed (while the camera records both are). own: Sony's own functions say so, (the File Format
+    that is set, those whose Rec Frame Rate items are greyed). fail: what goes wrong (see the uses of self.fail)."""
 
-    def __init__(self, X, st=0, sysmode=3, outer=0, grey=0, fail=None, words=None):
-        self.X, self.fail = X, dict(fail or {})
+    def __init__(self, X, st=0, sysmode=3, outer=0, grey=0, fail=None, words=None, busy=0, own=None):
+        self.X, self.fail, self.busy = X, dict(fail or {}), busy
         self.mu = mu = U.Uc(U.UC_ARCH_ARM64, U.UC_MODE_ARM)
         self.sysmode, self.outer, self.grey = sysmode, outer, grey
         self.cp, self.calls, self.fds, self.maps, self.trees = {}, [], {}, {}, {}
@@ -152,12 +184,19 @@ class Cam:
         self.fn(BASE + r["sub"], lambda: self.word(1, self.fail.get("sub", self.sysmode)))
         self.fn(BASE + r["outer"], lambda: self.word(2, self.outer))
         self.fn(BASE + X.step["old"], lambda: (self.calls.append(("deleted", self.r(0), bytes(mu.mem_read(DATA + 4 * WORDS.index("runs"), 4)))), self.ret(0)))
-        # Rec Frame Rate's items: item `grey` of them (1..) is the one listed, and greyed. Items may share a function (the FX6's two)
-        items = a["rec_frame_rate"]["items"]
-        for c in {c for c, _v in items}:
-            self.fn(BASE + c, lambda js=[j for j, x in enumerate(items) if x[0] == c], c=c: self.ret(c == 0 or self.grey - 1 in js))
-        for v in {v for _c, v in items}:
-            self.fn(BASE + v, lambda js=[j for j, x in enumerate(items) if x[1] == v]: self.ret(self.grey - 1 in js))
+        items = a["rec_frame_rate"]["items"]                     # they may share a function (the FX6's two)
+        if own:                                                  # only the lock of Sony's model is stood in for
+            for at in X.lock:
+                self.fn(BASE + at, lambda: self.ret(0))
+            for at, v in [(a["file_format"], struct.pack("<I", own[0])), (X.format_grey, bytes([busy]))] + [(g, bytes([k in own[1]])) for k, g in X.rate_grey.items()]:
+                self.wr(BASE + at, v)
+        else:
+            for c in {c for c, _v in items}:
+                self.fn(BASE + c, lambda js=[j for j, x in enumerate(items) if x[0] == c], c=c: self.ret(c == 0 or self.grey - 1 in js))
+            for v in {v for _c, v in items}:
+                self.fn(BASE + v, lambda js=[j for j, x in enumerate(items) if x[1] == v]: self.ret(self.grey - 1 in js))
+            if X.format_fn:
+                self.fn(BASE + X.format_fn, lambda: self.ret(self.busy))
         for i, k in enumerate(FNS):
             self.fn(FAKE + 0x10 * i, getattr(self, "h_" + k))
         if not X.take:
@@ -601,7 +640,8 @@ def writes_for(X, st, want):
     return bin(st ^ want).count("1")
 
 
-GROUPS = {"choices": 4, "chain": 1, "faults": 6, "strange": 1, "modes": 1, "wake": 1, "thread": 1, "setup": 1, "menu": 2, "dialog": 3, "roll": 1}   # in how many parts
+GROUPS = {"choices": 4, "chain": 1, "faults": 6, "strange": 1, "modes": 4, "wake": 1, "thread": 1, "setup": 1, "menu": 2, "dialog": 3, "roll": 1,
+          "broken on purpose": len(BROKEN)}                      # in how many parts
 
 
 def cases(X, group, part=0, parts=1):
@@ -727,30 +767,37 @@ def cases(X, group, part=0, parts=1):
                     e.cp[a] = e.start[a] = e.get(a) ^ 0xFF      # the coprocessor's own data beside it may be anything
                     case("place %d: its neighbour %#x is kept" % (k, a), choose(e, 0) == 1 and e.places() == 0)
     elif group == "modes":
-        grey = len(X.a["rec_frame_rate"]["items"])
-        for st, row, want in ((0, 1, 0b1010), (0b0101, 1, 0b1010)) + (((0, 11, 1 << ROLL), (roll, 12, 0b1010 | 1 << ROLL)) if roll else ()):
-            back = want & 15 | (roll if want >> ROLL else 0)    # the places of what was chosen before
-            for mode in range(0, 9) if "system_mode" in X.a else (3,):
-                for g in range(grey + 1):
-                    e = Cam(X, st, sysmode=mode, grey=g)
-                    r, d = choose(e, row), e.d()
-                    ok = mode == 2 or mode == 3 and not g
-                    case("mode %d, Rec Frame Rate item %d greyed: a choice (row %d) is %s" % (mode, g, row, "taken" if ok else "refused"),
-                         r == ok and d["err"] == (E_OK if ok else E_MODE) and (ok or (not e.n("alloc", "read", "write", "open") and e.places() == st)))
-                    e = Cam(X, 0, sysmode=mode, grey=g, words={"label": 6, "want": want})
-                    e.libs()
-                    e.mu.mem_write(DATA, struct.pack("<I", 1))
-                    e.call("nr_hook")
-                    d = e.d()
-                    case("mode %d, item %d greyed: the menu is built with %s chosen before: %s" % (mode, g, bin(want), "put back" if ok else "only read"),
-                         e.places() == (back if ok else 0) and d["want"] == want and d["now"] == (want if ok else 0) and d["gerr"] == 0 and e.released())
-                    if want >> ROLL:                        # while recording a half written roll lock is left alone too
-                        e = Cam(X, 1 << nn, sysmode=mode, grey=g, words={"label": 6})
-                        e.libs()
-                        e.mu.mem_write(DATA, struct.pack("<I", 1))
-                        e.call("nr_hook")
-                        case("mode %d, item %d greyed: the menu is built with the roll lock half written: %s" % (mode, g, "put back" if ok else "only read"),
-                             e.places() == (0 if ok else 1 << nn) and e.n("write") == ok and e.shown() == shown_for(X, set()) and e.d()["want"] == 0)
+        starts = ((0, 1, 0b1010), (0b0101, 1, 0b1010)) + (((0, 11, 1 << ROLL), (roll, 12, 0b1010 | 1 << ROLL)) if roll else ())
+        todo = []                                                # (a choice is taken, what the camera is like, in words, the camera's arguments)
+        for mode, g, busy in itertools.product(range(9) if "system_mode" in X.a else (3,), range(len(X.a["rec_frame_rate"]["items"]) + 1), (0, 1) if X.format_fn else (1,)):
+            todo.append((mode == 2 or mode == 3 and not (g and busy), "mode %d, Rec Frame Rate %s%s" % (mode, "item %d greyed" % g if g else "not greyed",
+                         "" if not X.format_fn else ", File Format greyed" if busy else ", File Format not greyed"), {"sysmode": mode, "grey": g, "busy": busy}))
+        own = X.a["rec_frame_rate"]["formats"] if X.format_fn else ()    # Sony's own functions: the item of the File Format that is set is the one that counts
+        for f in own:
+            for ok, grey, busy, text in ((0, [f], 1, "its rate item and the File Format's greyed (it records)"), (1, [f], 0, "its rate item greyed alone (a setting leaves no rate to choose)"),
+                                         (1, [], 0, "nothing greyed"), (1, [], 1, "the File Format's item greyed alone"),
+                                         (1, [x for x in own if x != f], 1, "every other format's rate item and the File Format's greyed")):
+                todo.append((ok, "Sony's own functions, movie, File Format %d, %s" % (f, text), {"busy": busy, "own": (f, grey)}))
+        for (st, row, want), (ok, text, like) in list(itertools.product(starts, todo))[part::parts]:
+            back = want & 15 | (roll if want >> ROLL else 0)     # the places of what was chosen before
+            e = Cam(X, st, **like)
+            r, d = choose(e, row), e.d()
+            case("%s: a choice (row %d) is %s" % (text, row, "taken" if ok else "refused"),
+                 r == ok and d["err"] == (E_OK if ok else E_MODE) and (ok or (not e.n("alloc", "read", "write", "open") and e.places() == st)))
+            e = Cam(X, 0, words={"label": 6, "want": want}, **like)
+            e.libs()
+            e.mu.mem_write(DATA, struct.pack("<I", 1))
+            e.call("nr_hook")
+            d = e.d()
+            case("%s: the menu is built with %s chosen before: %s" % (text, bin(want), "put back" if ok else "only read"),
+                 e.places() == (back if ok else 0) and d["want"] == want and d["now"] == (want if ok else 0) and d["gerr"] == 0 and e.released())
+            if want >> ROLL:                                     # while recording a half written roll lock is left alone too
+                e = Cam(X, 1 << nn, words={"label": 6}, **like)
+                e.libs()
+                e.mu.mem_write(DATA, struct.pack("<I", 1))
+                e.call("nr_hook")
+                case("%s: the menu is built with the roll lock half written: %s" % (text, "put back" if ok else "only read"),
+                     e.places() == (0 if ok else 1 << nn) and e.n("write") == ok and e.shown() == shown_for(X, set()) and e.d()["want"] == 0)
     elif group == "wake":
         runs = lambda e: [c for c in e.calls if c[0] == "deleted"]
         for want in range(32 if roll else 16):
@@ -808,6 +855,11 @@ def cases(X, group, part=0, parts=1):
                 case("the buffer at %#x: the choice (row %d) is taken" % (at, row), r == 1 and d["err"] == 0 and e.places() == want and e.released())
     elif group == "roll" and roll:
         roll_cases(X, case, choose)
+    elif group == "broken on purpose":
+        for what, block in X.broken[part::parts]:
+            got = cases(X.with_block(block), "modes", 0, GROUPS["modes"])
+            found = sum(1 for _label, ok in got if not ok)
+            case("a block that %s: %d of %d cases find it" % (what, found, len(got)), found)
     elif group == "menu":
         menu_cases(X, case, part, parts)
     elif group == "dialog" and "dialog" in X.a:              # Sony's handler of Enter on an item's rows, with the module's one-branch change
@@ -1134,16 +1186,20 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         O.rela, O.relocated = functools.lru_cache(O.rela), functools.lru_cache(O.relocated)    # one file, read more than once
-        X = Body(a.body, a.firmware)
+        X = Body(a.body, a.firmware, not a.group or "broken on purpose" in a.group)
         body = X.body
     except N.Refused as e:
         print("refused: %s" % e, file=sys.stderr)
         return 2
     report, total, failed = {}, 0, 0
-    groups = [g for g in a.group or GROUPS if (g != "dialog" or "dialog" in body["menu"]["appfw"]) and (g != "roll" or X.roll)]
+    groups = [g for g in a.group or GROUPS if (g != "dialog" or "dialog" in body["menu"]["appfw"]) and (g != "roll" or X.roll) and (g != "broken on purpose" or X.broken)]
     with tempfile.TemporaryDirectory() as td:
         model = Path(td) / "model"
-        model.write_bytes(pickle.dumps(X, 5))
+        with model.open("wb") as fh:
+            pickle.dump(X, fh, 5)
+        O.rela.cache_clear()
+        O.relocated.cache_clear()
+        del X                                                    # each worker has a copy of its own, and it is large
         ex = concurrent.futures.ProcessPoolExecutor(a.jobs, initializer=take_model, initargs=(str(model),))
         got = {g: [] for g in groups}
         for g, res in ex.map(run_group, [(g, k) for g in groups for k in range(GROUPS[g])]):

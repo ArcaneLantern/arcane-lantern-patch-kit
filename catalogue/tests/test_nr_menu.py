@@ -41,9 +41,20 @@ def place(address, old, new, part, lines):
     return struct.pack("<I4B10s10s", line, address & 63, len(new), part, lines.index(line) if line in lines else N.LEFT, old, new)
 
 
-def constants(cell):
-    """The constant data pages a camera file writes for the block."""
-    return b"".join(bytes.fromhex(op["new"]) for op in ops_of(cell) if op["op"] == "write" and op.get("alloc") == "data")
+def constants(cell, slot="data"):
+    """The constant data pages a camera file writes for the block, or with "code" its code."""
+    return b"".join(bytes.fromhex(op["new"]) for op in ops_of(cell) if op["op"] == "write" and op.get("alloc") == slot)
+
+
+def put_together(code):
+    """The 32-bit numbers a block's code puts together, as the compiler does it: the low half (movz), then the high half (movk)."""
+    low, made = {}, set()
+    for (w,) in struct.iter_unpack("<I", code[:len(code) & ~3]):
+        if w & 0x7FE00000 == 0x52800000:
+            low[w & 31] = w >> 5 & 0xFFFF
+        elif w & 0x7FE00000 == 0x72A00000 and w & 31 in low:
+            made.add((w >> 5 & 0xFFFF) << 16 | low[w & 31])
+    return made
 
 
 def numbers(b):
@@ -141,6 +152,17 @@ class CameraFiles(unittest.TestCase):
                 table = b"".join(struct.pack("<II", *x) for x in b["menu"]["appfw"]["rec_frame_rate"]["items"])
                 self.assertEqual(data.count(table), 1)
                 self.assertLess(struct.unpack_from("<I", data, data.index(table) + len(table))[0], 0x10000)      # the rows' numbers come next, not one more item
+
+    def test_the_block_asks_for_the_file_format_item_too(self):
+        """In Movie the camera is busy when Sony greys the Rec Frame Rate item it shows and its File Format item: the first alone is greyed for good on PAL in a format with one rate. The
+        builder finds the second one's function in the camera's file, where it stands right behind those for the frame rates. The FX6 has no such item."""
+        for path in BODIES:
+            with self.subTest(path.stem):
+                b = N.load_body(path)
+                rate, asked = b["menu"]["appfw"]["rec_frame_rate"], put_together(constants(cell_of(b), "code"))
+                item = rate["items"][0][1] + (0x118 if b["model"] in ("ILME-FX3", "ILME-FX3A", "ILME-FX30") else 0x150)
+                self.assertEqual("formats" in rate, b["model"] != "ILME-FX6")
+                self.assertEqual(item in asked, "formats" in rate)
 
     def test_no_byte_is_shared_with_the_open_gate_menu(self):
         for path in BODIES:

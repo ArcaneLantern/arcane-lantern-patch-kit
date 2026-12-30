@@ -222,6 +222,21 @@ def step_end(body, files):
     return {"slot": table + ogmenu.steps.END + 8, "old": gone, "table": table, "run": s.run["mode"], "first": first, "last": last, "reg": reg}
 
 
+def format_greyed(body, files):
+    """pool.h's line for the function that says whether Sony's File Format item is greyed (steps.py finds it in the camera's file), the second half
+    of whether the camera is busy (nr.c blocked); and the first half checked: the body file must name every Rec Frame Rate item Sony has. The
+    FX6 has neither a frame rate item for each File Format nor that item: nothing there."""
+    rate = body["menu"]["appfw"]["rec_frame_rate"]
+    if "formats" not in rate:
+        return []
+    try:
+        s = ogmenu.sony(body["menu"], files)
+        s.rate_items(rate["items"], rate["formats"], [])
+        return ["#define FORMAT_GREYED 0x%xUL             /* Sony's File Format item: whether it is greyed */" % s.format_item()[0]]
+    except ogmenu.steps.Wrong as e:
+        raise Refused(str(e))
+
+
 class Image:
     """The items' records as they will lie in the block's own data pages (from IMAGE_AT on), and what the block fills in: fix entries (offset, kind,
     value): "page" the pages' address + an offset, "block" the block's + a symbol, "label" a label's number."""
@@ -419,7 +434,7 @@ def pool(body, files):
            "#define APPFW_SYSTEM_MODE 0x%xUL" % a["system_mode"] if "system_mode" in a else "#define NO_SYSMODE 1",
            "#define END_OLD 0x%xUL             /* the function that deletes a mode change step, and the two getters of the mode it leaves */" % end["old"],
            "#define MODE_SUB 0x%xUL" % run["sub"], "#define MODE_OUTER 0x%xUL" % run["outer"],
-           "#define NRFR %du" % len(rfr), "#define NLABELS %du" % len(names),
+           "#define NRFR %du" % len(rfr), *format_greyed(body, files), "#define NLABELS %du" % len(names),
            "#define BUF_PHYS_LO 0x%xUL" % cp["buffer_phys"][0], "#define BUF_PHYS_HI 0x%xUL" % cp["buffer_phys"][1],
            "#define LIBOBJ_INST 0x%xUL" % lo["inst"], "#define LIBOBJ_MKTEXT 0x%xUL" % lo["mktext"], "#define LIBOBJ_IMPL 0x%xUL" % lo["impl"],
            "#define HAVE_MKTEXT_SYM %d" % ("mktext_symbol" in lo),
@@ -428,13 +443,13 @@ def pool(body, files):
     return "\n".join(pool_h) + "\n", constants, konst_at
 
 
-def compile_block(pool_text):
-    """nr.c with this pool.h: (text bytes, {symbol: address})."""
+def compile_block(pool_text, source=None):
+    """nr.c (or, for the emulation, a changed text of it) with this pool.h: (text bytes, {symbol: address})."""
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        (td / "nr.c").write_bytes((HERE / "nr.c").read_bytes())
+        (td / "nr.c").write_bytes(source.encode("utf-8") if source else (HERE / "nr.c").read_bytes())
         (td / "pool.h").write_bytes(pool_text.encode("ascii"))
         (td / "link.ld").write_text(ogmenu.LINK.replace("ENTRY(og_get)", "ENTRY(nr_hook)"), encoding="ascii")
         obj, elf = td / "nr.o", td / "nr.elf"
