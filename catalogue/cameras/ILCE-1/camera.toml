@@ -7,8 +7,8 @@ line = "Alpha"
 order = 8
 firmware = ["4.00"]
 kit = "a1-open-gate-test"
-kit_version = "0.12"
-stage = "Full-height window built; its tests have not run yet"
+kit_version = "0.14"
+stage = "3840×2560 records clean at 24p, 30p and 60p; at 60p, XAVC HS 4K in 4:2:2 can freeze the camera"
 
 [format]
 name = "alcat/1"
@@ -25,5 +25,5 @@ version = "MENU › Setup › Setup Option › Version"
 usb = "MENU › Setup › USB › USB Connection Mode"
 
 [plans]
-og4k = "test"
+og4k = "works"
 loader = "emulated"

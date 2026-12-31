@@ -14,7 +14,7 @@
 model = "ZV-E1"
 firmware = "2.02"
 magic = 0x315a474f                      # the block's first word ("OGZ1")
-design = { ntsc = "ogmenu_zv_v8", pal = "ogmenu_pal_zv_v8" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v8: where the camera focuses, below
+design = { ntsc = "ogmenu_zv_v9", pal = "ogmenu_pal_zv_v9" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v8: where the camera focuses; v9: the lines before the focus rows, both below
 
 [appfw]
 data_delta = 0x10000
@@ -187,28 +187,30 @@ screen = "lcdfill_zv_v2"                # S16: the whole 3:2 picture on the 3:2 
 # place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
 # says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
 # Both are emulated only: no camera has run them.
+# v9: zafrec_zv_v3. The picture's own record says in two more places at which line of their stream the focus rows begin. There Sony's 16:9 number was still in place,
+# one line too far down. Emulated only.
 [families.ntsc]
 mode = 0x8c0
 mode2 = 0x820
-order = ["focus32_zv_cave_v1", "ogfile2560_hs_s_zv_v2", "ogfile2560_30p_zv_v1", "ogfilesi2560_zv_v2", "ogfile4224r300_zv_v1", "ogfile4224r300_30p_zv_v1", "ogfilesi4224_zv_v1", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2", "dmm7slot_zv_v5", "outsz2560_zv_v1", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "ogsq_zv_v2", "ogsq820n30_zv_v1", "ogh2816_zv_v1", "ogh2816820n30_zv_v1", "focus32_zv_commit_v1"]
+order = ["focus32_zv_cave_v1", "ogfile2560_hs_s_zv_v2", "ogfile2560_30p_zv_v1", "ogfilesi2560_zv_v2", "ogfile4224r300_zv_v1", "ogfile4224r300_30p_zv_v1", "ogfilesi4224_zv_v1", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2", "dmm7slot_zv_v5", "outsz2560_zv_v1", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "ogsq_zv_v2", "ogsq820n30_zv_v1", "ogh2816_zv_v1", "ogh2816820n30_zv_v1", "focus32_zv_commit_v1"]
 hooks = [["focus32_zv_cave_v1", "focus32_zv_commit_v1"], ["clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1"], ["ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = ["ogsq_zv_v2", "ogsq820n30_zv_v1"], l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "ogfile2560_30p_zv_v1", "ogfilesi2560_zv_v2", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
-  { name = "4K 3:2 300M", label = "4K 3:2 300M (24/30p)", l5 = ["ogsq_zv_v2", "ogsq820n30_zv_v1"], l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "ogfile2560_30p_zv_v1", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
-  { name = "4.2K 3:2", label = "4.2K 3:2 (24/30p)", l5 = ["ogh2816_zv_v1", "ogh2816820n30_zv_v1"], l16 = ["dmm7slot_zv_v5", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile4224r300_zv_v1", "ogfile4224r300_30p_zv_v1", "ogfilesi4224_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = ["ogsq_zv_v2", "ogsq820n30_zv_v1"], l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "ogfile2560_30p_zv_v1", "ogfilesi2560_zv_v2", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
+  { name = "4K 3:2 300M", label = "4K 3:2 300M (24/30p)", l5 = ["ogsq_zv_v2", "ogsq820n30_zv_v1"], l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "ogfile2560_30p_zv_v1", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
+  { name = "4.2K 3:2", label = "4.2K 3:2 (24/30p)", l5 = ["ogh2816_zv_v1", "ogh2816820n30_zv_v1"], l16 = ["dmm7slot_zv_v5", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile4224r300_zv_v1", "ogfile4224r300_30p_zv_v1", "ogfilesi4224_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
   { name = "4K 16:9 300M", label = "4K 16:9 300M (24/30p)", shape = "16:9", l5 = [], l16 = [], l19 = "hbr_zv_v1", takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
 ]
 
 [families.pal]
 mode = 0x820
 mode2 = 0x2820                         # RAW output's twin of 0x820: it takes the same stored record (and the item is Off for RAW output)
-order = ["focus32_zv_cave_v1", "ogfile2560_hs_s_zv_v2", "ogfilesi2560_zv_v1", "ogfile4224r300_zv_v1", "ogfilesi4224_zv_v1", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2", "dmm7slot_zv_v5", "outsz2560_zv_v1", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "ogsq_zv_pal25_v1", "ogh2816_zv_pal25a_v1", "focus32_zv_commit_v1"]
+order = ["focus32_zv_cave_v1", "ogfile2560_hs_s_zv_v2", "ogfilesi2560_zv_v1", "ogfile4224r300_zv_v1", "ogfilesi4224_zv_v1", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2", "dmm7slot_zv_v5", "outsz2560_zv_v1", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "ogsq_zv_pal25_v1", "ogh2816_zv_pal25a_v1", "focus32_zv_commit_v1"]
 hooks = [["focus32_zv_cave_v1", "focus32_zv_commit_v1"], ["clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1"], ["ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_zv_pal25_v1", l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "ogfilesi2560_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
-  { name = "4K 3:2 300M", label = "4K 3:2 300M (25p)", l5 = "ogsq_zv_pal25_v1", l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC S 4K" = ["25P"] } },
-  { name = "4.2K 3:2", label = "4.2K 3:2 (25p)", l5 = "ogh2816_zv_pal25a_v1", l16 = ["dmm7slot_zv_v5", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v2", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile4224r300_zv_v1", "ogfilesi4224_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_zv_pal25_v1", l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "ogfilesi2560_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
+  { name = "4K 3:2 300M", label = "4K 3:2 300M (25p)", l5 = "ogsq_zv_pal25_v1", l16 = ["outsz2560_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile2560_hs_s_zv_v2", "hbr_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1", "avdec32_zv_v2"], takes = { "XAVC S 4K" = ["25P"] } },
+  { name = "4.2K 3:2", label = "4.2K 3:2 (25p)", l5 = "ogh2816_zv_pal25a_v1", l16 = ["dmm7slot_zv_v5", "outsz4224_zv_v1", "ddxbase_zv_cave_v1", "ddxbase_zv_commit_v1", "zafrec_zv_v3", "focus32_zv_cave_v1", "focus32_zv_commit_v1"], l19 = ["ogfile4224r300_zv_v1", "ogfilesi4224_zv_v1", "clipinfo_zv_cave_v1", "clipinfo_zv_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
   { name = "4K 16:9 300M", label = "4K 16:9 300M (25p)", shape = "16:9", l5 = [], l16 = [], l19 = "hbr_zv_v1", takes = { "XAVC S 4K" = ["25P"] } },
 ]

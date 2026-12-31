@@ -14,7 +14,11 @@ shows it. Before that Himpq had found that the 17 line numbers must follow, too 
 
 What is here is worked out again from the camera's own files. In every one of Sony's modes the whole record follows from two things: the sensor's own row of
 numbers for that stream, and the number of the first focus row. rule() is that, and --rule holds it against every mode of every body. The steps for a 3:2
-size are the same rule with the row our sensor step sets.
+size are the same rule with the row our sensor step sets. The picture's controller has ten numbers of the focus stream in its record, too: in_picture().
+
+So the row itself must be right. The 61 megapixel sensor sends 65 lines when its whole height is read, and only the 57 in the middle are focus rows. Sony's own
+full-height modes skip the first four. Our sensor steps did not, and everything the focus measured belonged to a place four rows higher up. The row must have
+as many lines before the focus rows as Sony's own modes that begin with the same one: before() and the check in records().
 
     python -B focus_rows.py MODEL --firmware DIR --tables FOLDER [FOLDER ...] [--out tab]
     python -B focus_rows.py --rule --firmware DIR
@@ -37,6 +41,7 @@ from build_focus import sections  # noqa: E402
 RECORDS = json.loads((HERE / "records.json").read_text(encoding="utf-8"))["bodies"]
 PICTURE, FOCUS = 0x274, 0x88                    # where the receiver's 17 words stand in a picture record and in a focus record
 LEAD, LINES, AUX = 7, 11, 16                    # of them: all lines of the focus stream, all lines, and in its low half the line at which the focus rows begin
+STREAM, STREAM_END = 0x1D8, 0x2B8               # between these stands all that a picture record says about the focus stream (in_picture)
 # raw: a mode of RAW output whose sensor rows our step sets like those of its twin, but not its picture's record: a size is Off for RAW output.
 # modes: the list of the mode numbers and how many; for each of them a row of 10 halfwords (crop: the window; the last one is the first focus row, plus
 # `plus`), of 7 (line: the last one is the sensor line of the first focus row) and of 19 (row: the focus stream). steps: each step's modes
@@ -44,18 +49,18 @@ BODIES = {
     "ILCE-7M4": dict(fw="6.02", build="a7iv_602", modes=(0xC98330, 30), crop=0xC983A8, line=0xD96394, row=0xD95F20, steps={"zafrec880_v2": (0x880,), "zafrec8c0_v2": (0x8C0,)}),
     "ILCE-7CM2": dict(fw="2.01", build="a7c2_201", modes=(0xDE99D4, 30), crop=0xDE9A4C, line=0xEE0ABE, row=0xEE064A, steps={"zafrec_c2_v2": (0x880, 0x8C0)}),
     "ILME-FX2": dict(fw="1.01", build="fx2_101", modes=(0xE944B0, 32), crop=0xE94530, line=0xF998A4, row=0xF993E4, steps={"zafrec_fx2_v2": (0x880, 0x8C0)}),
-    "ZV-E1": dict(fw="2.02", build="zve1_202", modes=(0xDCC524, 39), crop=0xDCC5C0, line=0xEB6E26, row=0xEB685C, steps={"zafrec_zv_v2": (0x820, 0x8C0)}, raw=(0x2820,)),
-    "ILCE-7SM3": dict(fw="5.01", build="a7s3_501", modes=(0xC70624, 40), crop=0xC706C4, line=0xD687E0, row=0xD681F0, steps={"zafrec_s3_v2": (0x820, 0x8C0)}),
-    "ILME-FX3": dict(fw="7.02", build="fx3_702", modes=(0xC53790, 40), crop=0xC53830, line=0xD47B8C, row=0xD4759C, steps={"zafrec_fx3_v2": (0x820, 0x8C0)}),
-    "ILME-FX3A": dict(fw="2.02", build="fx3a_202", modes=(0xC53790, 40), crop=0xC53830, line=0xD47B8C, row=0xD4759C, steps={"zafrec_fx3a_v2": (0x820, 0x8C0)}),
-    "ILCE-7RM5": dict(fw="4.00", build="a7r5_400", modes=(0xDB36DC, 37), crop=0xDB3770, line=0xEA51C2, row=0xEA4C44, plus=4, steps={"zafrec_a7r5_v2": (0x880, 0x8C0), "zafrec60_a7r5_v1": (0x820,)}),
-    "ILCE-7CR": dict(fw="2.01", build="a7cr_201", modes=(0xDEBFA4, 33), crop=0xDEC028, line=0xEDF9AE, row=0xEDF4C8, plus=4, steps={"zafrec_a7cr_v2": (0x880, 0x8C0)}),
+    "ZV-E1": dict(fw="2.02", build="zve1_202", modes=(0xDCC524, 39), crop=0xDCC5C0, line=0xEB6E26, row=0xEB685C, steps={"zafrec_zv_v3": (0x820, 0x8C0)}, raw=(0x2820,)),
+    "ILCE-7SM3": dict(fw="5.01", build="a7s3_501", modes=(0xC70624, 40), crop=0xC706C4, line=0xD687E0, row=0xD681F0, steps={"zafrec_s3_v3": (0x820, 0x8C0)}),
+    "ILME-FX3": dict(fw="7.02", build="fx3_702", modes=(0xC53790, 40), crop=0xC53830, line=0xD47B8C, row=0xD4759C, steps={"zafrec_fx3_v3": (0x820, 0x8C0)}),
+    "ILME-FX3A": dict(fw="2.02", build="fx3a_202", modes=(0xC53790, 40), crop=0xC53830, line=0xD47B8C, row=0xD4759C, steps={"zafrec_fx3a_v3": (0x820, 0x8C0)}),
+    "ILCE-7RM5": dict(fw="4.00", build="a7r5_400", modes=(0xDB36DC, 37), crop=0xDB3770, line=0xEA51C2, row=0xEA4C44, plus=4, steps={"zafrec_a7r5_v3": (0x880, 0x8C0), "zafrec60_a7r5_v2": (0x820,)}),
+    "ILCE-7CR": dict(fw="2.01", build="a7cr_201", modes=(0xDEBFA4, 33), crop=0xDEC028, line=0xEDF9AE, row=0xEDF4C8, plus=4, steps={"zafrec_a7cr_v3": (0x880, 0x8C0)}),
     "ILCE-6700": dict(fw="2.00", build="a6700_200", modes=(0xDC7B5C, 31), crop=0xDC7BD8, line=0xEB55F6, row=0xEB515C,
                       steps={"zafrec_a6700_v3": (0x820, 0x880, 0x890, 0x8C0, 0x8D0), "zafrec50_a6700_v2": (0x830,)}),
     "ILME-FX30": dict(fw="6.01", build="fx30_601", modes=(0xD10D68, 31), crop=0xD10DE4, line=0xE030BE, row=0xE02C24,
                       steps={"zafrec_fx30_v2": (0x820, 0x880, 0x890, 0x8C0, 0x8D0), "zafrec50_fx30_v2": (0x830,)}),
     "ZV-E10M2": dict(fw="1.02", build="zve10m2_102", modes=(0xD5BB48, 31), crop=0xD5BBC4, line=0xE554C2, row=0xE55028, steps={"zafrec_zve10m2_v2": (0x830, 0x880, 0x890, 0x8C0, 0x8D0)}),
-    "ILME-FX6": dict(fw="6.02", build="fx6_602", modes=(0xE009FC, 40), crop=0xE00A9C, line=0xE9BDE2, row=0xE9B7F2, steps={"zafrec_fx6_v2": (0x8C0,)}),
+    "ILME-FX6": dict(fw="6.02", build="fx6_602", modes=(0xE009FC, 40), crop=0xE00A9C, line=0xE9BDE2, row=0xE9B7F2, steps={"zafrec_fx6_v3": (0x8C0,)}),
 }
 # Sony's modes whose focus rows are several lines each (the APS-C sensor's) or that have no picture of their own: the rule is not about them, and no size uses them
 OTHER_KIND = {"ILCE-6700": (0x7E0, 0x7E2, 0xE010, 0x5002), "ILME-FX30": (0x7E0, 0x7E2, 0xE010, 0x5002), "ZV-E10M2": (0x7E0, 0x7E2, 0xE010, 0x5002)}
@@ -76,11 +81,16 @@ def rule(kind, blank, lead, rows, tail, first):
     return r
 
 
+def in_picture(blank, lead, rows, tail):
+    """The same for a picture record. Its block at 0x1d8 has the layout of a focus record's first words."""
+    return {0x1DE: lead + rows, 0x1E2: lead, 0x1E6: rows, 0x1EA: lead, 0x1EE: rows, 0x208: rows, 0x210: rows, 0x218: rows, PICTURE + 4 * LEAD: blank + lead + rows + tail, PICTURE + 4 * AUX: blank + lead}
+
+
 class Program:
     """A body's program (cpapp-b.bin): Sony's tables for the read-out modes, in the file or in an image with our sensor steps."""
 
     def __init__(self, model, firmware):
-        self.b = BODIES[model]
+        self.b, self.other = BODIES[model], OTHER_KIND.get(model, ())
         files = sorted((Path(firmware) / self.b["build"]).rglob("cpapp-b.bin"))
         need(files, "no cpapp-b.bin in %s" % self.b["build"])
         self.d = files[0].read_bytes()
@@ -121,14 +131,20 @@ class Program:
         need(k == int(k) and k >= 0, "line %d is no focus row's" % line)
         return int(k)
 
+    def before(self, first, rows):
+        """How many lines come before the focus rows in Sony's own modes that begin with this row and have as many of them: a set. On the 61 megapixel sensor
+        that is 8 at full height and 4 in every window. Where none of Sony's modes begins with it, those of all."""
+        own = [((self.first(i), self.stream(i)[2]), self.stream(i)[1]) for i, m in enumerate(self.ids) if m in self.focus and m not in self.other and self.stream(i)[2]]
+        return {n for k, n in own if k == (first, rows)} or {n for _k, n in own}
+
     def words17(self, a, d=None):
         return list(struct.unpack_from("<17I", d or self.d, a - BASE))
 
-    def broken(self, i):
-        """What of Sony's own records for its i-th mode does not follow the rule: [(record, place, value, by the rule)]."""
-        recs = self.focus[self.ids[i]]
-        return [(z, o, h, v & 0xFFFF) for kind, z in enumerate(recs) for o, v in rule(kind, *self.stream(i), self.first(i)).items()
-                for h in struct.unpack_from("<H", self.d, z + o - BASE) if h != v & 0xFFFF]
+    def broken(self, i, d=None):
+        """What of the records for the i-th mode does not follow the rule, in Sony's own program or in an image: [(record, place, value, by the rule)]."""
+        m, row, first = self.ids[i], self.stream(i, d), self.first_from_line(i, d) if d else self.first(i)
+        recs = [(z, rule(kind, *row, first)) for kind, z in enumerate(self.focus[m])] + [(z, in_picture(*row)) for z in self.picture.get(m, ())]
+        return [(z, o, h, v & 0xFFFF) for z, r in recs for o, v in r.items() for h in struct.unpack_from("<H", d or self.d, z + o - BASE) if h != v & 0xFFFF]
 
 
 def records(p, sizes):
@@ -144,15 +160,18 @@ def records(p, sizes):
         blank, lead, rows, tail = p.stream(i, sizes)
         first, begin = p.first_from_line(i, sizes), blank + lead
         need(p.first_from_line(i, p.d) == p.first(i), "mode %#x: Sony's first row and its line" % mode)
+        need(p.before(first, rows) == {lead}, "mode %#x: the sensor step has %d lines before the focus rows, Sony's own modes that begin with row %d have %s" % (mode, lead, first, sorted(p.before(first, rows))))
         new = bytearray(sizes)
 
         def put(a, v, new=new):
             struct.pack_into("<H", new, a - BASE, v & 0xFFFF)
-        # the picture's record: the sensor steps for the 12 megapixel bodies left the line at which the focus rows begin at Sony's 31, and they begin at 30 now
+        # the picture's record: the sensor steps for the 12 megapixel bodies left the line at which the focus rows begin at Sony's number, in three places, and
+        # they begin one line earlier now
         for z in p.picture[mode]:
             w = p.words17(z + PICTURE, sizes)
             need(w[LEAD] == begin + rows + tail, "mode %#x: the picture's record says %d lines, the sensor sends %d" % (mode, w[LEAD], begin + rows + tail))
-            put(z + PICTURE + 4 * AUX, begin)
+            for o, v in in_picture(blank, lead, rows, tail).items():
+                put(z + o, v)
         now = p.words17(p.picture[mode][0] + PICTURE, new)
         need(all(p.words17(z + PICTURE, new) == now for z in p.picture[mode]), "mode %#x: two picture records with different lines" % mode)
         for kind, z in enumerate(p.focus[mode]):
@@ -169,7 +188,7 @@ def records(p, sizes):
         # a focus record is written from its first changed word to its last, one piece: a transfer to the coprocessor is what takes time, not its length.
         # Not so where a sensor step writes words of it itself, and in the picture's records, which the sensor steps write whole: there only what changes
         at = set()
-        for z, n, whole in [(z, SIZE, sizes[z - BASE:z - BASE + SIZE] == p.d[z - BASE:z - BASE + SIZE]) for z in p.focus[mode]] + [(z + PICTURE, 0x44, False) for z in p.picture[mode]]:
+        for z, n, whole in [(z, SIZE, sizes[z - BASE:z - BASE + SIZE] == p.d[z - BASE:z - BASE + SIZE]) for z in p.focus[mode]] + [(z + STREAM, STREAM_END - STREAM, False) for z in p.picture[mode]]:
             mine = [a for a in range(z, z + n, 4) if new[a - BASE:a - BASE + 4] != sizes[a - BASE:a - BASE + 4]]
             at |= set(range(mine[0], mine[-1] + 4, 4)) if whole else set(mine)
         out[mode] = {a: (bytes(sizes[a - BASE:a - BASE + 4]), bytes(new[a - BASE:a - BASE + 4])) for a in sorted(at)}
@@ -232,11 +251,12 @@ def check_rule(firmware):
     for model in BODIES:
         p, n, wrong = Program(model, firmware), 0, []
         for i, m in enumerate(p.ids):
-            if m in p.focus and m not in OTHER_KIND.get(model, ()):
+            if m in p.focus and m not in p.other:
                 n += 1
                 wrong += [(m, *x) for x in p.broken(i)]
         ok &= not wrong
-        print("%-10s %d of Sony's %d modes, %d records: %s" % (model, n, len(p.ids), len({z for v in p.focus.values() for z in v}), "every one follows the rule" if not wrong else "NOT %s" % wrong[:4]))
+        many = [len({z for m, v in x.items() if m not in p.other for z in v}) for x in (p.focus, p.picture)]
+        print("%-10s %d of Sony's %d modes, %d records for the focus and %d for the picture: %s" % (model, n, len(p.ids), *many, "every one follows the rule" if not wrong else "NOT %s" % wrong[:4]))
     return ok
 
 

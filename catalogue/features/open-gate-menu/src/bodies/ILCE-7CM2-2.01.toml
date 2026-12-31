@@ -178,7 +178,8 @@ screen = "lcdfill_c2_v2"
 # focus32 (level 16, words), also since v9: in Movie Sony's program takes every picture for 16:9 when it turns a chosen spot or the box of a face into a
 # place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
 # says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
-# Both are emulated only: no camera has run them.
+# Both have run on a tester's A7C II (v9, a try in RAM, 30 December 2026; cheilladalv-commits, issue 58): in 4K 3:2 at 24p the smallest spot is even on
+# both sides, and near both edges what it covers is sharp.
 [families.ntsc]
 mode = 0x8c0
 mode2 = 0x880

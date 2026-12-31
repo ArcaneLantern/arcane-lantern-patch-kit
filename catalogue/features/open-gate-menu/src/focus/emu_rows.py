@@ -12,7 +12,8 @@ two such areas; in many of Sony's records the second one is empty.) It is run he
     before  with a 3:2 size's steps for the sensor alone: the sensor sends other rows and the program goes on naming the old ones. That was the fault
     after   with the size's steps for the records (focus_rows.py) on top: right again in the size's modes and as before in all others, but for OFF_THERE
 
-And the record picked for each kind of lines is the one records.json names. On five bodies HD has its record in common with 4K; there Sony's own function
+Then the size's records are read back: each of them, the picture's too, follows the rule of focus_rows.py for the row the sensor step sets, and that row has
+as many lines before the focus rows as Sony's own modes that begin with the same one. And the record picked for each kind of lines is the one records.json names. On five bodies HD has its record in common with 4K; there Sony's own function
 that chooses the read-out mode is run for every picture size, to show that a 4K picture never gets HD's modes. Emulated only: this says what the program
 does with the words, not what a camera does.
 """
@@ -171,6 +172,10 @@ def one(model, firmware, tables):
             left = sorted({m for m, _got, _want in off})
             need(not set(left) & set(moved) and all(m in OFF_THERE and set(p.focus[m]) & new for m in left), "%s %s, after: %s" % (fam, s["name"], off[:3]))
             need(moved, "%s %s: the sensor sends the rows it always sent" % (fam, s["name"]))
+            for i, m in enumerate(p.ids):
+                if m in moved:
+                    need(not p.broken(i, d), "%s %s, mode %#x, a record against the rule: %s" % (fam, s["name"], m, p.broken(i, d)[:3]))
+                    need({p.stream(i, d)[1]} == p.before(*sent[m]), "%s %s, mode %#x: %d lines before the focus rows, in Sony's own modes %s" % (fam, s["name"], m, p.stream(i, d)[1], sorted(p.before(*sent[m]))))
             said.append("%s %s: %s%s" % (fam, s["name"], ", ".join("%#x %d+%d (was %d+%d)" % (m, *sent[m], *own[m]) for m in moved),
                                          "; with it, Off there: " + ", ".join("%#x %s" % (m, OFF_THERE[m]) for m in left) if left else ""))
     return said

@@ -15,7 +15,7 @@
 model = "ILME-FX3"
 firmware = "7.02"
 magic = 0x3358474f                      # the block's first word ("OGX3")
-design = { ntsc = "ogmenu_fx3_v9", pal = "ogmenu_pal_fx3_v9" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6n: into and out of open gate without the playback button, by Stormbreaker-248 (THE DETOUR); v7: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v8: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v9: where the camera focuses, below
+design = { ntsc = "ogmenu_fx3_v10", pal = "ogmenu_pal_fx3_v10" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6n: into and out of open gate without the playback button, by Stormbreaker-248 (THE DETOUR); v7: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v8: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v9: where the camera focuses; v10: the lines before the focus rows, both below
 
 [appfw]
 data_delta = 0x10000
@@ -148,24 +148,26 @@ screen = "lcd32dsq_fx3_v1"              # the FX3 kit's rear-screen step (S16): 
 # place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
 # says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
 # Both are emulated only: no camera has run them.
+# v10: zafrec_fx3_v3. The picture's own record says in two more places at which line of their stream the focus rows begin. There Sony's 16:9 number was still in place,
+# one line too far down. Emulated only.
 [families.ntsc]
 mode = 0x8c0
 mode2 = 0x820
-order = ["focus32_fx3_cave_v1", "ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1", "dmm7slot_fx3_v2", "outsz2560_fx3_v1", "outsz4224_fx3_v1", "zafrec_fx3_v2", "ogsq_fx3_v2", "ogh2816_fx3_v1", "focus32_fx3_commit_v1"]
+order = ["focus32_fx3_cave_v1", "ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1", "dmm7slot_fx3_v2", "outsz2560_fx3_v1", "outsz4224_fx3_v1", "zafrec_fx3_v3", "ogsq_fx3_v2", "ogh2816_fx3_v1", "focus32_fx3_commit_v1"]
 hooks = [["focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], ["clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = "ogsq_fx3_v2", l16 = ["outsz2560_fx3_v1", "zafrec_fx3_v2", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
-  { name = "4.2K 3:2", label = "4.2K 3:2 (24/30p)", l5 = "ogh2816_fx3_v1", l16 = ["dmm7slot_fx3_v2", "outsz4224_fx3_v1", "zafrec_fx3_v2", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = "ogsq_fx3_v2", l16 = ["outsz2560_fx3_v1", "zafrec_fx3_v3", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"], "XAVC S-I 4K" = ["24P", "30P"] } },
+  { name = "4.2K 3:2", label = "4.2K 3:2 (24/30p)", l5 = "ogh2816_fx3_v1", l16 = ["dmm7slot_fx3_v2", "outsz4224_fx3_v1", "zafrec_fx3_v3", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
 ]
 
 [families.pal]
 mode = 0x820
 mode2 = 0x8c0
-order = ["focus32_fx3_cave_v1", "ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1", "dmm7slot_fx3_v2", "outsz2560_fx3_v1", "outsz4224_fx3_v1", "zafrec_fx3_v2", "ogsq_fx3_v2", "ogh2816_fx3_v1", "focus32_fx3_commit_v1"]
+order = ["focus32_fx3_cave_v1", "ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1", "dmm7slot_fx3_v2", "outsz2560_fx3_v1", "outsz4224_fx3_v1", "zafrec_fx3_v3", "ogsq_fx3_v2", "ogh2816_fx3_v1", "focus32_fx3_commit_v1"]
 hooks = [["focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], ["clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_fx3_v2", l16 = ["outsz2560_fx3_v1", "zafrec_fx3_v2", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
-  { name = "4.2K 3:2", label = "4.2K 3:2 (25p)", l5 = "ogh2816_fx3_v1", l16 = ["dmm7slot_fx3_v2", "outsz4224_fx3_v1", "zafrec_fx3_v2", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_fx3_v2", l16 = ["outsz2560_fx3_v1", "zafrec_fx3_v3", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile2560_hs_s_fx3_v3", "ogfilesi2560_fx3_v2", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC S 4K" = ["25P"], "XAVC S-I 4K" = ["25P"] } },
+  { name = "4.2K 3:2", label = "4.2K 3:2 (25p)", l5 = "ogh2816_fx3_v1", l16 = ["dmm7slot_fx3_v2", "outsz4224_fx3_v1", "zafrec_fx3_v3", "focus32_fx3_cave_v1", "focus32_fx3_commit_v1"], l19 = ["ogfile4224_fx3_v1", "clipinfo_fx3_cave_v1", "clipinfo_fx3_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
 ]

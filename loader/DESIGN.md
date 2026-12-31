@@ -4470,7 +4470,7 @@ refuse a recording there has not been worked out.
 **Not known.** What comes after the slot is found, and what a camera does when a card really can't keep up: only a camera shows that. What the recorder does at 4 GB on a FAT32 card that it used to refuse. Whether a CFexpress card without a VPG class (an
 NVMe drive in an adapter), which counts as V30, records.
 
-## 52. The Open Gate item: a choice in movie, the way after a sleep, and why a size is Off (2026-12-28, issues 16 and 44; emulated only)
+## 52. The Open Gate item: a choice in movie, the way after a sleep, and why a size is Off (2026-12-28, issues 16 and 44; an FX30 has run the second go since, section 57)
 
 **What testers found.** Both ran the item in tries in RAM, after the correction of section 47.
 - alexdknv's A7R V (4.00, PAL, issue 16). 4K 3:2 at 25p, chosen on stills, stayed in movie and recorded 3840 x 2560. 4K 3:2 at 50p did not stay: in one session it was in place on stills and Off in movie,
@@ -4553,7 +4553,7 @@ run.
 - The whole loader emulation with the new cards: all 13 bodies, 120 checks a body (A7 IV 111, FX6 119), none failed.
 
 **Not known.**
-- None of this has run on a camera.
+- None of this had run on a camera when it was written; section 57 has what ran since.
 - What takes the A7R V's 50p out, and which place of the FX30 is only half there after a sleep.
 - Open gate with Sony's cinematic mode (Cinematic Vlog where the menu has it). The rules of nine bodies know it, as one of the settings that grey the frame rate. Before, a size could go in with it from
   stills only.
@@ -4636,7 +4636,7 @@ depend on the frame rate, and a choice with such a setting brings about no new s
 
 **Not known.** No camera has run the new blocks. The design before this one ran on a tester's A7C II in a RAM-only try: they switched the noise reduction off and on and measured the difference (issue 32).
 
-## 55. The Open Gate item: a reason that can be read, a row that was only moved to, and the A7R V's shape at 50p (2026-12-30, issue 16; emulated only)
+## 55. The Open Gate item: a reason that can be read, a row that was only moved to, and the A7R V's shape at 50p (2026-12-30, issue 16; an A7R V has run the new shape since, section 57)
 
 **What a tester found.** alexdknv's A7R V (4.00, PAL) had version 6 of the item from the third test build, in a try in RAM, with XAVC HS 4K at 50p. On stills the menu showed `4K 3:2 (50p)`. In movie it still showed
 that size, the item's name said `go to stills`, and the clip was 3840 x 2160. The third way from stills into movie put the size in: 3840 x 2560 at 50 frames a second for 12.5 seconds, stretched upward, on the
@@ -4693,12 +4693,12 @@ room of such a piece and leaves the write out, for every menu, and `catalogue.py
 - The whole loader emulation with the new cards: all 13 bodies, 120 checks a body (A7 IV 111, FX6 119), none failed.
 
 **Not known.**
-- None of this has run on a camera.
+- None of this had run on a camera when it was written; section 57 has what ran since.
 - What takes the A7R V's 50p out. It is still open, and the row can now tell.
 - What an FX2 had against every size after its first clip (cristinivideo-rgb, issue 29 of the FX2's kit; version 6, which has no words for it): it was most likely the setting *APS-C S35 Shooting*. With it on Off, and with
-  version 7, the camera took 5.7K on stills and recorded it (504 pictures at 25p), and again after the power switch. Whether it had stood on On or on Auto is not known. On Auto with a full-frame lens the item should not mind.
+  version 7, the camera took 5.7K on stills and recorded it (504 pictures at 25p), and again after the power switch. Whether it had stood on On or on Auto is not known. On Auto with a full-frame lens the item should not mind. (Since then: most likely a custom button, section 57.)
 
-## 56. The Open Gate item: the autofocus beside the place that was chosen (2026-12-30, issue 58; emulated only)
+## 56. The Open Gate item: the autofocus beside the place that was chosen (2026-12-30, issue 58; an A7C II and an FX2 have run the cure since, section 57)
 
 **What testers found.** On salt-fx30's FX30 the focus went back and forth between the person and the background in 4K 3:2 and 5.7K 3:2, while the box stayed on the eye. They then measured it with the camera upright: a
 bottle in front of a white wall was sharp with the smallest focus spot two to three steps of the joystick to its right, in the middle of the picture; in 16:9 it was even on both sides. christian-ofigueiredo had the
@@ -4769,8 +4769,73 @@ rule for Auto was read in the FX2's firmware. The application hands Auto on as i
 the answer up in a table by the lens and the setting (Off, Auto, On): 0 0 1 with a full-frame lens, 0 1 1 with an APS-C lens. The lens counts as APS-C when it is an E-mount lens without one certain
 bit in its data, and the application's word `lens_size` comes from the same question. That table stands at the matching place in all five programs with the item's Super 35 check. One more rule of Sony's
 sets the override to On in movie with a 4K format, while a limit of the model says so. `unfit()` in `menu.c` asks the same words in the same way, so on Auto a full-frame lens should not keep a size out.
-Why that FX2 took none is open. The row Off names the reason since version 7, and its owner is asked to look.
+Why that FX2 took none is open. The row Off names the reason since version 7, and its owner is asked to look. (Since then: most likely a custom button, section 57.)
 
 **Not known.**
-- No camera has run it. The way from these numbers to the lens goes through hardware and program parts that were not run here.
+- No camera had run it when this was written; section 57 has what ran since. The way from these numbers to the lens goes through hardware and program parts that were not run here.
 - How far off the focus was near the edges. By the two numbers together the FX30's top strip should have been nearly right and the bottom one 16% off, but christian-ofigueiredo saw the same in both.
+
+## 57. The Open Gate item: four lines before the focus rows on the A7R V and A7CR, and what testers found on 30 December (2026-12-31, issues 16, 44, 57 and 58; the four lines are emulated only)
+
+**What testers found.** All in tries in RAM, the A7R V with the fourth test build of 0.3.2, the others with the fifth, and the FX2 with the third before it.
+- *A7C II 2.01, NTSC* (cheilladalv-commits, issue 58), `ogmenu_c2_v9`. 4K 3:2 at 24p, the smallest focus spot, a bottle, the camera upright with its hot shoe on the right. The bottle is sharp from three steps of the joystick on
+  one side to three on the other, and blurred from the fourth on. Near the left and the right edge it is sharp whenever the whole spot is on it, and the background is when the spot is all beside it. This is the first time that
+  the cure of section 56 was measured on a camera.
+- *FX2 1.01, PAL* (cristinivideo-rgb, issue 29 of that camera's kit), `ogmenu_pal_fx2_v9`. 5.7K 3:2 at 25p records and plays, the focus stays on the eye, and it follows the smallest spot across and up and down. After the power
+  switch was used in movie, the row Off named it, and stills brought the size back, as it is meant to be. The same day, still with version 7: their button *APS-C S35/Full Frame* switches the crop on, and the row then says
+  `Off (APS-C S35)`; with *APS-C S35 Shooting* on Auto a size stays. So what had kept every size out there (sections 55 and 56) was most likely the button, and not Auto.
+- *FX30 6.01, NTSC* (turbojosh22, issue 44), `ogmenu_fx30_v9`. After the power switch both 3:2 sizes were there at the first way into movie, one run each, and all four clips decode without an error. That is what the second go of
+  section 52 is for. No code showed, so which place was only half there is still not known.
+- *A7R V 4.00, PAL* (alexdknv, issue 16), `ogmenu_pal_r5_v7`. Two clips of 10 seconds in 4K 3:2 at 50p, with the lens's OSS switch off and on: the proportions are right, by the tester's words. The size of the clips has not been
+  confirmed yet.
+- *A7CR 2.01, PAL* (Lukasedv, issue 57), `ogmenu_pal_cr_v8`. The box still goes back and forth between the face and the eye in open gate, as with version 6, in the viewfinder too, with three lenses and every focus area. With the
+  item on Off it takes the eye and stays there. So something was left on that body. In the issue Maximapple had named three possible causes, the steps for the focus rows among them.
+
+**The four lines.** The sensor of the A7R V and A7CR is read in blocks of 96 lines, 66 for its whole height of 6,336. A window of 2n blocks sends 2n - 1 lines for the phase detection, and the first of them is row s - 4, if the
+window starts at block s. Rows 0 to 56 are focus rows. So the whole height sends 65 lines: four that are none, the 57 rows, and four more that are none. Sony's own modes for the whole height, seven on each body, tell the receiver to
+skip the first four. Its 16:9 modes start at block 5 or later and have none to skip, and our sensor steps (`ogh2560`, and `og60` for 60p and 50p) had kept that 0 for the whole height.
+
+The number of lines was right, so the receiver got what it waited for, the picture was whole, and nothing complained. But the program took the first line that came for row 0, and it is row -4. So all that was measured belonged to a
+place four rows higher up, 384 lines or 6.1% of the picture's height, on the same side as with the first focus row of section 56. The two together had been five rows, 7.6%. The A7R V's USB kit has both. On the other eleven bodies
+Sony's modes for the whole height skip none, and there our sizes have as many lines before the rows as Sony's modes with the same first row.
+
+The sensor's own window registers show it. They stand in another table of the coprocessor's program. In 31 modes on each of the two bodies the lines, the skip and the first row that Sony wrote down follow from them. With our
+steps they did not, in any mode of a size (two on the A7CR, three on the A7R V). With the new ones they do in all.
+
+**The cure.** `ogh2560_a7cr_v2`, `ogh2560_a7r5_v2` and `og60_a7r5_v8` skip the four lines and count four less behind the rows; `zafrec_a7cr_v3`, `zafrec_a7r5_v3` and `zafrec60_a7r5_v2` have the numbers that follow from it. The builder of
+these steps (`src/focus/focus_rows.py`, `before()`) now looks up how many lines come before the rows in Sony's own modes with the same first row, and refuses a size whose sensor step says something else. With the sensor steps of the
+fifth test build it refuses the A7R V and the A7CR, and only those.
+
+**Ten numbers in the picture's record.** The picture's controller has a record of its own, with ten numbers about the same lines. The rule covers them now too: all 401 records of Sony's follow it. On the five 12-megapixel bodies two of the ten
+had stayed at the number for 16:9, five lines before the rows where four come in open gate. With 29 rows that is one line more than the 33 that the sensor sends. What it did is not known. The FX3 stops for pictures that were not
+finished (section 38); nothing shows that this had a part in it. Their `zafrec` steps are new for these two numbers alone (`zafrec_s3_v3`, `zafrec_fx3_v3`, `zafrec_fx3a_v3`, `zafrec_fx6_v3`, `zafrec_zv_v3`).
+
+**Left as it was.** On the A7 IV, A7C II and FX2 the first focus row stands at one more place, as the last number of the sensor's crop row: 8 in Sony's 16:9 modes, 0 in those for the whole height. Our sizes leave the 8, and Sony's
+program copies it into the mode's stored record. What reads it there was not found. An A7C II focused evenly with it, and an FX2 holds the eye, so the steps of these bodies stay as they ran.
+
+| Body | Designs | The block's cases, NTSC / PAL | Sony's menu code, checks |
+|---|---|---|---|
+| A7CR 2.01 | `ogmenu_cr_v9`, `ogmenu_pal_cr_v9` | 457 / 453 | 144 / 144 |
+| A7R V 4.00 | `ogmenu_r5_v9`, `ogmenu_pal_r5_v9` | 515 / 510 | 139 / 139 |
+| A7S III 5.01 | `ogmenu_s3_v9`, `ogmenu_pal_s3_v9` | 698 / 691 | 139 / 139 |
+| FX3 7.02 | `ogmenu_fx3_v10`, `ogmenu_pal_fx3_v10` | 825 / 821 | 134 / 134 |
+| FX3A 2.02 | `ogmenu_fx3a_v9`, `ogmenu_pal_fx3a_v9` | 773 / 769 | 134 / 134 |
+| FX6 6.02 | `ogmenu_fx6_v9` | 335 | 38 |
+| ZV-E1 2.02 | `ogmenu_zv_v9`, `ogmenu_pal_zv_v9` | 988 / 974 | 144 / 144 |
+
+The other six bodies keep the designs of section 56.
+
+**Checked.**
+- All cases of the table pass, 8,809 of them. They are those of section 56.
+- Sony's own records against the rule: 403 modes, 280 records for the focus and 401 for the picture.
+- The function that hands the first focus row and the count on, in each of the 13 bodies' own programs, as in section 56. Each record of a size is now read back too and held against the rule, and its lines before the rows against
+  Sony's own modes. Seven tables made wrong on purpose, the old sensor steps of the two bodies among them, are each noticed.
+- The stored records that the new sensor steps write, worked out by Sony's own calculator from the new rows, on NTSC and on PAL. Every byte is the same, but for the picture's scaling ratio, which the steps set on purpose (section 55).
+- The new camera files against those of the fifth test build: as many modules, writes and bytes of room as before. Only values in the item's own tables and names differ.
+- Sony's own menu code with the new blocks: 13 runs, 1,706 checks, all passed.
+- The two other menus beside the new item, in Sony's own menu code: Noise Reduction on the six bodies that have it (1,518 checks) and De-Squeeze on the A7CR and A7S III (866 checks), all passed.
+- The whole loader emulation with the new cards: all seven bodies, 120 checks a body (FX6 119), none failed.
+
+**Not known.**
+- No camera has run the four lines. Whether they are all that the A7CR's eye needed, only that camera can show. How an A7R V focuses in open gate, nobody has told yet.
+- What takes the A7R V's 50p out at times (section 55).

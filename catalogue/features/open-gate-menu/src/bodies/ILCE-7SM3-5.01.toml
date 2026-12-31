@@ -10,7 +10,7 @@
 model = "ILCE-7SM3"
 firmware = "5.01"
 magic = 0x3153474f                      # the block's first word ("OGS1")
-design = { ntsc = "ogmenu_s3_v8", pal = "ogmenu_pal_s3_v8" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v8: where the camera focuses, below
+design = { ntsc = "ogmenu_s3_v9", pal = "ogmenu_pal_s3_v9" }   # the module of each family; v3: the settings and steps below; v4: more sizes and rates, below; v5: the mode a step enters read at its right place; v6: a choice in movie where Sony's frame rate item is greyed for good, a second go after a sleep, and why a size is Off; v7: a row that was only browsed to is dropped, and a code stays beside a new choice that waits; v8: where the camera focuses; v9: the lines before the focus rows, both below
 
 [appfw]
 data_delta = 0x10000
@@ -169,23 +169,25 @@ screen = "lcdratio32_s3_v1"             # the A7S III kit's rear-screen step (S1
 # place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
 # says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
 # Both are emulated only: no camera has run them.
+# v9: zafrec_s3_v3. The picture's own record says in two more places at which line of their stream the focus rows begin. There Sony's 16:9 number was still in place,
+# one line too far down. Emulated only.
 [families.ntsc]                         # 4K 3:2 at 23.98p is the kit's default state (apply), which works on an A7S III over USB
 mode = 0x8c0
 mode2 = 0x820
-order = ["focus32_s3_cave_v1", "ogfile2560_hs_s_s3_v2", "ogfile2560_30p_s3_v1", "ogfile4224_s3_v1", "ogfile4224_30p_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2", "dmm7slot_s3_v2", "outsz2560_s3_v1", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v2", "ogsq_s3_v5", "ogsq30_s3_draft", "ogh2816_s3_v1", "oghx30_s3_draft", "focus32_s3_commit_v1"]
+order = ["focus32_s3_cave_v1", "ogfile2560_hs_s_s3_v2", "ogfile2560_30p_s3_v1", "ogfile4224_s3_v1", "ogfile4224_30p_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2", "dmm7slot_s3_v2", "outsz2560_s3_v1", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v3", "ogsq_s3_v5", "ogsq30_s3_draft", "ogh2816_s3_v1", "oghx30_s3_draft", "focus32_s3_commit_v1"]
 hooks = [["focus32_s3_cave_v1", "focus32_s3_commit_v1"], ["clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1"], ["ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = ["ogsq_s3_v5", "ogsq30_s3_draft"], l16 = ["outsz2560_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v2", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile2560_hs_s_s3_v2", "ogfile2560_30p_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
-  { name = "4.2K 3:2", label = "4.2K 3:2 (24/30p)", l5 = ["ogh2816_s3_v1", "oghx30_s3_draft"], l16 = ["dmm7slot_s3_v2", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v2", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile4224_s3_v1", "ogfile4224_30p_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (24/30p)", l5 = ["ogsq_s3_v5", "ogsq30_s3_draft"], l16 = ["outsz2560_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v3", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile2560_hs_s_s3_v2", "ogfile2560_30p_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
+  { name = "4.2K 3:2", label = "4.2K 3:2 (24/30p)", l5 = ["ogh2816_s3_v1", "oghx30_s3_draft"], l16 = ["dmm7slot_s3_v2", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v3", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile4224_s3_v1", "ogfile4224_30p_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P"] } },
 ]
 
 [families.pal]
 mode = 0x820
-order = ["focus32_s3_cave_v1", "ogfile2560_hs_s_s3_v2", "ogfile4224_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2", "dmm7slot_s3_v2", "outsz2560_s3_v1", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v2", "ogsq_s3_pal25_v1", "ogh2816_s3_pal25_v1", "focus32_s3_commit_v1"]
+order = ["focus32_s3_cave_v1", "ogfile2560_hs_s_s3_v2", "ogfile4224_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2", "dmm7slot_s3_v2", "outsz2560_s3_v1", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v3", "ogsq_s3_pal25_v1", "ogh2816_s3_pal25_v1", "focus32_s3_commit_v1"]
 hooks = [["focus32_s3_cave_v1", "focus32_s3_commit_v1"], ["clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1"], ["ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1"]]
 states = [
   { name = "Off" },
-  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_s3_pal25_v1", l16 = ["outsz2560_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v2", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile2560_hs_s_s3_v2", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2"], takes = { "XAVC S 4K" = ["25P"] } },
-  { name = "4.2K 3:2", label = "4.2K 3:2 (25p)", l5 = "ogh2816_s3_pal25_v1", l16 = ["dmm7slot_s3_v2", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v2", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile4224_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
+  { name = "4K 3:2", label = "4K 3:2 (25p)", l5 = "ogsq_s3_pal25_v1", l16 = ["outsz2560_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v3", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile2560_hs_s_s3_v2", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1", "avdec32_s3_v2"], takes = { "XAVC S 4K" = ["25P"] } },
+  { name = "4.2K 3:2", label = "4.2K 3:2 (25p)", l5 = "ogh2816_s3_pal25_v1", l16 = ["dmm7slot_s3_v2", "outsz4224_s3_v1", "ddxbase_s3_cave_v1", "ddxbase_s3_commit_v1", "zafrec_s3_v3", "focus32_s3_cave_v1", "focus32_s3_commit_v1"], l19 = ["ogfile4224_s3_v1", "clipinfo_s3_cave_v1", "clipinfo_s3_commit_v1"], takes = { "XAVC S 4K" = ["25P"] } },
 ]

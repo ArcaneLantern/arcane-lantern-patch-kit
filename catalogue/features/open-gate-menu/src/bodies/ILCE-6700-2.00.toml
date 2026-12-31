@@ -208,7 +208,7 @@ screen = "lcdfill_a6700_v2"             # S16: the whole 3:2 picture on the 3:2 
 # focus32 (level 16, words), also since v9: in Movie Sony's program takes every picture for 16:9 when it turns a chosen spot or the box of a face into a
 # place on the sensor, which puts it up to 8 % of the height too near to the middle in a 3:2 one. A routine in a free place of the coprocessor's program
 # says 3:2 there (src/focus/focus.S); for photos the answer stays Sony's. It goes in before all other steps, and the words that lead to it after them.
-# Both are emulated only: no camera has run them.
+# On this body both are emulated only. On a tester's A7C II and FX2 they work (30 December 2026).
 [families.ntsc]
 mode = 0x8c0
 more = [0x820, 0x880, 0x890, 0x8d0]     # 0x880: 29.97p; 0x820: Full HD at 59.94p (the 4K 59.94p mode, with Sony's own window)
