@@ -4,4 +4,4 @@
 //! The core's build id. The interface carries the same id in `src/build.ts`; the window shows a warning when the two differ,
 //! and `npm run check` fails when the two files disagree. Change both together, never one.
 
-pub const BUILD_ID: &str = "6ee2a3605bda0820fa7e2e3dbd9b6cee";
+pub const BUILD_ID: &str = "a37611538e15c06abd30a8f6fccb8037";
