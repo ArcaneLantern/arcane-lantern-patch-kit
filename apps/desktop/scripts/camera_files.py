@@ -92,9 +92,9 @@ def pack():
 
 # ---------------------------------------------------------------- what the installers hold
 
-def run(*command, cwd=None, ok=(0,)):
-    r = subprocess.run([str(c) for c in command], cwd=cwd, capture_output=True, text=True, errors="replace")
-    if r.returncode not in ok:
+def run(*command, cwd=None, answer=""):
+    r = subprocess.run([str(c) for c in command], cwd=cwd, input=answer, env=os.environ | {"PAGER": "cat"}, capture_output=True, text=True, errors="replace")
+    if r.returncode:
         stop("%s ended with %d:\n%s" % (command[0], r.returncode, (r.stdout + r.stderr)[-2000:]))
 
 
@@ -118,7 +118,8 @@ def unpack(path, to):
         own.unlink()
     elif name.endswith(".dmg"):
         at = to / "volume"
-        run("hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", at, path)
+        # The image shows our licence (tauri.conf.json, licenseFile) and asks for a yes before it opens.
+        run("hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", at, path, answer="y\n")
         try:
             for app in at.glob("*.app"):
                 shutil.copytree(app, to / app.name, symlinks=True)
