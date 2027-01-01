@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# Closes a new pull request when its author is over the organisation's limit, which is the same for every contributor.
+# The limits are in ArcaneLantern/.github, .github/workflows/pr-limit.yml.
+
+name: Pull request limit
+
+# pull_request_target: a pull request from a fork needs it, or the workflow may not close anything.
+# Safe here: nothing from the pull request is checked out or run.
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  limit:
+    permissions:
+      issues: write
+      pull-requests: write
+    uses: ArcaneLantern/.github/.github/workflows/pr-limit.yml@main
