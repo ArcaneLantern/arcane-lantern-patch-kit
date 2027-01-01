@@ -8,7 +8,7 @@
 model = "ILME-FX30"
 firmware = "6.01"
 magic = 0x3033524e                      # "NR30"
-design = "nrsw_fx30_v5"
+design = "nrsw_fx30_v6"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x46c752
@@ -84,7 +84,8 @@ option0 = 2151
 on_text = 0x204e07c                     # Sony's own "On"; "Off" is the Open Gate item's
 
 [hook]
-record = 0x43d95f8
+record = 0x4370e90
+entry = 0x3d2b6d8
 at = 0x20
 old = 0x1e34708
 

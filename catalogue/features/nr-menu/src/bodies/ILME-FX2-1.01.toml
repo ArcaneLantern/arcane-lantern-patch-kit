@@ -8,7 +8,7 @@
 model = "ILME-FX2"
 firmware = "1.01"
 magic = 0x3146524e                      # "NRF1"
-design = "nrsw_fx2_v5"
+design = "nrsw_fx2_v6"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x506fb4
@@ -52,7 +52,8 @@ on_text = 0x200a024
 off_text = 0x200a00f
 
 [hook]
-record = 0x5a9e480
+record = 0x5a02cf0
+entry = 0x4f99678
 at = 0x20
 old = 0x1f31abc
 

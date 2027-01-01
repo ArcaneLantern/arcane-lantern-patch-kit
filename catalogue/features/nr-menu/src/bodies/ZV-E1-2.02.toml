@@ -8,7 +8,7 @@
 model = "ZV-E1"
 firmware = "2.02"
 magic = 0x315a524e                      # "NRZ1"
-design = "nrsw_zv_v5"
+design = "nrsw_zv_v6"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x4b2142
@@ -76,7 +76,8 @@ on_text = 0x200a024
 off_text = 0x200a00f
 
 [hook]
-record = 0x54cf7e0
+record = 0x5503228
+entry = 0x4b359d0
 at = 0x20
 old = 0x1d2dcf4
 

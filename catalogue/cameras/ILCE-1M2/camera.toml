@@ -7,7 +7,7 @@ line = "Alpha"
 order = 9
 firmware = ["4.00"]
 kit = "a1ii-open-gate-test"
-kit_version = "5.6"
+kit_version = "5.7"
 stage = "3840×2560 records clean at 24p and 60p; at 60p, XAVC HS 4K in 4:2:2 can freeze the camera"
 
 [format]

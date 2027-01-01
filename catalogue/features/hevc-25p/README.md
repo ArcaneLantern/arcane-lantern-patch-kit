@@ -58,7 +58,8 @@ Every place in `appFw.so` is checked against the camera's own file when it is im
 **What has run.** The FX2's two steps work over the FX2 kit (yanispap's camera results, in its run record). On an A7 IV the change
 works from the start-up loader's card (17 December 2026, in its run record). In their own kits, over USB, HEVC clips at 25p were also recorded
 on an A7R V (lynchseattle, in its run record; the same two places as here) and a ZV-E1 (Maximapple); neither is a run from the start-up
-loader's card. The others have not run on a camera.
+loader's card. From that card, in a try in RAM, it also works on an A7S III, in its tester's words (kixaep, issue 59); no details of a clip are in the
+report. The others have not run on a camera.
 
 **Status:** by the run records of each camera (`catalogue.py matrix`). A body without a run record is `test`.
 

@@ -48,7 +48,8 @@ It needs the Python package `unicorn`. The catalogue's own check and tests do no
 
 ## Status
 
-- **Not yet run on a camera in this form.** The same idea with a switch in the camera's menu ran on an A7 IV with Erlla's custom firmware; a
+- **Run on one camera in this form, an A7S III, in a try in RAM** (kixaep, issue 59, 31 December 2026): the histogram and the level show at the same
+  time. Whether the level moves there as on its own screen is not in the report. On the other eleven bodies it is emulated only. The same idea with a switch in the camera's menu ran on an A7 IV with Erlla's custom firmware; a
   picture there shows the level and the histogram together.
 - The whole emulation of the start-up loader has a record per body in `catalogue/cameras/<MODEL>/<FW>/runs/`; a body without one is `test`.
 

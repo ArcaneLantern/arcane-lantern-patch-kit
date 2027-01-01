@@ -4839,3 +4839,52 @@ The other six bodies keep the designs of section 56.
 **Not known.**
 - No camera has run the four lines. Whether they are all that the A7CR's eye needed, only that camera can show. How an A7R V focuses in open gate, nobody has told yet.
 - What takes the A7R V's 50p out at times (section 55).
+
+## 58. The Noise Reduction menu: missing when MENU is opened in movie first (2027-01-01, issue 59; emulated only)
+
+**What was wrong.** A tester's A7S III had this menu's module in place, and its items were not in Movie Settings (kixaep, issue 59). The block adds them while Sony builds its main menu. Nobody tells it when that is, so it stands in the place of a
+function that Sony asks then: whether a record of the menu is shown (the body file's `[hook]`). On the twelve bodies with a stills mode that record was one for stills only. While Sony builds the main menu, it first looks at two bytes of a record,
+one for stills and one for movie (+0x14 and +0x15 of a page, +0x28 and +0x29 of an item), and asks the function only when the one for the present mode is set. With the dial on movie the block was not called. The items came with the first MENU on stills. From then on they
+were there, in movie too, until the battery was out. Maximapple found this in Sony's code (issue 59); our tools show it on all twelve bodies.
+
+The look at the camera was lost as well. Each time the main menu is built, the block reads what the coprocessor holds, and writes a choice again if a sleep has undone it and the end of the change of mode did not bring it back (section 54). In movie that never
+happened.
+
+**Why our checks had not seen it.** For the mode of the menu Sony does not ask the camera's system mode. It asks two words of its own: 0 and 0 on stills, 1 and 1 with the dial on movie, and 1 and 0 during a movie that was started on stills, where the menu
+is still the one for stills. The machine that runs Sony's menu code set the system mode to movie and left these two at 0. So every check "in movie", of this menu and of the Open Gate item, was one more on stills. Now it sets both words, and it proves
+that by Sony's own answers: an entry for stills only and one for movie only must each be there in its own mode alone. Playback with the dial on movie and a movie started on stills are new.
+
+**The change.** The block stands at another function now: that of Lens Compensation, the last page of the group that Movie Settings is in. This page is for stills and for movie, Sony shows it always, each of the twelve bodies has it, and it is asked about once
+for each main menu, after Movie Settings. In that group three other entries are for both modes: Movie Settings itself, where the Open Gate item stands, and two single items. Nothing else changed.
+The new camera files differ from those of version 5 in the design's name, two guards and that one pointer; the block is the same, byte for byte.
+
+The items are there at the very first MENU. Sony makes the list of a page when the page is opened, not while it builds the main menu: what it writes out for the main menu is the same, all of it, without the block, at the first build with it, and at the second.
+
+`nrmenu.py` (`hook_page`) refuses a hook that is not a page of Movie Settings' group, is not for stills and for movie, or is not shown on this product. `test_nr_menu.py` looks for the same in the camera files; the twelve files of version 5 fail it.
+No other feature stands at a function of a record that is for one mode only.
+
+| Body | Lens Compensation's page, its number | Sony's two words | Design | The block's cases | Sony's menu code, checks |
+|---|---|---|---|---|---|
+| A6700 2.00 | `0x4bae058`, `0x8f` | `0x8d3d938`, `0x8d32334` | `nrsw_a67_v6` | 7,642 | 409 |
+| A7C II 2.01 | `0x5a31e20`, `0xb7` | `0x7e81af0`, `0x7e64828` | `nrsw_c2_v6` | 7,915 | 469 |
+| A7CR 2.01 | `0x5a31e20`, `0xb7` | `0x7e81af0`, `0x7e64828` | `nrsw_cr_v6` | 7,723 | 469 |
+| A7 IV 6.02 | `0x5925d88`, `0xb7` | `0x8002328`, `0x7fe28d8` | `nrsw_v6` | 11,832 | 469 |
+| A7R V 4.00 | `0x585ad88`, `0xb7` | `0x7f34070`, `0x7f14650` | `nrsw_r5_v6` | 7,915 | 469 |
+| A7S III 5.01 | `0x5871d88`, `0xb7` | `0x7f99038`, `0x7f79618` | `nrsw_s3_v6` | 9,811 | 469 |
+| FX2 1.01 | `0x5a02cf0`, `0xb7` | `0x86771f8`, `0x86597c0` | `nrsw_fx2_v6` | 4,943 | 409 |
+| FX3 7.02 | `0x436ce90`, `0x85` | `0x831e4f4`, `0x822add0` | `nrsw_fx3_v6` | 9,954 | 409 |
+| FX3A 2.02 | `0x436ce90`, `0x85` | `0x831e4f4`, `0x822add0` | `nrsw_fx3a_v6` | 9,954 | 409 |
+| FX30 6.01 | `0x4370e90`, `0x85` | `0x83224fc`, `0x822edd8` | `nrsw_fx30_v6` | 7,866 | 409 |
+| ZV-E1 2.02 | `0x5503228`, `0xa9` | `0x7e5a890`, `0x7e3fcb8` | `nrsw_zv_v6` | 9,974 | 469 |
+| ZV-E10 II 1.02 | `0x4f5a2d8`, `0xa5` | `0x9f95420`, `0x9f7b160` | `nrsw_e10_v6` | 3,826 | 359 |
+
+**Checked.**
+- 99,355 cases on the twelve bodies, and 1,326 on the FX6 with its file as it was: all passed. They are those of section 54.
+- Sony's own menu code with the new files, alone and beside the Open Gate item, in five states: on stills, on movie, in playback with the dial on either, and during a movie started on stills. 5,218 checks, all passed. With the files of version 5 the same checks
+  fail in the two states with the dial on movie, on every one of the twelve: there Sony does not ask about the block's record once, and the items are missing.
+- Choices made through that code with the dial on movie, while Sony greys one of its two rows, both or none: 884 checks, all passed.
+- The Open Gate item in the same five states on these twelve bodies, NTSC and PAL, and on the FX6: 25 runs, 4,528 checks, all passed. Its files did not change; its page is for both modes.
+- The records of the De-Squeeze item: for both modes, on all nine bodies.
+- The whole loader emulation with the new cards: twelve bodies, 120 checks each (the A7 IV 111), none failed.
+
+**Not known.** No camera has run the new files. The tester's way round, MENU once on stills, was given to them in the issue; whether the items came there is not known yet.

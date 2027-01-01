@@ -199,6 +199,18 @@ class CameraFiles(unittest.TestCase):
                 self.assertEqual(got[hook], b["hook"]["old"])
                 self.assertIn(step + 0x20, theirs)                                                            # the Open Gate menu's the one that runs it
 
+    def test_the_hook_s_page_is_there_on_stills_and_on_movie(self):
+        """Sony's menu asks nothing of a page that is not for the mode the dial is on (its bytes +0x14 and +0x15: stills, movie). Up to version 5
+        the hook was a record for stills only, and with the dial on movie the items were missing (issue 59)."""
+        for path in BODIES:
+            b = N.load_body(path)
+            if "page" in b:                              # the FX6 has no stills mode, and its hook is an item of the items' own page
+                continue
+            with self.subTest(path.stem):
+                guards = {int(op["addr"], 16): bytes.fromhex(op["bytes"]) for op in ops_of(cell_of(b)) if op["op"] == "guard" and op.get("file") == "appFw.so"}
+                for record in (b["hook"]["record"], b["menu"]["appfw"]["page"]):
+                    self.assertEqual(guards[record + 0x10][4:6], b"\1\1", "%#x" % record)
+
     def test_the_block_is_one_page_where_the_code_slot_is_nearly_full(self):
         for path in BODIES:
             b = N.load_body(path)
@@ -279,6 +291,27 @@ class Rules(unittest.TestCase):
                 N.lefts({"left": [{**entry, **bad}]})
         with self.assertRaises(N.Refused):
             N.lefts({"left": [entry] * 9})
+
+    def test_a_hook_that_sony_asks_on_stills_only_is_refused(self):
+        """Made-up menu records: a group of four entries, Movie Settings the second, the hook's page the last; before them an entry without a record."""
+        group, movie, item, page = 0x1000, 0x2000, 0x3000, 0x4000
+        hk = {"record": page, "entry": group + 72, "at": 0x20}
+        for layout, column in (("a7iv", (0x3A + 2 * 2, b"\1\0")), ("fx3", (0x39 + 2, b"\1"))):
+            a = {"page": movie, "page_menu_id": 0x23, "layout": layout, "column": 2}
+
+            def files(flags=b"\1\1", shown=column[1], number=0x23, kids=((16, item), (16, movie), (8, item), (16, page))):
+                f = MadeUp(app={group - 24: bytes(4), group: struct.pack("<I", 7), group + 24: struct.pack("<I", number), group + 48: struct.pack("<I", 0x48), group + 72: struct.pack("<I", 0xB7),
+                                movie + 0x14: b"\1\1", movie + column[0]: column[1], page + 0x14: flags, page + column[0]: shown})
+                f._rel = {group + 24 * k + at: to for k, (at, to) in enumerate(kids)}
+                return f
+            N.hook_page(a, hk, files())
+            for bad in ({"flags": b"\1\0"}, {"flags": b"\0\1"}, {"shown": bytes(len(column[1]))}, {"shown": b"\2" + bytes(len(column[1]) - 1)}, {"number": 0x24},
+                        {"kids": ((16, item), (8, movie), (8, item), (16, page))}, {"kids": ((16, item), (16, movie), (24, item), (16, page))}, {"kids": ((16, item), (16, movie), (8, item), (16, item))}):
+                with self.subTest(layout=layout, bad=bad), self.assertRaises(N.Refused):
+                    N.hook_page(a, hk, files(**bad))
+            for other in ({"at": 0x28}, {"record": item}, {"entry": group + 48}, {"record": movie, "entry": group + 24}):
+                with self.subTest(layout=layout, hook=other), self.assertRaises(N.Refused):
+                    N.hook_page(a, {**hk, **other}, files())
 
     def test_the_dialog_s_jump_is_refused_where_the_assert_is_not_what_the_body_file_says(self):
         site, assert_at, page = 0x2100, 0x2040, 0x2080

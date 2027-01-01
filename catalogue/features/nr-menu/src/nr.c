@@ -488,9 +488,11 @@ __attribute__((noinline)) static u32 install(void)
     return r;
 }
 
-/* THE HOOK: the visibility function of a record Sony asks just before Movie Settings each time it builds the main menu (the body file's
- * [hook]). The first call lets Movie Settings' own function run once (the Open Gate menu's first call adds its item, and wants the page as
- * Sony made it), then adds the items. Every call reads what the camera holds; what was chosen before and is not so any more (the camera
+/* THE HOOK: the visibility function of the last page in Movie Settings' own group, Lens Compensation (the body file's [hook]). Sony asks it once
+ * each time it builds the main menu, on stills and on movie alike. Up to version 5 it was a record for stills only: with the dial on movie Sony
+ * never asked it, and the items were missing until MENU was opened once on stills (issue 59, found by Maximapple). nrmenu.py refuses such a
+ * record now (hook_page). The first call lets Movie Settings' own function run once (the Open Gate menu's first call adds its item, and wants the
+ * page as Sony made it), then adds the items. Every call reads what the camera holds; what was chosen before and is not so any more (the camera
  * started its coprocessor again and nr_end did not reach it) is written again.
  * On the FX6 it is the Back entry of the items' own page (Noise Suppression), which holds nothing of the Open Gate menu's. */
 u32 nr_hook(void)

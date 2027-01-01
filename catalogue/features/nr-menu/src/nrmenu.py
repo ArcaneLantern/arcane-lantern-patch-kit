@@ -28,6 +28,11 @@ part of the same program, in the order they are written:
 Pitch, yaw, X and Y have filters and functions of their own, which are not touched. check_roll compares the whole of Sony's code around the
 places, the hold path and the three functions, with what it is on every body, and the filter's results the two name with each other.
 
+THE HOOK, where the items are added and the camera is looked at, is the visibility function of a page in Movie Settings' own group: Lens
+Compensation, the last one. Sony asks it once for each main menu it builds. Sony's menu asks nothing of a page that is not for the mode the
+dial is on, so the page must be one for stills and for movie (hook_page checks it, and that this product shows it). Up to version 5 it was not,
+and with the dial on movie the items were missing until MENU was opened once on stills (issue 59, found by Maximapple).
+
 AFTER A MODE CHANGE the block takes one word of the class of Sony's mode change step: the one its thread deletes the step through, right after
 it ran (step_end checks both the class, by Sony's own name for it, and the thread). The word of the class's run function is the Open Gate
 menu's, so the two menus go on one card.
@@ -481,6 +486,23 @@ def dialog_jump(m, files):
     return at, struct.pack("<I", old), struct.pack("<I", 0x14000000 | (d["target_new"] - at) >> 2 & 0x3FFFFFF)
 
 
+def hook_page(a, hk, files):
+    """The hook is a page's visibility function, and Sony's menu asks that page on stills and on movie: it is in Movie Settings' own group, its
+    two flags (stills, movie) are set, and this product shows it. A group is a list of 24-byte entries: the number, an item's record or none, a
+    page's record or none."""
+    entry = lambda k: (files.u32(hk["entry"] - 24 * k), files._rel.get(hk["entry"] - 24 * k + 8), files._rel.get(hk["entry"] - 24 * k + 16))
+    need(hk["at"] == 0x20 and files_ptr(files, hk["entry"] + 16) == hk["record"], "the hook is not a page's visibility function")
+    k = 0
+    while entry(k)[2] != a["page"]:
+        need((entry(k)[1] is None) != (entry(k)[2] is None) and k < 40, "the hook's page is not in Movie Settings' group")
+        k += 1
+    need(k and entry(k)[:2] == (a["page_menu_id"], None), "the hook's page is not in Movie Settings' group")
+    one = ogmenu.LAYOUTS[a["layout"]].get("col_bytes", 2) == 1                       # a product column is one byte on the FX3's branch, two on the others
+    for name, pg in (("Movie Settings", a["page"]), ("the hook's page", hk["record"])):
+        need(files.at(pg + 0x14, 2) == b"\1\1", "%s is not there on stills and on movie" % name)
+        need(files.at(*(pg + 0x39 + a["column"], 1) if one else (pg + 0x3A + 2 * a["column"], 2)).rstrip(b"\0") == b"\1", "%s is not shown on this product" % name)
+
+
 def module_header(body, files, image, sym):
     """What pb2mod.module takes: the Open Gate module's guards on Movie Settings' record, the dialog's jump where the body needs it, the
     block, and two pointers: the hook's and the mode change step's."""
@@ -510,6 +532,7 @@ def module_header(body, files, image, sym):
     else:
         need(ptr[0]["va"] != H["ptr"][0]["va"], "the hook is the Open Gate menu's own")
         need(hk["old"] == m["appfw"]["page_vis_old"], "the hook's function is not Sony's \"always\"")
+        hook_page(m["appfw"], hk, files)
         # of Movie Settings' record what this module goes by: its number, title and flags. The columns after them say on which products
         # Sony shows the page; they are the Open Gate module's own last guard
         pg = m["appfw"]["page"]

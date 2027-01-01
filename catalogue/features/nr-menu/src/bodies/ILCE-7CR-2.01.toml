@@ -8,7 +8,7 @@
 model = "ILCE-7CR"
 firmware = "2.01"
 magic = 0x5243524e                      # "NRCR"
-design = "nrsw_cr_v5"
+design = "nrsw_cr_v6"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x4be8da
@@ -63,7 +63,8 @@ on_text = 0x200a024
 off_text = 0x200a00f
 
 [hook]
-record = 0x59fa120
+record = 0x5a31e20
+entry = 0x51e5208
 at = 0x20
 old = 0x1bf21c0
 

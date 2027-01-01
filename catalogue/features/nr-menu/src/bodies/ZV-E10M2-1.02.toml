@@ -8,7 +8,7 @@
 model = "ZV-E10M2"
 firmware = "1.02"
 magic = 0x3245524e                      # "NRE2"
-design = "nrsw_e10_v5"
+design = "nrsw_e10_v6"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x480ea4
@@ -37,7 +37,8 @@ on_text = 0x200a024
 off_text = 0x200a00f
 
 [hook]
-record = 0x4f0a490
+record = 0x4f5a2d8
+entry = 0x4671a88
 at = 0x20
 old = 0x1b52178
 

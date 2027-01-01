@@ -37,7 +37,8 @@ Open Gate on Off.
 | A6700 2.00 | Finder/Monitor, after Finder Color Temp. | the same | the same | Arcane Lantern; first port by Maximapple |
 | A7S III 5.01 | Display Option, after Display LUT | the same | movie: rear screen and viewfinder; photos: viewfinder and HDMI | Arcane Lantern; first port by Maximapple |
 
-**No camera has run the A7CR's, the A6700's and the A7S III's yet.** They are `emulated`. On the A7S III it is not known whether the rear
+**The A7S III's works on a tester's camera**, in tries in RAM on 31 December 2026 (kixaep, issue 59; the design was `dsqmenu_s3_v3`). **No camera has
+run the A7CR's and the A6700's yet.** All three are `emulated`. On the A7S III it is not known whether the rear
 screen follows for photos too. In the first test build of 0.3.2 these three had the same fault as the Noise Reduction menu: they refused every
 choice on a camera that hands out a piece of memory at another address than they wanted. They take any piece now.
 

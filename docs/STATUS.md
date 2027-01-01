@@ -32,6 +32,8 @@ Its RAM-only try has run on testers' cameras, by their reports of 18 to 28 Decem
 
 The tries of 28 to 30 December had the third, fourth and fifth test builds of 0.3.2. New among them are the first FX2 (1.01, on PAL), a seventh FX30 (issue 55), the second ZV-E1 (issue 56) and a second A7CR (issue 57). The A7R V of issue 16, the A7C II of issue 32 and the FX30 of issue 44 ran newer versions of the Open Gate item. What they showed: on the A7C II and the FX2 the autofocus in open gate is cured, on the A7CR it was not; the A7R V's 50p has its right shape; on the FX30 a size is there at once after the power switch (`loader/DESIGN.md` section 57).
 
+On 31 December a third A7S III ran ten features from one card of the second test build, on NTSC and on PAL (issue 59). By its tester's report 4K 3:2, De-Squeeze, the shutter angle, the level on the histogram screen, HEVC at 25p and Big 6 work there. The Noise Reduction menu was in place, but its rows were missing: they came only when MENU was opened on stills first, on every body but the FX6. That is corrected, in the emulator so far (`loader/DESIGN.md` section 58).
+
 On macOS the app cannot take a camera's Mass Storage interface yet: macOS's own disk driver holds it, and the app stops there and says so. What the app itself does has run on Windows only, as far as we know. Five of the reports above came from Macs all the same (issues 40, 44, 48, 49 and 50): one tester used USB code of Maximapple's that is not in the app yet, one a program of their own, and the other three do not say how. Linux builds and has not been tried on a camera.
 
 ## Why did the camera restart?

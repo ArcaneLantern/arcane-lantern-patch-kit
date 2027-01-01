@@ -19,7 +19,7 @@
   "build": "8ae525af5a794cc946568e49f0952ef6"
  },
  "inputs": {
-  "design": "nrsw_r5_v5",
+  "design": "nrsw_r5_v6",
   "design_build": null,
   "from": "catalogue/features/nr-menu/src/nrmenu.py: nr.c with ILCE-7RM5-4.00.toml and the Open Gate menu's body file",
   "core_api_min": 3,
@@ -39,7 +39,7 @@
   ],
   "modules": [
    {
-    "name": "nrsw_r5_v5",
+    "name": "nrsw_r5_v6",
     "kind": "app-code",
     "ops": [
      {
@@ -81,14 +81,14 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x58a73f0",
+      "addr": "0x585ad88",
       "len": 16
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x58a7400",
+      "addr": "0x585ad98",
       "len": 16
      },
      {
@@ -156,7 +156,7 @@
       "op": "ptr",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x58a7410",
+      "addr": "0x585ada8",
       "old": {
        "file": "appFw.so",
        "off": "0x1c5fe6c"
@@ -209,7 +209,7 @@
   ],
   "modules": [
    {
-    "name": "nrsw_r5_v5",
+    "name": "nrsw_r5_v6",
     "kind": "app-code",
     "ops": [
      {
@@ -251,15 +251,15 @@
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x58a73f0",
-      "bytes": "fa890002f98900025a270002eb020000"
+      "addr": "0x585ad88",
+      "bytes": "958000024f640002ffffffffd7020000"
      },
      {
       "op": "guard",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x58a7400",
-      "bytes": "eb020000010000001805000000000000"
+      "addr": "0x585ad98",
+      "bytes": "cf04000001010000b105000000000000"
      },
      {
       "op": "write",
@@ -331,7 +331,7 @@
       "op": "ptr",
       "space": "app",
       "file": "appFw.so",
-      "addr": "0x58a7410",
+      "addr": "0x585ada8",
       "old": {
        "file": "appFw.so",
        "off": "0x1c5fe6c"

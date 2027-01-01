@@ -9,7 +9,7 @@
 model = "ILCE-7M4"
 firmware = "6.02"
 magic = 0x374d524e                      # the block's first word ("NRM7")
-design = "nrsw_v5"
+design = "nrsw_v6"
 
 [switch.temporal]                       # cmp r2, #3 -> movs r2, #1
 at = 0x431756
@@ -84,8 +84,9 @@ sep_alias = 5623
 on_text = 0x200a024                     # Sony's own "On" and "Off" of its two-row items, in the camera's language
 off_text = 0x200a00f
 
-[hook]                                  # Image Quality Settings' page record: its visibility function, asked just before Movie Settings'
-record = 0x59723f0
+[hook]                                  # Lens Compensation's page record, the last page of Movie Settings' group: its visibility function, asked
+record = 0x5925d88                      # once per main menu on stills and on movie (up to version 5 a record for stills only: issue 59)
+entry = 0x50fc280                       # its place in the group's list: number, item, page
 at = 0x20
 old = 0x1c9efbc
 
