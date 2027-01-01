@@ -2,7 +2,8 @@
 
 Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-only, see [LICENSE](../../../../LICENSE) and [NOTICE](../../../../NOTICE).
 
-This folder ships inside the app. It holds `libJit_alkeptlog.so`, the one library behind "Why did the camera restart?": it reads the
+This folder ships inside the app. It holds `libJit_alkeptlog.so`, packed as the loader's files are
+([loader/](../loader/README.md)), the one library behind "Why did the camera restart?": it reads the
 log that the camera's image processor keeps over a restart, and writes nothing to the camera but its own result on the RAM disk. It
 is no part of the start-up loader.
 

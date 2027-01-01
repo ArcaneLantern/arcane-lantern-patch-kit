@@ -68,13 +68,13 @@ A camera that is not in the table has no button. The A7 III and A7C (an older pl
 | `pin.json` | The version, the build id, and the size and SHA-256 of the one file the app sends. |
 | [test_keptlog.py](test_keptlog.py) | Runs the built file in an emulator. |
 
-The built library is not in the repository. `npm run camera` puts it into `src-tauri/camera/`, from where the installers pack it; `npm run loader` runs that too.
+The built library is not in the repository. `npm run camera` packs it into `src-tauri/camera/`, from where the installers pack it; `npm run loader` runs that too.
 
 ## Build and check
 
 ```
 pip install -r loader/requirements-build.txt unicorn
-python -B apps/desktop/camera/build.py --out apps/desktop/src-tauri/camera --expect
+python -B apps/desktop/camera/build.py --out <folder> --expect
 python -B apps/desktop/camera/test_keptlog.py
 ```
 

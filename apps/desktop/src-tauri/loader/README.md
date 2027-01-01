@@ -5,6 +5,10 @@ Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-
 This folder ships inside the app. It holds, for every body that may have it, the start-up loader's built files and
 `loaders.json`, the list of each file's size and SHA-256 that the app checks before it sends a file to a camera.
 
+Each file is packed: it is named `<name>.packed` and starts with 16 bytes of the app's own, so that no tool that makes an installer
+takes it for a program of the computer and changes it ([packed.rs](../src/packed.rs)). The sizes and SHA-256 in the list are
+those of the file without them.
+
 Nothing here but this README is in the repository: the files are built from source, never committed. CI builds them
 (`loader/build_all.py`, which also checks every build against its expected list) and the installer workflow packs them.
 To build them for a local build of the app:

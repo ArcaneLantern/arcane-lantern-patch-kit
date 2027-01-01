@@ -24,6 +24,7 @@
 //! Each step's report is judged by the line the library ends with; a NOT DONE line stops the session there.
 
 use crate::catalogue::{self, Catalogue};
+use crate::packed;
 use alpk_engine::guard::{sha256_hex, Library};
 use alpk_engine::plan::{
     fetch_session, result_has_line_starting, run_plan_session, PlanItem, PlanReport, Verdict,
@@ -191,13 +192,14 @@ pub trait LibSource {
     fn read(&self, model: &str, firmware: &str, file: &str) -> Result<Vec<u8>, String>;
 }
 
-/// The app's resources: `loader/<MODEL>/<FIRMWARE>/<file>`.
+/// The app's resources: `loader/<MODEL>/<FIRMWARE>/<file>`, packed (src/packed.rs).
 pub struct Resources(pub PathBuf);
 
 impl LibSource for Resources {
     fn read(&self, model: &str, firmware: &str, file: &str) -> Result<Vec<u8>, String> {
-        let p = self.0.join("loader").join(model).join(firmware).join(file);
-        std::fs::read(&p).map_err(|e| format!("{file} of the loader is not in this app ({e})"))
+        let folder = self.0.join("loader").join(model).join(firmware);
+        packed::read(&folder, file)
+            .map_err(|e| format!("{file} of the loader is not in this app ({e})"))
     }
 }
 

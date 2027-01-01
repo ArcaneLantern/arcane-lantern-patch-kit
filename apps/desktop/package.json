@@ -10,7 +10,7 @@
   "scripts": {
     "catalogue": "python ../../catalogue/tools/catalogue.py sites --out src/generated/sites.json && python ../../catalogue/tools/catalogue.py slots --out src/generated/slots.json && python ../../catalogue/tools/catalogue.py compile --out src/generated/catalogue.json && python ../../catalogue/tools/catalogue.py bodies --out src/generated/bodies.json && python ../../catalogue/tools/catalogue.py card-vectors --out src/generated/card_vectors.json",
     "loader": "python -B ../../loader/build_all.py --out src-tauri/loader && npm run camera",
-    "camera": "python -B camera/build.py --out src-tauri/camera --expect",
+    "camera": "python -B camera/build.py --out src-tauri/camera --expect && python -B scripts/camera_files.py pack",
     "predev": "npm run catalogue",
     "dev": "vite",
     "prebuild": "npm run catalogue",

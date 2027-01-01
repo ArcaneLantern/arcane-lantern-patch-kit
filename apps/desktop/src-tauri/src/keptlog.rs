@@ -624,9 +624,8 @@ pub struct KeptlogRequest {
 /// The packed library, when it is the one the app was built with.
 fn packed(root: &Path) -> Result<Library, String> {
     let want = &pin().file;
-    let bytes = std::fs::read(root.join("camera").join(&want.name)).map_err(|_| {
-        "this app was built without its camera library (`npm run camera` makes it). Nothing was sent."
-            .to_string()
+    let bytes = crate::packed::read(&root.join("camera"), &want.name).map_err(|e| {
+        format!("this app was built without its camera library ({e}; `npm run camera` makes it). Nothing was sent.")
     })?;
     if bytes.len() != want.size || sha256_hex(&bytes) != want.sha256 {
         return Err(format!(
@@ -1446,10 +1445,9 @@ mod tests {
         let want = &pin().file;
         let root = std::env::temp_dir().join(format!("alkeptlog-test-{}", std::process::id()));
         std::fs::create_dir_all(root.join("camera")).unwrap();
-        let file = root.join("camera").join(&want.name);
         // the right size with other bytes, one byte more, nothing at all
         for bytes in [vec![0; want.size], vec![0; want.size + 1], Vec::new()] {
-            std::fs::write(&file, bytes).unwrap();
+            crate::packed::write(&root.join("camera"), &want.name, &bytes);
             let e = packed(&root).unwrap_err();
             assert!(e.contains("not the one built"), "{e}");
         }
@@ -1462,7 +1460,8 @@ mod tests {
     #[test]
     fn the_packed_library_is_the_pinned_one_when_it_was_made() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        if !root.join("camera").join(&pin().file.name).is_file() {
+        let file = format!("{}.packed", pin().file.name);
+        if !root.join("camera").join(file).is_file() {
             return; // `npm run camera` has not made it in this tree
         }
         let lib = packed(root).unwrap();

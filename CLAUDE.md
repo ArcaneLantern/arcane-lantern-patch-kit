@@ -47,7 +47,7 @@ One desktop app (Tauri 2) for the Arcane Lantern camera kits: temporary RAM patc
 | `npm run lint` | the linter alone (Biome; rules and the reasons for the few switched off are in `biome.jsonc`) |
 | `npm run build` | type check + production build of the interface |
 | `npm run tauri build` | installers for this system |
-| `npm run loader` | the start-up loader's files and the app's read-only camera library, built from source and held to their expected bytes (needs `loader/requirements-build.txt`) |
+| `npm run loader` | the start-up loader's files and the app's read-only camera library, built from source, held to their expected bytes and packed for the installers (`scripts/camera_files.py pack`; needs `loader/requirements-build.txt`) |
 | `npm run camera` | that library alone |
 | `npm run icons` | regenerate app icons from `src/assets/app-icon.svg` |
 

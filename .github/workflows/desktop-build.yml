@@ -39,7 +39,7 @@ jobs:
         working-directory: .
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev p7zip-full
 
       - uses: actions/setup-node@v4
         with:
@@ -123,6 +123,10 @@ jobs:
       - name: The Setup edition's installers
         shell: bash
         run: node scripts/checksums.mjs gather installers '${{ steps.setup.outputs.artifactPaths }}'
+
+      # What the packing tools made of the files for the camera: every installer is unpacked and must hold them byte for byte.
+      - name: The camera files in every installer are the ones built
+        run: python -B scripts/camera_files.py check installers
 
       # Both editions must have the same kinds of installer, or the build stops.
       - name: Checksums of the installers

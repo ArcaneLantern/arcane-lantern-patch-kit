@@ -13,12 +13,18 @@ maintainer reads the draft, and publishes it. Nothing is published by CI alone.
 |---|---|
 | The app and its core | this repository, at the tag |
 | The catalogue file (`alcatalogue/1`) | made from `catalogue/` by `npm run catalogue` at build time, with the release key's signature from `apps/desktop/release/catalogue.json.sig` |
-| The start-up loader's files | built from `loader/` by `npm run loader` (`loader/build_all.py`), each body's build held to its expected list |
+| The start-up loader's files | built from `loader/` by `npm run loader` (`loader/build_all.py`), each body's build held to its expected list, then packed (`scripts/camera_files.py pack`) |
 | The app's own read-only camera library | built from `apps/desktop/camera/` by `npm run camera` (`npm run loader` runs it too), held to the size and SHA-256 in `pin.json` |
 | The camera's login constants | fetched by `scripts/fetch-login-keys.mjs` from Sony-PMCA-RE at the pinned commit, checked by SHA-256, packed with its licence |
 | The list of third-party licences | `apps/desktop/src-tauri/THIRD_PARTY_LICENSES.txt`, made by `npm run licences` and checked by CI |
 
 The repository holds no key, no login constant, no built loader file and none of Sony's files.
+
+Before the checksums are made, the build unpacks every installer on its own system and stops unless each holds the files for the
+camera byte for byte (`scripts/camera_files.py check`). The AppImages made for 0.3.1 and in the first six 0.3.2 test builds did not: the tool
+that makes them had changed the libraries, the app refuses a changed one, and so no loader step could run. The checksums could not
+show it, because they are made from the finished installers. 0.3.1 has no AppImage for that reason. When this check stops a tag build,
+the draft already has that system's installers, but no `SHA256SUMS` file for it: delete the draft, and never publish it.
 
 ## Before the first release: the release key
 

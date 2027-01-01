@@ -29,6 +29,7 @@ mod catalogue;
 mod journal;
 mod keptlog;
 mod loader;
+mod packed;
 mod trial;
 mod usb;
 
