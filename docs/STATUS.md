@@ -38,6 +38,8 @@ On 31 December a third A7S III ran ten features from one card of the second test
 
 On 1 and 2 January 2027 eight testers wrote (`loader/DESIGN.md` section 59). With the published 0.3.1 an A6700 on PAL recorded 4K 3:2 at 25p (issue 61), and a fourth A7S III had its card put in place (issue 63); with the seventh test build of 0.3.2 so had another A6700 (issue 60). Three more FX30s, ten in all, ran the Open Gate item that came with the fifth test build: on the one that had shown the fault first the autofocus is cured (issue 58), one recorded 5.7K from a CFexpress Type A card (issue 62), and on the third, now with the loader installed, 4K 3:2 at 30p, HD from 6K, the Noise Reduction menu and Roll Lock work, in its tester's words (issue 64). That one had the missing Noise Reduction rows too, and its tester cured them there with a change like ours. The A7R V of issue 16 ran the sixth test build: 50p was in place at the first way into movie.
 
+Since 2 January 2027 the A1 and A1 II have the Open Gate item too, on NTSC (`loader/DESIGN.md` section 60). It is emulated only, and no loader has run on either camera yet.
+
 On macOS the app cannot take a camera's Mass Storage interface yet: macOS's own disk driver holds it, and the app stops there and says so. What the app itself does has run on Windows only, as far as we know. Seven of the reports above came from Macs all the same (issues 40, 44, 48, 49, 50, 56 and 64): three testers used USB code of Maximapple's that is not in the app yet, one a program of their own, and the other three do not say how. Linux builds and has not been tried on a camera.
 
 ## Why did the camera restart?

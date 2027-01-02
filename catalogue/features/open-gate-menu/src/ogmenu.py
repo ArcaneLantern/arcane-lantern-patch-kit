@@ -100,6 +100,11 @@ def load_body(path):
 
 # ---------------------------------------------------------------- the kit's tables
 
+def named(text, macro, step):
+    """Whether a kit's table says it is that step's. The A1's and the A1 II's kits put the step's build id behind its name."""
+    return bool(re.search(r'#define %s "%s(?: \(build [0-9a-f]{32}\))?"' % (macro, re.escape(step)), text))
+
+
 class Tables:
     """The folders that hold the kit's generated tables, searched in order."""
 
@@ -165,7 +170,7 @@ class Tables:
     def words16(self, step):
         """Level 16: [(address, stock 4 bytes, new 4 bytes)], [(address, guard bytes)]."""
         t = self.text("expected_words_%s.h" % step)
-        need('#define WORDS_DESIGN "%s"' % step in t, "%s: the table names another step" % step)
+        need(named(t, "WORDS_DESIGN", step), "%s: the table names another step" % step)
         w = [(int(m.group(1), 16), bytes(_h(m.group(2))), bytes(_h(m.group(3))))
              for m in re.finditer(r"\{ (0x[0-9a-f]+), \{ ([^}]*) \}, \{ ([^}]*) \} \},", t.split("ram_guards")[0])]
         g = [(int(m.group(1), 16), bytes(_h(m.group(3))[:int(m.group(2))]))
@@ -176,7 +181,7 @@ class Tables:
     def mp19(self, step):
         """Level 19: {area: [(offset, kind, stock, new)]} for av-cam.bin and libmpr.so; the av-cam window (first, bytes)."""
         t = self.text("expected_mp_%s.h" % step)
-        need('#define MP_DESIGN "%s"' % step in t, "%s: the table names another step" % step)
+        need(named(t, "MP_DESIGN", step), "%s: the table names another step" % step)
         first = int(re.search(r"#define MP_AV_FIRST (0x[0-9a-f]+)UL", t).group(1), 16)
         nbytes = int(re.search(r"#define MP_AV_BYTES (0x[0-9a-f]+)UL", t).group(1), 16)
         av_t, lm_t = t.split("mp_lm[]")
@@ -193,7 +198,7 @@ class Tables:
         """Level 19, a step that changes instructions of av-cam.bin (the kits' levels 29 and 30): {code: [(offset, stock 4 bytes, new)],
         file: {page: its bytes in the file}, data: [(offset, kind, stock, new)], window: the data page (first, bytes), kva, align}."""
         t = self.text("expected_ad_%s.h" % step)
-        need('#define AD_DESIGN "%s"' % step in t, "%s: the table names another step" % step)
+        need(named(t, "AD_DESIGN", step), "%s: the table names another step" % step)
         d = {k: int(re.search(r"#define AD_%s (0x[0-9a-f]+)UL" % k, t).group(1), 16) for k in ("KVA", "DATA_PAGE", "ALIGN")}
         rows = {}
         for name in ("ad_code", "ad_data"):
@@ -604,12 +609,15 @@ def lm_symbol(body, files):
 #           FX3 family, with its two rows): the block points the two arrays' entries at its own copies and appends the leaf to Movie
 #           Settings, as the ZV-E10 II kit's De-Squeeze menu takes over a hidden leaf. Its descriptor and rows are the hidden leaf's own
 #           records (from the file) with the item's texts, columns, values and functions.
+#   "a1m2": the A1 II's branch: the ZV-E1's records, but a menu id is its data index (no {D, M} / {M, D} maps), as on the ZV-E10 II's.
+#   "a1": the A1's branch: the ZV-E10 II's records with 17 product columns. That leaves every other field where it is, but for the page record's:
+#           its count and its children come 8 bytes earlier (+0x5c, from +0x68: page_shift).
 # fn_zero: the function words of a new row the block leaves empty (the condition and inhibit it points at its own when it installs);
 # value_at: the row's value, setting and guide; leaf_columns / leaf_count_at: the descriptor's product columns and its row count;
 # col_bytes / leaf_cols_at: a product column's size (2, or 1 on the FX3's) and where the descriptor's columns start (+0x2c, +0x2b);
 # shift: how far the leaf's and the page record's fields after the product columns sit from the A7 IV's (rows pointer +0x58, functions
-# from +0x70, children from +0x70); page_guards: the page record's bytes the module guards (title and help, the product flags), when
-# they are not the A7 IV's places.
+# from +0x70, children from +0x70); page_shift: the page record's own, where it is not the leaf's; page_guards: the page record's bytes
+# the module guards (title and help, the product flags), when they are not the A7 IV's places.
 LAYOUTS = {"a7iv": {"row_bytes": 0x80, "columns": 20, "row_ptrs": (), "text_at": 0x08, "help_at": 0x10, "cols_at": 0x44, "alias": True,
                     "leaf_columns": 20, "leaf_count_at": 0x54, "dmmap": True, "shift": 0},
            "a7c2": {"row_bytes": 0xB8, "columns": 19, "row_ptrs": (0x58, 0x98), "cond_at": 0x58, "inhibit_at": 0x98,
@@ -621,6 +629,13 @@ LAYOUTS = {"a7iv": {"row_bytes": 0x80, "columns": 20, "row_ptrs": (), "text_at":
            "e10": {"row_bytes": 0xB0, "columns": 18, "row_ptrs": (0x50, 0x90), "cond_at": 0x50, "inhibit_at": 0x90,
                    "text_at": 0x04, "help_at": 0x0C, "cols_at": 0x1C, "alias": False,
                    "fn_zero": (0x50, 0x68, 0x90, 0x98), "value_at": 0x58, "leaf_columns": 18, "leaf_count_at": 0x50, "dmmap": False, "shift": 0},
+           "a1m2": {"row_bytes": 0xB8, "columns": 19, "row_ptrs": (0x58, 0x98), "cond_at": 0x58, "inhibit_at": 0x98,
+                    "text_at": 0x04, "help_at": 0x0C, "cols_at": 0x1C, "alias": False,
+                    "fn_zero": (0x58, 0x70, 0x98, 0xA0), "value_at": 0x60, "leaf_columns": 20, "leaf_count_at": 0x54, "dmmap": False, "shift": 0},
+           "a1": {"row_bytes": 0xB0, "columns": 17, "row_ptrs": (0x50, 0x90), "cond_at": 0x50, "inhibit_at": 0x90,
+                  "text_at": 0x04, "help_at": 0x0C, "cols_at": 0x1C, "alias": False,
+                  "fn_zero": (0x50, 0x68, 0x90, 0x98), "value_at": 0x58, "leaf_columns": 17, "leaf_count_at": 0x50, "dmmap": False,
+                  "shift": 0, "page_shift": -8},
            "a67": {"row_bytes": 0xA0, "columns": 10, "row_ptrs": (0x40, 0x80), "cond_at": 0x40, "inhibit_at": 0x80,
                    "text_at": 0x04, "help_at": 0x0C, "cols_at": 0x1C, "alias": False,
                    "fn_zero": (0x40, 0x58, 0x80, 0x88), "value_at": 0x48, "leaf_columns": 10, "leaf_count_at": 0x40, "dmmap": False,
@@ -639,6 +654,11 @@ LAYOUTS = {"a7iv": {"row_bytes": 0x80, "columns": 20, "row_ptrs": (), "text_at":
                    "text_at": 0x04, "help_at": 0x0C, "cols_at": 0x24, "alias": False, "fn_zero": (0x30, 0x70), "value_at": 0x38,
                    "leaf_columns": 7, "leaf_cols_at": 0x34, "leaf_count_at": 0x3C, "dmmap": False, "shift": None, "subpage": True,
                    "rows_at": 0x40, "desc_len": 0xE0, "leaf_relocated": (0x40, 0x68, 0x70, 0x78, 0x80, 0x88, 0x90, 0xC8)}}
+
+
+def page_shift(lay):
+    """How far the page record's count and children sit from the A7 IV's: as far as the leaf's fields, where the layout does not say otherwise."""
+    return lay.get("page_shift", lay["shift"])
 
 
 def item_images(body, files, n):
@@ -1036,7 +1056,7 @@ def pool(body, F, files, tables, title="Open Gate"):
             "#define ROWS_OFF 0x%xUL" % it["rows_off"], "#define DESCLEN %dU" % it["desc_len"]]
     if not sub:
         out += ["#define LEAF_ROWS_AT 0x%xUL" % (0x58 + lay["shift"]), "#define LEAF_FN_AT 0x%xUL" % (0x70 + lay["shift"]),
-                "#define PAGE_KIDS_AT 0x%xUL" % (0x70 + lay["shift"])]
+                "#define PAGE_KIDS_AT 0x%xUL" % (0x70 + page_shift(lay))]
         need(it["desc_len"] == 0xC0 + lay["shift"], "the descriptor's length is not that of the %s layout" % a["layout"])
     else:
         # the FX6's branch: the sub-page record {id, title, count, 0, children}, its full child list copied into the data page with the
@@ -1211,9 +1231,9 @@ def module_header(body, files, image, sym):
         need(old == b_cond(va, dlg["target_old"], 1), "the dialog site is not the b.ne the body file names")
         s0 += [{"off": va - 16, "kind": 0, "stock": app[va - 16:va], "changed": b""}, {"off": va, "kind": 1, "stock": old, "changed": new},
                {"off": va + 4, "kind": 0, "stock": app[va + 4:va + 20], "changed": b""}]
-    page, sh = a["page"], LAYOUTS[a["layout"]]["shift"]
+    page, lay = a["page"], LAYOUTS[a["layout"]]
     # the page's title, flags and product columns as guards (up to the count, which the block changes: 0x10 bytes fewer on the A6700's)
-    lay = LAYOUTS[a["layout"]]
+    sh = page_shift(lay)
     if lay.get("subpage"):
         # the FX6's branch: the sub-page record's id and title as guards (its count and list the block changes and checks itself); the
         # hook is the sub-page's Back leaf's predicate (+0x68), its texts, screens, columns and words as guards

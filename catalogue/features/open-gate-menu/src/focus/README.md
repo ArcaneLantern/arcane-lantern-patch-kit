@@ -2,9 +2,9 @@
 
 Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-only, see [LICENSE](../../../../../LICENSE) and [NOTICE](../../../../../NOTICE).
 
-Steps for thirteen camera bodies. Every 3:2 size and the 6.9K of the Open Gate menu item carry them. (The rows in Sony's own 16:9 shape, HD 10-bit, HD from 6K and the ZV-E1's 4K 16:9 300M, do not need them.) They change the program of the camera's coprocessor in its memory only. Nothing is saved.
+Steps for fifteen camera bodies. Every 3:2 size and the 6.9K of the Open Gate menu item carry them. (The rows in Sony's own 16:9 shape, HD 10-bit, HD from 6K and the ZV-E1's 4K 16:9 300M, do not need them.) They change the program of the camera's coprocessor in its memory only. Nothing is saved.
 
-**Status: the first two parts work on two testers' cameras,** an A7C II, where it was measured, and an FX2, in tries in RAM with the fifth test build of 0.3.2 (30 December 2026). **On the other bodies they are emulated only, and so is the third part,** for the A7R V and A7CR. The fault itself was measured on salt-fx30's FX30, with its USB kit's open gate (this repository, issue 58).
+**Status: the first two parts work on three testers' cameras,** an A7C II, where it was measured, an FX2 and an FX30, in tries in RAM with the fifth test build of 0.3.2 (30 December 2026 to 2 January 2027). **On the other bodies they are emulated only, and so is the third part,** for the A7R V and A7CR. The fault itself was measured on salt-fx30's FX30, with its USB kit's open gate (this repository, issue 58).
 
 ## What was wrong
 
@@ -22,6 +22,7 @@ A 3:2 read-out begins higher up on the sensor and sends more rows. Every open ga
 | A6700, FX30, ZV-E10 II | 9, 68 | 2, 82 | 7 rows, 9% |
 | A6700, FX30 at 50p | 11, 64 | 5, 76 | 6 rows, 8% |
 | A7S III, FX3, FX3A, FX6, ZV-E1 | 2, 25 | 0, 29 | 2 rows, 7% |
+| A1, A1 II | 5, 49 | 0, 59 | 5 rows, 8% |
 | A7R V, A7CR | 1, 55 | 0, 57 | 1 row, 2%, and four more by the third part below |
 | A7R V at 60p and 50p | 7, 43 | 0, 57 | 1 row: the contributed step had set 1; and four more |
 
@@ -31,7 +32,7 @@ It fits what salt-fx30 measured. With the FX30 upright, its top on the left, the
 
 ### 2. The shape of the picture
 
-The program has a number for the picture's shape: 0 is 16:9, 1 is 4:3, 2 is 3:2, 4 is 1:1, 6 is 17:9. With it the program turns the place you chose, and the boxes of faces and eyes, into a place on the sensor, and the focused place back into a frame on the screen. For photos it is the photo's aspect ratio. In Movie Sony's program writes 0, whatever the photo setting is, on all 13 bodies.
+The program has a number for the picture's shape: 0 is 16:9, 1 is 4:3, 2 is 3:2, 4 is 1:1, 6 is 17:9. With it the program turns the place you chose, and the boxes of faces and eyes, into a place on the sensor, and the focused place back into a frame on the screen. For photos it is the photo's aspect ratio. In Movie Sony's program writes 0, whatever the photo setting is, on all 15 bodies.
 
 In open gate that is wrong. The program takes the picture for 360 of the sensor's 428 units high, and it is all 428. The middle of the picture stays where it is. Towards the top and the bottom edge every place moves to the middle, by up to 8% of the picture's height at the edge. (The 6.9K's picture covers the whole height of the sensor too, it is only recorded flatter. So 3:2 is right for it as well.)
 
@@ -39,7 +40,7 @@ We found this one while following the first one through the program. christian-o
 
 ### 3. Four lines before the rows, on the A7R V and A7CR
 
-When the whole height of this sensor is read, its stream for the phase detection has 65 lines: the 57 focus rows, four lines before them and four after them. Sony's own modes for the whole height, seven on each body, tell the receiver to skip the four before. Modes that read a cut of this sensor send no such lines, and on the other eleven bodies the modes for the whole height skip none.
+When the whole height of this sensor is read, its stream for the phase detection has 65 lines: the 57 focus rows, four lines before them and four after them. Sony's own modes for the whole height, seven on each body, tell the receiver to skip the four before. Modes that read a cut of this sensor send no such lines, and on the other thirteen bodies as many lines come before the rows at the whole height as in 16:9.
 
 Our step for the whole height had the right number of rows, but it left the skip at 0, as Sony's 16:9 mode has it. The receiver got as many lines as it expected, the picture was right, and nothing complained. But the program took the first line that came for row 0, and it was four rows above it. So everything that was measured belonged to a place four rows higher up: 384 of the sensor's 6,336 lines, 6% of the picture's height, on the same side as with the first number. Together it had been five rows, almost 8%.
 
@@ -51,7 +52,10 @@ Whether these four rows are all that this camera's eye needs, only a camera can 
 
 ### The table (`focus_rows.py`)
 
-The steps `zafrec…` write the records of the modes a size uses. In every one of Sony's own modes a whole record follows from two things: the sensor's own row of numbers for that stream (how many blank lines, how many lines before the rows, how many rows, how many lines after them) and the number of the first row. The rule is `rule()`, and `--rule` holds it against Sony's records: 403 modes on the 13 bodies, with 280 records for the focus and 401 for the picture, and all of them follow it. The steps are the same rule with the row that open gate's sensor step sets. The number of the first row follows from the sensor line at which the step reads it.
+The steps `zafrec…` write the records of the modes a size uses. In every one of Sony's own modes a whole record follows from two things: the sensor's own row of numbers for that stream (how many blank lines, how many lines before the rows, how many rows, how many lines after them) and the number of the first row. The rule is `rule()`, and `--rule` holds it against Sony's records: 479 modes on the 15 bodies, with 336 records for the focus and 481 for the picture, and all of them follow it. The steps are the same rule with the row that open gate's sensor step sets. The number of the first row follows from the sensor line at which the step reads it.
+
+**The A1 and A1 II send each focus row as two lines,** and as four in Sony's modes for 120p. The eight rows before the first focus row come in the same way. So a record there counts both: rows for the focus system, lines for the receiver. `stacked()` is the
+rule for them. `a_row()` reads from Sony's own record how many lines make a row. How many rows come before the first focus row does not stand in this sensor's numbers, so `stream()` takes it from Sony's own modes that read as many rows from the same line on.
 
 `before()` looks up how many lines come before the rows in Sony's own modes that begin with the same one. If a size's sensor step has another number, no step is made. With the sensor steps of the fifth test build it refuses the A7R V and the A7CR, and only those.
 
@@ -64,7 +68,7 @@ So the steps now do four things:
 
 On the A7R V and A7CR the sensor's own steps (`ogh2560`, and `og60` for 60p and 50p) skip the four lines since the item's version 9.
 
-Eight bodies have a mode of Sony's own with the same rows. There our main record has Sony's own value in every number we change.
+Eight bodies have a mode of Sony's own with the same rows. There our main record has Sony's own value in every number we change. The A1 and A1 II have such modes too, but with other blank lines before the rows. Of the 23 numbers that change, 15 are Sony's own there; the other eight count lines and follow by the rule.
 
 ### The shape (`focus.S`, `build_focus.py`)
 
@@ -72,10 +76,12 @@ The steps `focus32_…_cave_v1` put a small routine into the program, and `focus
 
 On most bodies a size is in place on stills too, and there a photo in 1:1 or 16:9 must keep its own number. That is why the routine asks for Movie each time, and why the number itself is not simply changed.
 
-It is asked at three places: the function that gives the number, the one that makes a height into a row, and the one that hands a chosen area on. The older programs of the A7S III, FX3, FX3A and FX6 have only the first two.
+It is asked at three places: the function that gives the number, the one that makes a height into a row, and the one that hands a chosen area on. The older programs of the A1, A7S III, FX3, FX3A and FX6 have only the first two.
 
 | body | routine | bytes | gives the number | height to row | chosen area | Movie |
 |---|---|---|---|---|---|---|
+| A1 4.00 | `0xb11f00` | 56 | `0x8aa134` | `0x8aa0b4` | - | `0x1b18720` |
+| A1 II 4.00 | `0xcc8f00` | 76 | `0xa202a6` | `0xa20134` | `0xa20286` | `0x1f15138` |
 | A7 IV 6.02 | `0xb10ec0` | 76 | `0x8aa9ea` | `0x8aa8e2` | `0x8aa9ca` | `0x1a10288` |
 | A7C II 2.01 | `0xc2fc00` | 72 | `0x99c99c` | `0x99c894` | `0x99c97c` | `0x2013160` |
 | A7CR 2.01 | `0xc2fc00` | 76 | `0x99ca1a` | `0x99c912` | `0x99c9fa` | `0x2012f40` |
@@ -121,10 +127,10 @@ All of this is the camera's own program (`cpapp-b.bin`), run in Unicorn on a PC.
 
 | script | what was compared | last run |
 |---|---|---|
-| `focus_rows.py --rule` | Sony's own records against the rule | 403 modes of 13 bodies, 280 records for the focus and 401 for the picture: all follow it |
-| `emu_rows.py` | the function that hands the first row and the count to the focus system, in every mode with a record: in Sony's program they are what the sensor sends; with a size's sensor steps alone they are the old ones (the fault); with the new steps they are right again in the size's modes and as before in all others. Then each of the size's records is read back and held against the rule, and its lines before the rows against Sony's own modes | 13 bodies, all as said. Seven tables made wrong on purpose, the A7R V's and A7CR's old sensor steps among them: each noticed |
-| `emu_focus.py` | the three places in every mode and for every number, against Sony's own program with the right number in its record: the same result, registers and stack, and nothing else written; Sony's own function that writes the 0 | 186,372 cases, 0 failed |
-| `emu_focus.py --broken` | each of the routine's instructions and each word that leads to it left out once | 299 instructions and 35 words: each noticed |
+| `focus_rows.py --rule` | Sony's own records against the rule | 479 modes of 15 bodies, 336 records for the focus and 481 for the picture: all follow it |
+| `emu_rows.py` | the function that hands the first row and the count to the focus system, in every mode with a record: in Sony's program they are what the sensor sends; with a size's sensor steps alone they are the old ones (the fault); with the new steps they are right again in the size's modes and as before in all others. Then each of the size's records is read back and held against the rule, and its lines before the rows against Sony's own modes | 15 bodies, all as said. Seven tables made wrong on purpose, the A7R V's and A7CR's old sensor steps among them: each noticed |
+| `emu_focus.py` | the three places in every mode and for every number, against Sony's own program with the right number in its record: the same result, registers and stack, and nothing else written; Sony's own function that writes the 0 | 211,140 cases, 0 failed |
+| `emu_focus.py --broken` | each of the routine's instructions and each word that leads to it left out once | 343 instructions and 40 words: each noticed |
 
 `emu_focus.py` also runs every mixture of the two or three words, which is what the camera has for the moments in which they are written. Each place then answers either as before or rightly.
 
@@ -132,11 +138,11 @@ With the finished item's bytes the steps are checked by `src/emu_block.py`, like
 
 The A7R V's and A7CR's new sensor steps were also worked out a second time by the camera's own function that makes a mode's stored record: it gives every byte they write into that record, on NTSC and on PAL. The one exception is the picture's own scaling ratio, which these steps set on purpose.
 
-The application's side (`appFw.so`) was read on the A7 IV, and its functions were run on a PC in every body's own file: the limits of a spot and the picture's rectangle on the screen on all 13, one step of the joystick on 12 (it was not found in the FX6's file). Every body turns a touch into a place in the same way.
+The application's side (`appFw.so`) was read on the A7 IV, and its functions were run on a PC in every body's own file: the picture's rectangle on the screen on all 15, the limits of a spot on 13 (not the A1 and A1 II), one step of the joystick on 12 (it was not found in the FX6's file either). Every body turns a touch into a place in the same way.
 
 ## Not known
 
-- Whether the focus is right on the other eleven bodies, and whether the third part is what the A7CR's eye needed. The way from the numbers to the lens goes through parts that were not run here: the hardware that compares the two halves of each row, and everything behind it.
+- Whether the focus is right on the other twelve bodies, and whether the third part is what the A7CR's eye needed. The way from the numbers to the lens goes through parts that were not run here: the hardware that compares the two halves of each row, and everything behind it.
 - What reads two of the numbers. One is the picture's record on the 12-megapixel bodies (the fourth point above). The other is the first row for 16:9, 8, which still stands at one more place on the A7 IV, A7C II and FX2, in the table of the sensor's windows; from there Sony's program copies it into the mode's stored record. The A7C II focused evenly with it, so it was left alone.
 - How far off the focus was near the edges. It has been described once and measured never. (With the steps it is right near both on the A7C II.) By the two numbers together the top strip should have been nearly right and the bottom one 16% off, but christian-ofigueiredo saw the same in both.
 

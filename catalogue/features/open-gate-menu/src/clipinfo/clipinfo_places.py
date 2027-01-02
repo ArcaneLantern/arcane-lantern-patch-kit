@@ -57,6 +57,8 @@ BODIES = {                                              # folder of the tables: 
     "fx30": ("ILME-FX30", "6.01", "fx30", "ogfile2560_hs_s_fx30_v2"),
     "zve10m2": ("ZV-E10M2", "1.02", "zve10m2", "ogfile2560_hs_s_zve10m2_v2"),
     "a6700": ("ILCE-6700", "2.00", "a6700", "ogfile2560_hs_s_a6700_v2"),
+    "a1": ("ILCE-1", "4.00", "a1", "ogfile2560_hs_s_a1_v3"),
+    "a1m2": ("ILCE-1M2", "4.00", "a1m2", "ogfile2560_hs_s_a1m2_v3"),
 }
 
 # every function by its place in the A7 IV 6.02 (libmpr.so: file offset = address in the first segment)

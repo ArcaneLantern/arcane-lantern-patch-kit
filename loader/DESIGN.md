@@ -2474,6 +2474,7 @@ this branch: no key assignment.
 on a camera (the A1 and A1 II kits' sensor steps restarted their cameras through the coprocessor's forced exception; the A9 III
 open gate stops at the read-out front end), and the A7C has no open-gate state at all: each gets the menu when its kit has a
 state that is at least not known to fail. The A7 III has none of the loader (27.6): its menu waits for the 32-bit port.
+(The A1 and A1 II have the menu since 2 January 2027: section 60.)
 
 ## 30. The Log and gamut rows on every body (package PP, 2026-12-16; none run on a camera)
 
@@ -4914,3 +4915,49 @@ Nothing was changed for this section. The designs are those of sections 56 to 58
   for 50p (section 38), which have not run from the menu. On SpicyMirror's A6700 (`ogmenu_a67_v9`) and on LombaxAxel's A7S III (`ogmenu_s3_v1` and `big6_s3_v1`) everything was put in place; no clip is known from either.
 
 **Not known.** Whether Roll Lock also takes effect when it is switched on on stills. The block writes the same five places in both modes; the tester was asked.
+
+## 60. The Open Gate item on the A1 and A1 II (2027-01-02; emulated only)
+
+Section 29 had left these two bodies out, because their USB kits' open gate restarted the camera then. Since 26 December two A1 IIs and two A1s have recorded clean clips with those kits (`a1ii-open-gate-test` 5.7 and
+`a1-open-gate-test` 0.15; the feature's README has the list). So the item has both bodies now, with one size: 4K 3:2 at 23.98p, 29.97p and 59.94p, on NTSC. Nothing in this section has run on a camera, and no loader has run on either
+body.
+
+**The size** is the kits' own open gate with their options for 29.97p and 59.94p, byte for byte: the sensor's mode (`ogsq`, version 5), the output size (`outsz2560`), and the encoder's tables for XAVC HS 4K and XAVC S 4K
+(`ogfile2560_hs_s`, version 3), for XAVC S-I 4K (`ogfilesi2560`, version 2) and for 59.94p (`ogfile2560r60`). The steps for the autofocus and for the clip's information, which every 3:2 size carries since sections 38 and 56, are new for these bodies.
+XAVC HS 4K is taken at 23.98p alone. At 59.94p its encoder runs out of memory in 4:2:2 10-bit, which froze an A1 until its battery was out, and the item knows the File Format and the rate but not the sampling.
+
+**The menu.** Both bodies have the ZV-E10 II's kind of menu: an item's number is its place in the list, and there are no maps to insert into. The A1 II's records are otherwise the ZV-E1's. The A1's are the ZV-E10 II's with 17 product
+columns in place of 18, and a page's count and its list of items stand 8 bytes earlier. `ogmenu.py` has a layout for each (`a1m2`, `a1`). For the key events the item borrows those of an item the camera never shows, as on the other bodies:
+*Shooting for HDR* on the A1 II; on the A1, which shows that one, *Framing Tracking Speed*.
+
+**NTSC only.** With still images Sony's program on these two bodies runs at 60 Hz, whatever the NTSC/PAL setting says. So a PAL camera changes its system each time it goes between stills and movie, and then the coprocessor works all its
+stored modes out again from its tables. Our tables stay in place, so nearly all of open gate comes back by itself. One thing does not: the picture's scaling ratio, 27/16 for 3:2, is written into the stored mode only, and Sony's
+program puts its own there. The picture would then be 1.185 times too tall (section 55 has the same ratio on the A7R V). marcusguacamole had found on an A1 II that a PAL camera loses a part of open gate on the way into movie. An NTSC
+camera never changes its system. For PAL the block would have to write in movie, and to leave the stored modes alone on stills. That is not built, so the card has the NTSC module only, and its WHEN record leaves it out on PAL.
+
+**Two lines a focus row.** The sensors of these two send each focus row as two lines, and as four in Sony's modes for 120p. The rows before the first focus row come in the same way. The second controller's record counts both, rows for
+the focus system and lines for the receiver. With that in the rule (`stacked()` in `src/focus/focus_rows.py`) all of Sony's own records on both bodies follow it, and the numbers for 3:2 follow as on the other bodies: 59 focus rows from
+row 0, where 16:9 has 49 from row 5. Without the step the focus would have measured those five rows, 8% of the picture's height, beside the chosen place.
+
+**The screens.** The A1's rear screen is 4:3, like the A7S III's, and the item sets it and the viewfinder to 3:2 with the focus frames. The A1 II's is 3:2; there the item sets the rear screen only, as on the A7 IV.
+
+**When the camera is busy.** Sony's table of what greys what was read for both. All 14 causes that grey a frame rate item and the File Format item are known from the other bodies, and so are 16 of the 17 that grey the frame rate
+alone. The one new cause is the 8K format on PAL, a setting.
+
+| Body | Design | The block's cases | Sony's menu code, checks |
+|---|---|---|---|
+| A1 4.00 | `ogmenu_a1_v1` | 379 | 191 |
+| A1 II 4.00 | `ogmenu_a1m2_v1` | 379 | 191 |
+
+**Checked.**
+- All cases of the table pass.
+- The autofocus, now on 15 bodies: 479 of Sony's own modes against the rule, 211,140 cases of the routine against Sony's own program, and each of its 343 instructions and 40 words left out once and noticed.
+- The clip's information, now on 14 bodies: 115,185 checks of the steps alone and 124,878 with the finished item's bytes, 0 failed.
+- The Open Gate files of the 13 other bodies, built again from the changed sources: not one byte differs.
+- The whole loader emulation with the item on the card: both bodies, 119 checks a body, none failed.
+
+**Not known.**
+- Everything that only a camera can show: the menu, the way in, the focus, the clips.
+- Over USB nobody has reported 29.97p on an A1 II, or 59.94p in XAVC S-I 4K on an A1.
+- Whether 4K 3:2 clips play in these cameras. Their program opens an 8K decoder for them, as the A7 IV's does; on the A1 II that was not followed to its end.
+- The bright dots of the A1's open gate at a high ISO. The item has no hot-pixel step for these two bodies.

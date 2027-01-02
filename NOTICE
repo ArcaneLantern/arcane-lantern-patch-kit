@@ -347,15 +347,25 @@ contributed:
   by Arcane Lantern to the A7 IV, A7C II, FX30, A6700 and ZV-E10 II.
 - Himpq: the cause and the cure of the band, or the purple picture, after going
   from stills to movie (a6700-open-gate-test, pull request 32): seven words of a
-  second table, the focus rows' controller's. The steps zafrec on all 13 bodies
+  second table, the focus rows' controller's. The steps zafrec on all 15 bodies
   follow them. MattMillerDP (fx3-open-gate-test, issue 9) and aumenfilmco
   (a7siii-open-gate-test, issue 3) had reported what it looks like.
 - Maximapple: the first focus row and the number of rows in the same table,
   which every open gate had left at 16:9 (this repository, issue 58). The steps
-  zafrec set them now, on all 13 bodies; they are Arcane Lantern's own, made
+  zafrec set them now, on all 15 bodies; they are Arcane Lantern's own, made
   after that finding. salt-fx30 (issue 58) and christian-ofigueiredo
   (fx30-open-gate-test, issue 5) had reported what it looks like, and salt-fx30
   measured it on a camera.
+- The A1's and A1 II's size is the one of their kits, a1-open-gate-test and
+  a1ii-open-gate-test, whose NOTICE files name every contribution to it.
+  Maximapple compared the sensor tables of the two cameras there, and named the
+  first row of the sensor's window as the likely cause of the bands in the first
+  clips; with another first row the clips are clean. hehemetaball-stack asked
+  for 29.97p and named what it lacked, and jacky5ting-ops asked for 59.94p.
+  rrm30008 and hehemetaball-stack recorded clean clips on A1s, jacky5ting-ops
+  and marcusguacamole on A1 IIs. rrm30008 found the setting that freezes the
+  camera at 59.94p, hehemetaball-stack measured the bright dots, and
+  marcusguacamole found what a PAL camera loses.
 - Jungly78: XAVC S-I 4K at 4224 x 2816 on the ZV-E1 (zve1-open-gate-test, issue
   60), found and recorded on their camera, and by i30mb1 on another. The step
   here is Arcane Lantern's own, made after it.

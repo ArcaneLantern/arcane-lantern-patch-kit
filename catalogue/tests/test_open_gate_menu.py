@@ -30,7 +30,10 @@ PAGE = (FEATURE / "README.md").read_text(encoding="utf-8")
 RATE = {"24": 24000 / 1001, "25": 25, "30": 30000 / 1001, "50": 50, "60": 60000 / 1001, "100": 100}
 FORMATS = {"XAVC HS 4K": 6, "XAVC S 4K": 7, "XAVC S HD": 8, "XAVC S-I 4K": 9}       # Sony's numbers for them, the same on every body
 MOST = 567.1e6                           # pixels a second: the most an A7 IV recorded without a held picture (Max-Sum's measurements)
-MORE = {("ILCE-7RM5", "4K 3:2 (60p)")}   # more than that, and shown on that very camera: 22,800 pictures, none lost (lynchseattle)
+SIXTY = {(m, "4K 3:2 (24/30/60p)") for m in ("ILCE-1", "ILCE-1M2")}              # 60p in the row of 24p and 30p: their sensor reads the whole height at all three
+# (model, size, rate): more than that, and shown on those very cameras over USB, with no picture lost: 22,800 pictures on an A7R V (lynchseattle), 36,780 on an A1
+# (hehemetaball-stack), three clips of 18 seconds on an A1 II (jacky5ting-ops)
+MORE = {("ILCE-7RM5", "4K 3:2 (60p)", "60")} | {(*x, "60") for x in SIXTY}
 APSC = {"ILCE-6700", "ILME-FX30"}         # their full sensor height takes longer than one of the sensor's periods at 29.97p
 BOTH = {(m, "4K 3:2 (25/50p)") for m in APSC}    # 50p in the row of 25p: one state serves both, as three testers ran it
 HD = {("pal", "HD 10-bit"): "100", ("ntsc", "HD from 6K"): "60", ("pal", "HD from 6K"): "50"}      # the Full HD rows and the one rate each is made for
@@ -121,7 +124,7 @@ class BodyFiles(unittest.TestCase):
     def test_every_body_file_has_its_camera_file_and_the_other_way_round(self):
         cells = {(p.parts[-3], p.parts[-2]) for p in (CATALOGUE / "cameras").glob("*/*/open-gate-menu.json")}
         self.assertEqual({(b["model"], b["firmware"]) for b in BODIES.values()}, cells)
-        self.assertEqual(len(cells), 13)
+        self.assertEqual(len(cells), 15)
 
     def test_a_row_names_the_rates_its_size_takes(self):
         for b, fam, f, sizes in families():
@@ -137,8 +140,8 @@ class BodyFiles(unittest.TestCase):
                         self.assertEqual((rates_of(s["label"]), s["takes"]), ([fast(s)], {"XAVC HS 4K": [fast(s) + "P"]}))
                         self.assertEqual(fast(s), {"pal": "50", "ntsc": "60"}[fam])
                         continue
-                    both = (b["model"], s["label"]) in BOTH
-                    self.assertTrue(set(rates_of(s["label"])) <= ({"25", "50"} if both else {"25"} if fam == "pal" else {"24", "30"}))
+                    row = (b["model"], s["label"])
+                    self.assertTrue(set(rates_of(s["label"])) <= ({"25", "50"} if row in BOTH else {"25"} if fam == "pal" else {"24", "30", "60"} if row in SIXTY else {"24", "30"}))
                     if "takes" in s:                     # XAVC S 4K takes every rate of the name; no format takes one that is not in it
                         self.assertEqual([r[:-1] for r in s["takes"]["XAVC S 4K"]], rates_of(s["label"]))
                         for name, rates in s["takes"].items():
@@ -147,14 +150,14 @@ class BodyFiles(unittest.TestCase):
     def test_no_size_is_offered_at_a_rate_no_camera_was_shown_to_keep_up_with(self):
         pixels = {r[0]: [int(x) for x in r[1].split(" x ")] for r in table("Size")}
         self.assertEqual(set(pixels), {size_of(s) for _b, _fam, _f, sizes in families() for s in sizes})
-        self.assertLessEqual(MORE | BOTH, {(b["model"], s["label"]) for b, _fam, _f, sizes in families() for s in sizes})
+        self.assertLessEqual({x[:2] for x in MORE} | BOTH | SIXTY, {(b["model"], s["label"]) for b, _fam, _f, sizes in families() for s in sizes})
         for b, _fam, _f, sizes in families():
             for s in sizes:
                 w, h = pixels[size_of(s)]
                 self.assertEqual((w % 16, h % 2), (0, 0))
                 for r in rates_of(s["label"]):
                     much = w * h * RATE[r] > MOST
-                    self.assertEqual(much, (b["model"], s["label"]) in MORE, "%s: %s" % (b["model"], s["label"]))
+                    self.assertEqual(much, (b["model"], s["label"], r) in MORE, "%s: %s at %sp" % (b["model"], s["label"], r))
         self.assertGreater(5760 * 3840 * RATE["30"], MOST)
 
     def test_every_step_has_its_place_and_a_routine_goes_in_before_the_calls_into_it(self):
@@ -353,7 +356,8 @@ class BodyFiles(unittest.TestCase):
                     seen.append(b["model"])
                     offers = {fam: ", ".join(s["label"] for s in f["states"][1:]) for fam, f in b["families"].items()}
                     self.assertEqual(offers.get("ntsc"), ntsc, b["model"])
-                    self.assertEqual(offers.get("pal", "no such setting: Frequency 23.98 only"), pal, b["model"])
+                    none = "not yet: set the camera to NTSC (below)" if b["model"] in {m for m, _l in SIXTY} else "no such setting: Frequency 23.98 only"
+                    self.assertEqual(offers.get("pal", none), pal, b["model"])
         self.assertEqual(sorted(seen), sorted(b["model"] for b in BODIES.values()))
 
     def test_the_page_s_file_formats_are_the_body_files(self):
@@ -364,6 +368,9 @@ class BodyFiles(unittest.TestCase):
         self.assertEqual(sorted(quick), sorted({name_of(b) for b, _fam, _f, sizes in families() for s in sizes if fast(s)}))
         also = cameras(re.search(r"Also 50p on the ([^.]+)\.", what["XAVC HS 4K"])[1])
         self.assertEqual(sorted(also), sorted({name_of(b) for b, _fam, _f, sizes in families() for s in sizes if not fast(s) and "50" in rates_of(s["label"])}))
+        sixty = {name_of(b) for b, _fam, _f, sizes in families() for s in sizes if (b["model"], s["label"]) in SIXTY}        # 60p in XAVC S-I 4K, and not in XAVC HS 4K
+        self.assertEqual(set(cameras(re.search(r"Not at 60p on the ([^.(]+) \(below\)\.", what["XAVC HS 4K"])[1])), sixty)
+        self.assertEqual(set(cameras(re.search(r"and at 60p on the ([^.]+) alone\.", what["XAVC S-I 4K"])[1])), sixty)
         for b, fam, _f, sizes in families():
             for s in (x for x in sizes if "takes" in x):
                 with self.subTest(b["model"], family=fam, size=s["name"]):
@@ -376,8 +383,8 @@ class BodyFiles(unittest.TestCase):
                     hs50 = "50" in rates_of(s["label"]) and me in also
                     self.assertEqual(takes.get("XAVC HS 4K", []), [fast(s) + "P"] if fast(s) else ["24P"] if hs else ["50P"] if hs50 else [])
                     self.assertEqual("XAVC S-I 4K" in takes, not fast(s) and me in intra.get(size_of(s), []))
-                    if "XAVC S-I 4K" in takes:           # every rate of the name but the fast ones
-                        self.assertEqual(takes["XAVC S-I 4K"], [r + "P" for r in rates_of(s["label"]) if r in ("24", "25", "30")])
+                    if "XAVC S-I 4K" in takes:           # every rate of the name but the fast ones; 60p on the two cameras that have recorded it
+                        self.assertEqual(takes["XAVC S-I 4K"], [r + "P" for r in rates_of(s["label"]) if r in ("24", "25", "30") or (r == "60" and me in sixty)])
                     self.assertFalse("XAVC S-I 4K" in takes and me in cameras(none))
 
     def test_the_page_s_player_steps_are_the_body_files(self):

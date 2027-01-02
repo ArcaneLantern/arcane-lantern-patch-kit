@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
+#
+# The Open Gate menu's places in the A1 II 4.00. Every address is checked against the camera's own files when the block is built
+# (src/ogmenu.py): the code at a function, the record at a table, the symbol in libmpr.so.
+# Each place was found in the firmware the same way as the other bodies', through a map of this body's util_instance slots onto the
+# A7C II's. This body's menu records are the ZV-E1's, field for field, but its start-up fills no {D, M} / {M, D} maps (a menu id is its
+# data index, layout "a1m2"). The item borrows the key events of the hidden "Shooting for HDR" leaf, as the A7C II's does.
+# appFw.so: first segment address = file offset; second segment address = file offset + data_delta.
+
+model = "ILCE-1M2"
+firmware = "4.00"
+magic = 0x3241474f                      # the block's first word ("OGA2")
+design = { ntsc = "ogmenu_a1m2_v1" }
+
+[appfw]
+data_delta = 0x10000
+dlsym = 0x155fe80
+system_mode = 0x268eb3c
+file_format = 0x7938f80
+page = 0x554a2f0
+page_menu_id = 35
+page_count0 = 36
+page_count_off = 0x60
+page_vis_old = 0x1abbe54
+row_template = 0x5514fb8
+off_text = 0x200a00f
+column = 3
+layout = "a1m2"
+
+[appfw.dialog]
+site = 0x196432c
+target_old = 0x19641f8
+target_new = 0x19642a4
+
+[appfw.containers]
+leaf = 0x70e42f8
+opt = 0x70e4208
+om = 0x70e42c8
+dg = 0x70e4298
+
+[appfw.inserters]
+leaf = 0x1aec148
+opt = 0x1aec39c
+om = 0x1aeccec
+dg = 0x1aecf40
+
+[appfw.custom_key]
+base = 0x3a6a490
+hdr = 0x3acd4b8
+count = 0x3acd4c0
+g0 = 0x3a6a4a0
+g0_name = 0x200606e
+ev_on = 0x21600a0
+ev_off = 0x21600a1
+ev_old = 303
+event_map = 0x70e4388
+tabs = 6
+item_bytes = 0x110
+ref_slot = 2
+ref_index = 0x400
+ref_columns = [1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0]
+g0_slots = 24
+hdr_id = 0x38
+count_min = 4
+count_max = 8
+
+[appfw.item]
+data_index = 0x700
+menu_id = 0x700
+option0 = 5600
+group = 0
+screen = 0x2e0                          # the generic option page
+key_screen = 0xce                       # the compact selector
+modal = 0x0101
+no_setting = 0x3294
+guide = 0x4322
+desc_b8 = [0x4322, 0x9dd]
+desc_off = 0x400
+rows_off = 0x500
+desc_len = 0xc0
+
+[appfw.rec_frame_rate]
+# Sony's own Rec Frame Rate items, one for each File Format: in Movie the item takes no choice while the one the camera shows is greyed (while recording, ...)
+formats = [5, 6, 7, 8, 9, 10, 11]
+items = [[0x1a527f8, 0x1aab97c], [0x1a528d8, 0x1aab7f4], [0x1a529b8, 0x1aab5fc], [0x1a52a98, 0x1aab404],
+         [0x1a52b78, 0x1aab27c], [0x1a52c58, 0x1aab0f4], [0x1a52d38, 0x1aaaf34]]
+
+[appfw.ntsc_pal]
+place = 0x7901fb0
+ntsc = [115, 4526, 4526]
+pal = [115, 4527, 4527]
+
+[appfw.settings]                        # Sony's settings by name (src/steps.py says what each table is): the frame rate, S&Q, Super 35, the camera's mode
+names = 0x53341b0
+types = 0x3df3178
+ranges = 0x3e26d78
+records = 0x5265660
+record_bytes = 48
+kept = 8                                # the person's own choice is this many bytes after the value in use
+
+[appfw.steps]                           # the steps of Sony's the block stands in for (menu.c og_run_*): the function table of each class
+mode = 0x5652be0
+format = 0x565d4e8
+rec = 0x565d588
+crop = 0x5658448
+mode_to = 0xf590                        # the field of a mode step that says which mode it enters, counted from the object's start (steps.py)
+mode_new = 0x2ef4ad0                    # makes a mode step: steps.py holds mode_to to it, and the emulator runs it
+rec_new = 0x2ecbfa4                     # makes a rec step, an object of rec_bytes; rec_made: one place where Sony makes one
+rec_bytes = 0x470
+rec_made = 0x2ecc21c
+raw_out = 0x17649a8                     # where Sony asks whether RAW goes out to a recorder (steps.py _raw): then the item is Off
+
+[libobj]
+inst = 0x1716d8
+mktext = 0x120cfc
+impl = 0x2d3170
+
+[coprocessor]
+imager = 0x1790350                      # the sensor control object (the A1 II kit, L5): +0x6cc the drive-parameter object, +0x170 its records
+ctrl_drvparam = 0x6cc
+rec = 0x170
+lo = 0x108000
+hi = 0x10000000
+buffer_phys = [0x400000000, 0x500000000]   # where the memory manager's 4 KB transfer buffer may lie (system RAM, as on the A7 IV)
+
+[avcam]
+phys = 0x401000000
+
+[libmpr]
+symbol = "_ZN3mpr4EditEPv"              # a function defined in libmpr.so only: finds its load base
+
+[tables]                                # the kit's state tables (helper folder); names of the steps
+screen = "lcdfill_a1m2_v1"              # S16: the whole 3:2 picture on the 3:2 rear screen, and the focus-frame rectangles
+
+# The state is the A1 II kit's own apply with its two options (--rate30 and --rate60): L5, L16, M19, J19 and H19.
+# Every 3:2 size also carries, as on the other bodies (the ZV-E1's body file says more on each):
+# - zafrec (level 16, words): the records of the sensor's second controller, the one for its focus rows, with the numbers of the rows that a 3:2 picture
+#   sends. This body's sensor sends each focus row as two lines; with that counted, the rule that Sony's own modes follow is the other bodies'
+#   (src/focus/focus_rows.py). The row numbers of the 3:2 picture are those of Sony's own full-height modes.
+# - focus32 (level 16, words): Sony's program is told that the picture is 3:2 when it turns a chosen spot or the box of a face into a place on the sensor.
+# - clipinfo (level 19): the clip's XML and the MP4's codec record say what the clip is.
+# It goes in in the order below: first the routine of focus32, then the encoder's tables, then the sensor's side, and last the words that lead to the routine.
+# `takes` keeps out what has no entry of its own in the encoder's tables. Above all XAVC HS 4K at 59.94p: in that format 4:2:2 10-bit stopped an A1
+# until its battery was taken out. File Format and frame rate are what the item can read, not 4:2:0 or 4:2:2, so XAVC HS 4K is taken at 23.98p alone.
+# NTSC only. With still images this body runs at 60 Hz whatever the menu says, so on PAL it changes its system at every change between stills and Movie, and
+# works its stored records out again from the tables in memory; the 3:2 ratio in them does not survive that.
+[families.ntsc]
+mode = 0x8c0                            # 23.98p; its twin 0x28c0, and 0x820 / 0x2820: 29.97p and 59.94p
+more = [0x820, 0x2820, 0x28c0]
+order = ["focus32_a1m2_cave_v1", "ogfile2560_hs_s_a1m2_v3", "ogfilesi2560_a1m2_v2", "ogfile2560r60_a1m2_v1", "clipinfo_a1m2_cave_v1", "clipinfo_a1m2_commit_v1", "outsz2560_a1m2_v1", "zafrec_a1m2_v1", "ogsq_a1m2_v5", "focus32_a1m2_commit_v1"]
+hooks = [["focus32_a1m2_cave_v1", "focus32_a1m2_commit_v1"], ["clipinfo_a1m2_cave_v1", "clipinfo_a1m2_commit_v1"]]
+states = [
+  { name = "Off" },
+  { name = "4K 3:2", label = "4K 3:2 (24/30/60p)", l5 = "ogsq_a1m2_v5", l16 = ["outsz2560_a1m2_v1", "zafrec_a1m2_v1", "focus32_a1m2_cave_v1", "focus32_a1m2_commit_v1"], l19 = ["ogfile2560_hs_s_a1m2_v3", "ogfilesi2560_a1m2_v2", "ogfile2560r60_a1m2_v1", "clipinfo_a1m2_cave_v1", "clipinfo_a1m2_commit_v1"], takes = { "XAVC HS 4K" = ["24P"], "XAVC S 4K" = ["24P", "30P", "60P"], "XAVC S-I 4K" = ["24P", "30P", "60P"] } },
+]

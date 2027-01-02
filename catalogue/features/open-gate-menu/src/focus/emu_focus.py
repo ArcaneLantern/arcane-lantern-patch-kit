@@ -16,7 +16,7 @@ number that stands there in every other mode.
        runs for the moments in which the item writes them
     --broken   every instruction of the routine is left out once, and every word that leads to it: the checks above must notice
 
-BODY: a7iv c2 fx2 a7r5 a7cr s3 zv fx3 fx3a fx30 a6700 zve10m2 fx6. Emulated only: this says what the program does with the words, not what a camera does.
+BODY: a7iv c2 fx2 a7r5 a7cr s3 zv fx3 fx3a fx30 a6700 zve10m2 fx6 a1 a1m2. Emulated only: this says what the program does with the words, not what a camera does.
 """
 import argparse
 import struct
@@ -41,7 +41,7 @@ NUMBERS = range(8)
 HANDS = {"a7iv": (0x7A2870, 0x7A2920, 0x2E0DA4, 0x2E2752), "c2": (0x8C736A, 0x8C7438, 0x32870C, 0x329F0E), "fx2": (0x934C0A, 0x934CD8, 0x34D4AC, 0x34EE00), "a7r5": (0x884D6E, 0x884E36, 0x313C4C, 0x3153B2),
          "a7cr": (0x8C7582, 0x8C7650, 0x32886C, 0x32A06E), "s3": (0x776752, 0x776802, 0x2CEEE8, 0x2D07E8), "zv": (0x8A9610, 0x8A96DE, 0x31CEF4, 0x31E680), "fx3": (0x76132E, 0x7613DE, 0x2C9FAC, 0x2CB8AC),
          "fx3a": (0x76132E, 0x7613DE, 0x2C9FAC, 0x2CB8AC), "fx30": (0x80DFC2, 0x80E08A, 0x2E48D0, 0x2E6034), "a6700": (0x8ABE52, 0x8ABF20, 0x31D590, 0x31ED92), "zve10m2": (0x849430, 0x8494FE, 0x2D88D4, 0x2DA15E),
-         "fx6": (0x76B642, 0x76B6F2, 0x2DA650, 0x2DBE74)}
+         "fx6": (0x76B642, 0x76B6F2, 0x2DA650, 0x2DBE74), "a1": (0x7A11C0, 0x7A1270, 0x2E0324, 0x2E1C78), "a1m2": (0x934F02, 0x934FD0, 0x350274, 0x351B48)}
 
 
 def call_of(d, a):

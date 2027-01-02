@@ -51,6 +51,11 @@ sha256 = "94a6a1e53343ea4a14ebcaa3301d4450cc5207c6315673c0a835eabf8b85d25c"
 size = 2888992
 update_path = "0700_part_image/dev/nflasha15/lib/libObj.so"
 
+[files."libmpr.so"]
+sha256 = "bf2bb4f92dbec60ccefae0e80342bb748e465420b44e57db77b8bc4a9595a658"
+size = 3524776
+update_path = "0700_part_image/dev/nflasha15/lib/libmpr.so"
+
 [files."libsencore.so"]
 sha256 = "4fc3e93e9b5709d775255e9202a1745958679d2077cfdd5fc2a414173435a1da"
 size = 381424

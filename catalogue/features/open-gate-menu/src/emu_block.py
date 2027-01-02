@@ -234,9 +234,10 @@ class Body:
         return {x: rate for w in self.rate0 if rate in self.set_num[w] for x in (w, w + "_kept")}
 
     def bad_rate(self, k):
-        """A frame rate every File Format of state k offers and the state takes in none of them (Off: the first gate's)."""
+        """A frame rate every File Format of state k has a number for and the state takes in none of them (Off: the first gate's). The last one is the
+        other system's, for a state that takes all three of this one's."""
         own = self.takes[k] or self.takes[1]
-        return next(r for r in ("60P", "30P", "24P") if all(r in self.set_num[self.rate_word[f]] and r not in x for f, x in own.items()))
+        return next(r for r in ("60P", "30P", "24P", "50P") if all(r in self.set_num[self.rate_word[f]] and r not in x for f, x in own.items()))
 
     def fmt_bad(self, k):
         """A File Format state k does not take, or None."""

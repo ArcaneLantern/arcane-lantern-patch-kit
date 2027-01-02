@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Arcane Lantern <https://github.com/ArcaneLantern>
-"""Builds the steps "the focus system knows that the picture is 3:2" for the 13 bodies, as word tables (expected_words_<step>.h, the form src/ogmenu.py
+"""Builds the steps "the focus system knows that the picture is 3:2" for the 15 bodies, as word tables (expected_words_<step>.h, the form src/ogmenu.py
 reads):
 
     focus32_<body>_cave_v1    the routine (focus.S) in a free place of the coprocessor's program (cpapp-b.bin)
@@ -38,6 +38,8 @@ BODIES = {
     "a6700": dict(model="ILCE-6700", fw="2.00", build="a6700_200", ask=0x98156A, rows=0x981462, area=0x98154A, holder=0x15C1B98, number=0x6CC, writes=0x889CF4, movie=0x2011CE0, at=0xC12EF4, tight=True),
     "zve10m2": dict(model="ZV-E10M2", fw="1.02", build="zve10m2_102", ask=0x931F6A, rows=0x931DF8, area=0x931F4A, holder=0x1224668, number=0x9DC, writes=0x823618, movie=0x1C138B0, at=0xBC3C00),
     "fx6": dict(model="ILME-FX6", fw="6.02", build="fx6_602", ask=0x86F1EC, rows=0x86E54C, area=None, holder=0x12C28B8, number=0x978, writes=0x774D44, movie=0x1C08ABC, at=0xAD8E00),
+    "a1": dict(model="ILCE-1", fw="4.00", build="a1_400", ask=0x8AA134, rows=0x8AA0B4, area=None, holder=0x1181048, number=0x714, writes=0x7AA7B2, movie=0x1B18720, at=0xB11F00),
+    "a1m2": dict(model="ILCE-1M2", fw="4.00", build="a1m2_400", ask=0xA202A6, rows=0xA20134, area=0xA20286, holder=0x1506738, number=0x9DC, writes=0x90E0CE, movie=0x1F15138, at=0xCC8F00),
 }
 
 

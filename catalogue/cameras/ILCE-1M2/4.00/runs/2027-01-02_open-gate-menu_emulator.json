@@ -1,0 +1,21 @@
+{
+ "format": {
+  "name": "alcat/1",
+  "build": "376f944dc9aa76e2fe57eb9ad677fbb3"
+ },
+ "credit": {
+  "by": "Arcane Lantern",
+  "url": "https://github.com/ArcaneLantern",
+  "licence": "GPL-3.0-only",
+  "terms": "NOTICE, section 7: keep this credit and link, mark your changes, never present this work as your own, never use our names to promote a derivative"
+ },
+ "feature": "open-gate-menu",
+ "design": "ogmenu_a1m2_v1",
+ "date": "2027-01-02",
+ "on": "emulator",
+ "who": "Arcane Lantern",
+ "route": null,
+ "result": "passes",
+ "seen": "The start-up loader 1.9's whole emulation on this firmware's own files (the RAM-only try and the installed loader, 119 checks), with a card that carries every feature the catalogue has for this body that the card builder takes (brightmag, cardspeed-off, hevc-25p, histogram-level-overlay, log-gamut-rows, ntsc-pal-popup-off, open-gate-menu, third-party-battery-pct) and five test modules: each module applied, or left out by its WHEN record, as the loader's own interpreter does it, and the memory the gate left equals the interpreter's byte for byte. The block's cases (379, for NTSC) pass, with a look after each write that nothing leads into a routine that is not whole, and so does Sony's own menu code of this body run on it (191 checks). With the new steps for the autofocus this body's own program names the focus rows that the sensor sends and takes the picture for 3:2. The sensor, output and encoder steps are those of this body's USB kit, byte for byte: with them over USB two A1 IIs have recorded clean clips on NTSC (26 to 31 December 2026; one of them in issue 5 of a1ii-open-gate-test). This is the first version for this body: neither this menu nor the start-up loader has run on one. On PAL the item is not there.",
+ "ref": "Arcane Lantern's loader emulation, 2027-01-02 (loader/bodies/ILCE-1M2/4.00/RESULT_emu_1.9_c1f47589.txt)"
+}

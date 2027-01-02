@@ -111,7 +111,7 @@ the three functions, all but the addresses in them. The item reads On only when 
 
 There are six items, five on the FX2, FX6 and ZV-E10 II.
 
-The A1, A1 II and A9 III have the same four switches, but no menu place has been worked out for them. The A7C and A7 III run older software
+The A1, A1 II and A9 III have the same four switches, but this menu has not been built for them (on the A1 and A1 II its place is known since their Open Gate item). The A7C and A7 III run older software
 and were not looked at.
 
 A choice is refused, and the item goes back to what it was, when the camera is in playback, while it is at work (it records, writes a movie

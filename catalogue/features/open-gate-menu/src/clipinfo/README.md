@@ -2,7 +2,7 @@
 
 Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-only, see [LICENSE](../../../../../LICENSE) and [NOTICE](../../../../../NOTICE).
 
-Two steps for each of twelve camera bodies. Every open gate size of the Open Gate menu item carries them. (The rows in Sony's own 16:9 shape, HD 10-bit, HD from 6K and the ZV-E1's 4K 16:9 300M, do not: size and shape are right there without them.) They change Sony's `libmpr.so` in the camera's memory only. Nothing is saved.
+Two steps for each of fourteen camera bodies. Every open gate size of the Open Gate menu item carries them. (The rows in Sony's own 16:9 shape, HD 10-bit, HD from 6K and the ZV-E1's 4K 16:9 300M, do not: size and shape are right there without them.) They change Sony's `libmpr.so` in the camera's memory only. Nothing is saved.
 
 **Status: one camera has shown the first of the two things.** On Stormbreaker-248's FX3 a 4K 3:2 clip's XML says 3840 x 2560 (this repository, issue 22). Nobody has looked at the level in the header yet. All the rest is emulated on a PC, alone and with the bytes that the finished menu item writes. Two earlier forms by other authors have run on cameras (see "What ran on a real camera").
 
@@ -17,11 +17,11 @@ A clip recorded with Open Gate holds, for example, a 3840 x 2560 picture. Withou
 | codec level in the MP4 header, XAVC S 4K (H.264, `avcC`) | 4.0 | the stream's own |
 | codec level in the MP4 header, XAVC S-I 4K (H.264, `avcC`) | 5.1 | the stream's own |
 
-The stream's own level, as the encoder's tables have it with the menu item's bytes in them. XAVC HS 4K is at 23.98p; 3840 x 2560 also at 50p and 59.94p on the A7R V, and at 50p on the FX30 and A6700. The other two formats are at 23.98p and 25p; 3840 x 2560 (not on the ZV-E10 II) and 4224 x 2816 at 29.97p too, 4992 x 3328 at 29.97p only. XAVC S 4K at 3840 x 2560 is also at 50p on the FX30 and A6700. Which body has which is in the item's [README](../../README.md).
+The stream's own level, as the encoder's tables have it with the menu item's bytes in them. XAVC HS 4K is at 23.98p; 3840 x 2560 also at 50p and 59.94p on the A7R V, and at 50p on the FX30 and A6700. The other two formats are at 23.98p and 25p; 3840 x 2560 (not on the ZV-E10 II) and 4224 x 2816 at 29.97p too, 4992 x 3328 at 29.97p only. XAVC S 4K at 3840 x 2560 is also at 50p on the FX30 and A6700, and at 59.94p on the A1 and A1 II, as XAVC S-I 4K is there. Which body has which is in the item's [README](../../README.md).
 
 | size | bodies | XAVC HS 4K | XAVC S 4K | XAVC S-I 4K |
 |---|---|---|---|---|
-| 3840 x 2560 | all twelve | 5.0; 5.1 at 50p and 59.94p (A7R V); 6.0 at 50p (FX30, A6700) | 5.1; 6.0 at 50p (FX30, A6700) | 5.1; FX30: 6.0 (not on the A7S III and ZV-E10 II) |
+| 3840 x 2560 | all fourteen | 5.0; 5.1 at 50p and 59.94p (A7R V); 6.0 at 50p (FX30, A6700) | 5.1; 6.0 at 50p (FX30, A6700) and at 59.94p (A1, A1 II) | 5.1; 5.2 at 59.94p (A1, A1 II); FX30: 6.0 (not on the A7S III and ZV-E10 II) |
 | 3840 x 2560, 300M | ZV-E1 | 6.0 or 6.1 | 5.1, 6.0 or 6.1 | - |
 | 4224 x 2816 | A7S III, FX3, FX3A, ZV-E1 | 6.0; ZV-E1: 6.0 or 6.1 | 6.0; ZV-E1: 6.0 or 6.1 | 6.0 (ZV-E1 only) |
 | 4992 x 3328 | A7 IV, A7C II, FX2 | - | 6.0 or 6.1 | - |
@@ -34,7 +34,7 @@ One pair serves every size, rate and format: the routines read the size from the
 
 ### Why there is no aspect ratio, also for 6912 x 2880
 
-Sony's own XML reader knows five texts: `4:3`, `16:9`, `256:135`, `512:389` and `mixed`. The answer is the same on all twelve bodies:
+Sony's own XML reader knows five texts: `4:3`, `16:9`, `256:135`, `512:389` and `mixed`. The answer is the same on all fourteen bodies:
 
 - With `3:2` or `12:5` the file is read, but every question about it ends in an error (code 3): basic information, shot marks, clip status, writing it back. The function behind the clip list and "Recover Image DB" (`mpr::GetRecordInfo`) then gives no record for the clip.
 - Without the text everything is read as with today's `16:9`: the same record, the same marks, and it can be written back.
@@ -74,14 +74,14 @@ The first to publish these places was jeromykovatana, on 27 November 2026 for th
 
 | | lynchseattle (`xmlmeta_a7r5_v1`, `codeclevel_a7r5_v1`) | Maximapple (`xml3x2_*`) | this pair |
 |---|---|---|---|
-| bodies | A7R V | nine kits, not the A7CR and the FX30 | twelve bodies |
+| bodies | A7R V | nine kits, not the A7CR, the FX30, the A1 and the A1 II | fourteen bodies |
 | aspect ratio | `3:2` | left out | left out |
 | XAVC S-I size | from its own row | from the row of XAVC S | from its own row |
 | level | H.264 and HEVC, as for 2160 lines | H.264 only, as for 2160 lines | H.264 and HEVC, copied from the stream (A7S III: HEVC from Sony's level function, see above) |
 | entry | a load and a store that become branches | a load that becomes a branch | a call that becomes another call |
 | place of the code | relocation records | relocation records | the empty end of the code's last memory page |
 
-"As for 2160 lines" is right for the menu item's 3840 x 2560, on the A7R V at 50p and 59.94p too. It is not right for 50p on the FX30 and A6700 and for XAVC S-I on the FX30, where the stream says 6.0, or for the larger sizes, where it says 6.0 or 6.1. They need another answer.
+"As for 2160 lines" is right for the menu item's 3840 x 2560, on the A7R V at 50p and 59.94p too. It is not right for 50p on the FX30 and A6700, for XAVC S at 59.94p on the A1 and A1 II and for XAVC S-I on the FX30, where the stream says 6.0, or for the larger sizes, where it says 6.0 or 6.1. They need another answer.
 
 ## Places
 
@@ -101,6 +101,8 @@ Every body's `libmpr.so` is a different file. All addresses are file offsets, wh
 | FX30 6.01 | `2ba4e927c2f9eef1` | `0x2e195c` | 1700 | 224 |
 | ZV-E10 II 1.02 | `8adab656b6ee3e2c` | `0x2bcf54` | 172 | 168 |
 | A6700 2.00 | `95756ae25a7ca0fb` | `0x291484` | 1252 | 224 |
+| A1 4.00 | `bf2bb4f92dbec60c` | `0x2e40a4` | 892 | 224 |
+| A1 II 4.00 | `a19209d3e40fbfac` | `0x2e9814` | 2028 | 224 |
 
 The three calls ("place: Sony's target to ours") and the parameter table:
 
@@ -118,6 +120,8 @@ The three calls ("place: Sony's target to ours") and the parameter table:
 | FX30 | `0x2502d0`: `0x238260` to `0x2e195c` | `0x1d4748`: `0x20ba0c` to `0x2e1990` | `0x1d4cbc`: `0x20beb0` to `0x2e19d4` | `0x2cb138` |
 | ZV-E10 II | `0x22d960`: `0x215960` to `0x2bcf54` | `0x1b1e60`: `0x1e9124` to `0x2bcf88` | `0x1b23d4`: `0x1e95c8` to `0x2bcfb0` | `0x2a7f80` |
 | A6700 | `0x21b5d4`: `0x20386c` to `0x291484` | `0x1a0bf8`: `0x1d7df8` to `0x2914b8` | `0x1a116c`: `0x1d829c` to `0x2914fc` | `0x27e590` |
+| A1 | `0x24f050`: `0x236f7c` to `0x2e40a4` | `0x1d3424`: `0x20a6e8` to `0x2e40d8` | `0x1d3998`: `0x20ab8c` to `0x2e411c` | `0x2cd5b0` |
+| A1 II | `0x254588`: `0x23c47c` to `0x2e9814` | `0x1d8924`: `0x20fbe8` to `0x2e9848` | `0x1d8e98`: `0x21008c` to `0x2e988c` | `0x2d2ca8` |
 
 ### Why these places
 
@@ -139,7 +143,7 @@ Toward a size the encoder's bytes come first, then the routines, then the calls.
 
 ## Checked on the PC
 
-**The pair alone.** `emu_clipinfo.py` runs each body's own `libmpr.so` in Unicorn. Last run, all twelve bodies: 98,466 checks, 0 failed.
+**The pair alone.** `emu_clipinfo.py` runs each body's own `libmpr.so` in Unicorn. Last run, all fourteen bodies: 115,185 checks, 0 failed.
 
 | part | what was compared | per body |
 |---|---|---|
@@ -153,19 +157,19 @@ Toward a size the encoder's bytes come first, then the routines, then the calls.
 
 Does the test notice a mistake? Each instruction of the routines was broken in five ways: 598 of 600 broken forms were noticed, and the other two do the same as the right one. Each call was also left out or led to a wrong routine, on the FX2 and the A7S III: all 13 were noticed. The A7S III's three words were each left out, made wrong by hand and tried with every single bit changed: 154 of 158 were noticed, and the other 4 give the same answer for every number of lines.
 
-**With the finished item's bytes.** `check_menu.py` takes the bytes that the item writes for every size, from its own builder, and shows that the built camera file has the same tables. The menu's own program is not run here; that is the job of `src/emu_block.py`. Last run, twelve bodies, NTSC and PAL, 66 sizes, nine of them in Sony's own shape: 117,795 checks, 0 failed.
+**With the finished item's bytes.** `check_menu.py` takes the bytes that the item writes for every size, from its own builder, and shows that the built camera file has the same tables. The menu's own program is not run here; that is the job of `src/emu_block.py`. Last run, fourteen bodies, NTSC and PAL (the A1 and A1 II on NTSC only), 68 sizes, nine of them in Sony's own shape: 124,878 checks, 0 failed.
 
 | part | what was compared |
 |---|---|
 | menu | the routines are one write, each call a write of its own after them; Off holds the camera's own bytes; the built file has the same tables |
 | stream | the picture size and the level that the encoder's own tables give each File Format and rate of the size: the table above |
 | xml | the clip's XML of every such format: the size's width and lines, no aspect ratio, everything else Sony's |
-| mp4 | whole files, 3,851 in all: the size in the track header and the codec's entry, and the level of the stream in the header |
+| mp4 | whole files of every such format: the size in the track header and the codec's entry, and the level of the stream in the header |
 | others | Sony's own sizes and the proxy clip while a size is on: the same with and without the pair |
 | reader | the camera's record of such a clip: the same with and without the pair |
 | own | a row in Sony's own shape changes nothing in `libmpr.so` |
 
-This is where XAVC S-I is shown at all its sizes (3840 x 2560, 5760 x 3840 and the ZV-E1's 4224 x 2816), 4992 x 3328 with its real encoder step, and 3840 x 2560 at 50p (A7R V, FX30 and A6700) and 59.94p (A7R V). Mistakes put in on purpose on the A7 IV, the A7S III, the A7R V's 59.94p size and the A6700's 25p and 50p size (a call, one of the three words, a row, the track's size or the encoder's tables left at Sony's bytes) were noticed wherever a clip of that size uses the place. (The A7R V's 59.94p size is HEVC only: XAVC S-I's row and the track size of H.264 do nothing there.)
+This is where XAVC S-I is shown at all its sizes (3840 x 2560, 5760 x 3840 and the ZV-E1's 4224 x 2816), 4992 x 3328 with its real encoder step, and 3840 x 2560 at 50p (A7R V, FX30 and A6700) and 59.94p (A7R V, A1 and A1 II). Mistakes put in on purpose on the A7 IV, the A7S III, the A7R V's 59.94p size and the A6700's 25p and 50p size (a call, one of the three words, a row, the track's size or the encoder's tables left at Sony's bytes) were noticed wherever a clip of that size uses the place. (The A7R V's 59.94p size is HEVC only: XAVC S-I's row and the track size of H.264 do nothing there.)
 
 What the emulation does not show: a real recording on a real card (the recorder's program around these functions is not run), the playback screen, the clip list itself, other programs, the camera's own memory (that the free place can be run there follows from the file format and Linux, not from a test), and what happens when a recording and a write meet. The menu item writes only while no movie is being recorded.
 
@@ -184,21 +188,21 @@ This pair, from the menu: Stormbreaker-248's FX3 7.02 on PAL, 2026-12-26, XAVC S
 
 Without any of these steps: AndrewCis gave a ZV-E1 clip in 4224 x 2816 for comparison, its XML says 3840 x 2160, 16:9. InhyukChoi03 saw the same on an A6700 at 3840 x 2560, 50p ([issue 28](https://github.com/ArcaneLantern/a6700-open-gate-test/issues/28), 2026-12-08).
 
-For the A7C II, A7CR, FX2, A7S III, FX3, FX3A, FX30 and A6700 no camera report exists for any form. The authors' code was read, not run, for this work.
+For the A1, A1 II, A7C II, A7CR, FX2, A7S III, FX3, FX3A, FX30 and A6700 no camera report exists for any of these forms. The authors' code was read, not run, for this work.
 
 ## Limits
 
 - **A7S III, XAVC HS 4K.** The level is not a copy there: 6.0 from 2816 lines on. That is the stream's own with the menu item's steps. The kit's USB step for higher bit rates (`ogfile4224r300_s3_v1`) gives the stream 6.1 in its highest bit rates, and the header then says 6.0.
-- **XAVC S-I.** The level routines ask the size of row 0 only. The menu item changes rows 0 and 9 together, and there the level is copied. Some USB kit steps change XAVC S-I alone. With them the XML is right, but the level stays Sony's 5.1 (5.0 for the steps that record it as HEVC). To copy the level there too, the routines would have to ask row 9 as well: about 16 more bytes, for which ten bodies have the room.
+- **XAVC S-I.** The level routines ask the size of row 0 only. The menu item changes rows 0 and 9 together, and there the level is copied. Some USB kit steps change XAVC S-I alone. With them the XML is right, but the level stays Sony's 5.1 (5.0 for the steps that record it as HEVC). To copy the level there too, the routines would have to ask row 9 as well: about 16 more bytes, for which twelve bodies have the room.
 - **Not for the oldest steps** that change XAVC S or XAVC HS alone (`ogfile2560_hs_v1`, `ogfile2560_s_v1`). The pair takes row 0 for both. The menu item does not use them.
 - **Still Sony's text:** `videoCodec` in the XML (for example `AVC_3840_2160_HP@L51`), the level in the MP4's profile box (`VPRF`), and the sensor area in the per-frame metadata. In XAVC S-I that box also says HD for a picture with 2560 lines, because Sony's code gives its 4K label for 2160 lines only; jeromykovatana found that (fx30-open-gate-test, pull request 37). Not changed here.
-- **Sizes wider than 3840 and the proxy clip.** For these sizes the encoder's own step (not this pair) also changes the MP4 writer. A proxy clip recorded beside the open gate clip then says something else in its profile box: level 5.1 instead of 4.0 (H.264; at 720 lines also the High profile instead of Main), or level 5.0 in the High tier instead of 4.1 in the Main tier (HEVC). Nothing else in it changes, and its codec record stays right. (That step also changes one word of the recorder itself, for where an HEVC clip without B pictures starts. For a proxy clip Sony's code goes round that word, on all twelve bodies.) An HD clip recorded on its own is not affected: the menu item takes the size out first.
+- **Sizes wider than 3840 and the proxy clip.** For these sizes the encoder's own step (not this pair) also changes the MP4 writer. A proxy clip recorded beside the open gate clip then says something else in its profile box: level 5.1 instead of 4.0 (H.264; at 720 lines also the High profile instead of Main), or level 5.0 in the High tier instead of 4.1 in the Main tier (HEVC). Nothing else in it changes, and its codec record stays right. (That step also changes one word of the recorder itself, for where an HEVC clip without B pictures starts. For a proxy clip Sony's code goes round that word, on every body with such a size.) An HD clip recorded on its own is not affected: the menu item takes the size out first.
 - **The ZV-E1's 4K 16:9 300M** keeps Sony's header: 5.1 (5.0 in XAVC HS 4K), while the stream says 6.0 or 6.1. The pair acts on clips with more than 2160 lines only.
 - **The stream's own level is not judged.** The standards ask for level 6.0 for a picture as large as 3840 x 2560. The camera's encoder writes 5.0 or 5.1 there, and 6.0 at 50p on the FX30 and A6700 and in the FX30's XAVC S-I. The header now repeats the stream.
 - **A7C II 2.01** exists in two builds. The tables are for version text `32014_05.2025101101`. An earlier one, `32014_05.2025092301`, has another `libmpr.so` (reported by Maximapple); the tables are not made for it.
 - Clips that are already recorded do not change.
 
-Left out: none of the twelve bodies. The FX6, the menu item's thirteenth, was not part of this work. It records other formats (XAVC-I and XAVC-L).
+Left out: of the menu item's fifteen bodies only the FX6. It records other formats (XAVC-I and XAVC-L).
 
 ## Run it again
 
@@ -209,7 +213,7 @@ python -B build_clipinfo.py a7iv --firmware DIR        # makes the body's two ta
 python -B emu_clipinfo.py a7iv --firmware DIR          # tries them: about half a minute, 220 MB
 ```
 
-The bodies' names: `a7iv` (A7 IV), `a7c2` (A7C II), `a7cr` (A7CR), `fx2` (FX2), `a7s3` (A7S III), `fx3` (FX3), `fx3a` (FX3A), `zve1` (ZV-E1), `a7r5` (A7R V), `fx30` (FX30), `zve10m2` (ZV-E10 II), `a6700` (A6700). Without a name the scripts take all twelve. Then `DIR` is a folder with all the extracted updates, each named as its `firmware.toml` says (`extracted_as`).
+The bodies' names: `a7iv` (A7 IV), `a7c2` (A7C II), `a7cr` (A7CR), `fx2` (FX2), `a7s3` (A7S III), `fx3` (FX3), `fx3a` (FX3A), `zve1` (ZV-E1), `a7r5` (A7R V), `fx30` (FX30), `zve10m2` (ZV-E10 II), `a6700` (A6700), `a1` (A1), `a1m2` (A1 II). Without a name the scripts take all fourteen. Then `DIR` is a folder with all the extracted updates, each named as its `firmware.toml` says (`extracted_as`).
 
 | script | what it does | needs besides `--firmware` |
 |---|---|---|
