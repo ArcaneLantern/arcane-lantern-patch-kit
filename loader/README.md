@@ -9,8 +9,8 @@ sent over USB, so a camera can try it with nothing written to its storage.
 
 **Status: version 1.9 is the current version (2026-12-17): built for all sixteen bodies, each build through the whole emulation on
 its body's own files (the installed route included). On the A7 IV it runs installed since 2026-12-17 (section 32.3). Its RAM-only try has
-run on testers' cameras (two FX3 7.02, six FX30 6.01, three more A7 IVs, an A7R V 4.00, two A7S III 5.01, four A7C II 2.01, an A7CR 2.01, an FX6 6.02, a ZV-E1 2.02,
-two A6700 2.00; section 32.4); two of those FX30s, one of the FX3s and the ZV-E1 have it installed, by their testers' reports (sections 32.5, 32.6, 32.9). One
+run on testers' cameras (two FX3 7.02, ten FX30 6.01, four more A7 IVs, an A7R V 4.00, four A7S III 5.01, four A7C II 2.01, two A7CR 2.01, an FX2 1.01, an FX6 6.02, two ZV-E1 2.02,
+four A6700 2.00; section 32.4 and [docs/STATUS.md](../docs/STATUS.md)); three of those FX30s, one of the FX3s, one of the A7 IVs and both ZV-E1s have had it installed, by their testers' reports (sections 32.5, 32.6, 32.9 and docs/STATUS.md). One
 A7C II's tester says it is installed there too; that start's own report is not read yet (section 32.7).** 1.9 takes the two facts only a camera gives out of
 the build: the install library writes them from the camera (section 32 of [DESIGN.md](DESIGN.md)), so every body has the install,
 and the app opens it after that camera's own RAM-only try, as [RULES.md](RULES.md) section 5 says.

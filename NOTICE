@@ -500,7 +500,9 @@ Copyright (C) 2026 Maximapple, licensed under GPL-3.0-only as it was
 contributed. The places on the A7CR were found with Arcane Lantern's research
 tools. Maximapple also found why the menu's items were missing with the dial on
 movie: its block stood at a record that Sony's menu asks about on stills only
-(this repository, issue 59). The correction is written here.
+(this repository, issue 59). IAModder99 found the same on their own, on an FX30,
+and showed there that a record for both modes cures it (issue 64). The correction
+is written here.
 
 The Log and gamut rows (catalogue/features/log-gamut-rows/ and its camera
 files) are Arcane Lantern's own code. Maximapple found that their block did not

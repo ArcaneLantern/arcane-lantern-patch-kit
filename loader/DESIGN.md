@@ -4698,7 +4698,7 @@ room of such a piece and leaves the write out, for every menu, and `catalogue.py
 - What an FX2 had against every size after its first clip (cristinivideo-rgb, issue 29 of the FX2's kit; version 6, which has no words for it): it was most likely the setting *APS-C S35 Shooting*. With it on Off, and with
   version 7, the camera took 5.7K on stills and recorded it (504 pictures at 25p), and again after the power switch. Whether it had stood on On or on Auto is not known. On Auto with a full-frame lens the item should not mind. (Since then: most likely a custom button, section 57.)
 
-## 56. The Open Gate item: the autofocus beside the place that was chosen (2026-12-30, issue 58; an A7C II and an FX2 have run the cure since, section 57)
+## 56. The Open Gate item: the autofocus beside the place that was chosen (2026-12-30, issue 58; an A7C II, an FX2 and an FX30 have run the cure since, sections 57 and 59)
 
 **What testers found.** On salt-fx30's FX30 the focus went back and forth between the person and the background in 4K 3:2 and 5.7K 3:2, while the box stayed on the eye. They then measured it with the camera upright: a
 bottle in front of a white wall was sharp with the smallest focus spot two to three steps of the joystick to its right, in the middle of the picture; in 16:9 it was even on both sides. christian-ofigueiredo had the
@@ -4775,7 +4775,7 @@ Why that FX2 took none is open. The row Off names the reason since version 7, an
 - No camera had run it when this was written; section 57 has what ran since. The way from these numbers to the lens goes through hardware and program parts that were not run here.
 - How far off the focus was near the edges. By the two numbers together the FX30's top strip should have been nearly right and the bottom one 16% off, but christian-ofigueiredo saw the same in both.
 
-## 57. The Open Gate item: four lines before the focus rows on the A7R V and A7CR, and what testers found on 30 December (2026-12-31, issues 16, 44, 57 and 58; the four lines are emulated only)
+## 57. The Open Gate item: four lines before the focus rows on the A7R V and A7CR, and what testers found on 30 December (2026-12-31, issues 16, 44, 57 and 58; the four lines have gone in on an A7R V since, section 59)
 
 **What testers found.** All in tries in RAM, the A7R V with the fourth test build of 0.3.2, the others with the fifth, and the FX2 with the third before it.
 - *A7C II 2.01, NTSC* (cheilladalv-commits, issue 58), `ogmenu_c2_v9`. 4K 3:2 at 24p, the smallest focus spot, a bottle, the camera upright with its hot shoe on the right. The bottle is sharp from three steps of the joystick on
@@ -4840,7 +4840,7 @@ The other six bodies keep the designs of section 56.
 - No camera has run the four lines. Whether they are all that the A7CR's eye needed, only that camera can show. How an A7R V focuses in open gate, nobody has told yet.
 - What takes the A7R V's 50p out at times (section 55).
 
-## 58. The Noise Reduction menu: missing when MENU is opened in movie first (2027-01-01, issue 59; emulated only)
+## 58. The Noise Reduction menu: missing when MENU is opened in movie first (2027-01-01, issue 59; emulated only, but see section 59)
 
 **What was wrong.** A tester's A7S III had this menu's module in place, and its items were not in Movie Settings (kixaep, issue 59). The block adds them while Sony builds its main menu. Nobody tells it when that is, so it stands in the place of a
 function that Sony asks then: whether a record of the menu is shown (the body file's `[hook]`). On the twelve bodies with a stills mode that record was one for stills only. While Sony builds the main menu, it first looks at two bytes of a record,
@@ -4888,3 +4888,29 @@ No other feature stands at a function of a record that is for one mode only.
 - The whole loader emulation with the new cards: twelve bodies, 120 checks each (the A7 IV 111), none failed.
 
 **Not known.** No camera has run the new files. The tester's way round, MENU once on stills, was given to them in the issue; whether the items came there is not known yet.
+
+## 59. What testers found on 1 and 2 January (2027-01-02, issues 16, 58 and 60 to 64)
+
+Nothing was changed for this section. The designs are those of sections 56 to 58 and, where it says so, of 0.3.1.
+
+- *FX30 6.01, the autofocus* (salt-fx30, issue 58), `ogmenu_fx30_v9`, a try in RAM. This is the camera that showed the fault first; section 56 begins with its measurement. The bottle is now sharp for three to four steps of the joystick on
+  either side of the center, by their distance from it. In about five minutes of 5.7K 3:2, at different AF transition speeds, the focus did not go to the background. So the cure has shown itself on three of the 13 bodies.
+- *FX30 6.01, NTSC* (lengPai, issue 62), `ogmenu_fx30_v9`, a try in RAM from a CFexpress Type A card. One clip in 5.7K 3:2 at 24p: 204 pictures of 5760 x 3840 in HEVC 4:2:2 10-bit, about 303 Mb/s, all decoded, each one 1001/24000 s after the
+  one before. It plays in the camera. These are the tester's own words and numbers; the app's report was not attached.
+- *FX30 6.01, NTSC* (IAModder99, issue 64), `ogmenu_fx30_v9` and `nrsw_fx30_v5`, from an app they built on a Mac from our branch, with Maximapple's USB code for macOS. Their Open Gate file has an addition of their own, 5.7K as HEVC All-Intra in
+  XAVC S-I 4K, so what they write about 5.7K is not counted here.
+  - In the try in RAM: 4K 3:2 at 29.97p in XAVC S-I 4K, 750 pictures, and HD from 6K at 59.94p, five clips of 13 to 24 seconds, none lost. A monitor and a recorder on HDMI show the true 3:2 picture. After the power switch the row Off named it, and
+    stills brought the size back.
+  - Noise Reduction takes On, Off and Custom. It works, they write, and so does Roll Lock, which takes effect when it is switched on in movie mode. No clips were compared.
+  - The install: the first one was refused and wrote nothing, because the try still stood in the camera's memory. After a battery pull it went in, and the camera started from it by itself: 630 and 420 pictures in 4K 3:2 at 29.97p, none lost.
+  - Started that way with the dial on movie, the camera had Open Gate in Movie Settings and not one of the Noise Reduction items. That is the fault of section 58, and they found its cause on their own. They put the block at the record `0x43b5ac0`,
+    a page of the next group of Sony's main menu, which is for stills and for movie. With a card made that way all the items are there on that camera, right after a start on movie. In the emulator Sony's menu asks about their record and about ours
+    (`0x4370e90`) once for each main menu, with the dial on stills and on movie, and about the one of version 5 on stills only. So a camera has shown what section 58 rests on. Our own file has not run on one yet.
+- *A7R V 4.00, PAL* (alexdknv, issue 16), `ogmenu_pal_r5_v9`: the first time that the four lines of section 57 went in on a camera. 4K 3:2 at 50p was in place at the first way from stills into movie. After the power switch in movie the name said
+  `Open Gate: go to stills` and the row Off named the power switch, as it is meant to be. No clip yet, and no word on the autofocus.
+- *A7C II 2.01* (cheilladalv-commits, issue 58): a focus motor for manual lenses that goes by the camera's own focus (PDMovie Smart Fusion) works in open gate, on stills and in movie, if it was calibrated in normal 4K; calibrated in open gate it
+  does not set itself up right. Once the picture on the screen was very saturated for a moment and then normal again; why is not known.
+- *A6700 2.00* (issues 60 and 61) and *A7S III 5.01* (issue 63), tries in RAM. With 0.3.1's item indyg18's A6700 on PAL recorded 4K 3:2 at 25p, 3840 x 2560 in XAVC S 4K, and crashed at 50p, which that item is not made for; since 0.3.2 it has steps
+  for 50p (section 38), which have not run from the menu. On SpicyMirror's A6700 (`ogmenu_a67_v9`) and on LombaxAxel's A7S III (`ogmenu_s3_v1` and `big6_s3_v1`) everything was put in place; no clip is known from either.
+
+**Not known.** Whether Roll Lock also takes effect when it is switched on on stills. The block writes the same five places in both modes; the tester was asked.

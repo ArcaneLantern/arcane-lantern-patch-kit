@@ -5,7 +5,7 @@ Copyright (C) 2026 Arcane Lantern — https://github.com/ArcaneLantern. GPL-3.0-
 New items in the camera's own movie menu: turn all of the movie noise reduction off and on, or each of its four parts; and Roll Lock, which
 stops the sensor stabiliser from turning the sensor, for anamorphic lenses.
 
-**How to use it:** Movie Settings ends with Noise Reduction and Roll Lock (FX6: Shooting › Noise Suppression, no Roll Lock). Off turns all movie noise reduction off; On brings it back. NR: Temporal, Luminance, Color and High ISO switch one part each; Noise Reduction then reads Custom. If an earlier USB step left a part off, choose On to clear it. Roll Lock (not on FX2, ZV-E10 II) is for anamorphic lenses: On stops the stabiliser from turning the sensor, nothing else. It starts Off; no camera has tried it yet. Not while recording. The power switch keeps your choices; a battery pull undoes them. If nothing changes, switch to stills and back. A7 IV: do not put Spatial noise reduction off on the same card.
+**How to use it:** Movie Settings ends with Noise Reduction and Roll Lock (FX6: Shooting › Noise Suppression, no Roll Lock). Off turns all movie noise reduction off; On brings it back. NR: Temporal, Luminance, Color and High ISO switch one part each; Noise Reduction then reads Custom. If an earlier USB step left a part off, choose On to clear it. Roll Lock (not on FX2, ZV-E10 II) is for anamorphic lenses: On stops the stabiliser from turning the sensor, nothing else. It starts Off; it has worked on one FX30 so far. Not while recording. The power switch keeps your choices; a battery pull undoes them. If nothing changes, switch to stills and back. A7 IV: do not put Spatial noise reduction off on the same card.
 
 | Item | Choices | What it switches |
 |---|---|---|
@@ -19,9 +19,9 @@ stops the sensor stabiliser from turning the sensor, for anamorphic lenses.
 The noise reduction items change movies and the live view, not photos. Roll Lock has nothing to do with them: Noise Reduction Off, On or
 Custom never touches it.
 
-**Its fourth version works on an A7C II, by clips its tester measured (see the end of this page). Nobody has seen Roll Lock hold the picture still.** The menu's first version, without Roll
-Lock, worked on one FX30, in its tester's words. Roll Lock's five changes ran on one ZV-E1, from the USB kit's step: the camera went on as
-usual, but whether the roll was locked could not be told on its screen (see the end of this page). Every body below is `emulated`.
+**The noise reduction items work on an A7C II, by clips its tester measured, and on two FX30s, in their testers' words. Roll Lock works on one of these FX30s, in its tester's words too (see the
+end of this page).** Nobody has shown or measured a clip with Roll Lock yet. Before, its five changes had run on one ZV-E1, from the USB kit's step: the camera went on as
+usual, but whether the roll was locked could not be told on its screen. Every body below is `emulated`.
 
 ## Roll Lock: what it is for
 
@@ -132,8 +132,10 @@ the FX6. The block adds them while Sony builds its main menu, and for that it st
 entry of that menu. The entry was one for stills only, and Sony asks nothing about an entry that is not for the mode the dial is on. So the
 items came with the first MENU on stills, and stayed from then on, in movie too, until the battery was out. kixaep met it on an A7S III
 (issue 59), and Maximapple found the cause. The block now stands at Lens Compensation, the last page of the group that Movie Settings is in.
-Sony asks about that page once for each main menu, on stills and in movie. The builder refuses a page that is not for both. The
-correction has not run on a camera yet.
+Sony asks about that page once for each main menu, on stills and in movie. The builder refuses a page that is not for both. Our
+correction has not run on a camera yet. But a change of the same kind has: IAModder99 met the fault on an FX30 and found its cause on their own
+(issue 64). They put the block at another entry that is for stills and for movie, and with a card made that way all the items are there on their
+camera right after a start with the dial on movie.
 
 **In the first test build of 0.3.2 the menu took no choice on some cameras.** The block reads and writes the coprocessor's memory through a piece of memory that it asks the camera for. It wanted
 the piece to begin at a multiple of 4,096 bytes, but the camera hands out any multiple of 64. With another piece every choice was refused without a word, and the item went on reading On. That is what
@@ -191,7 +193,7 @@ once. Up, down and sideways shake should look the same both times. Then change t
 
 SerialDestructor asked for noise reduction control in movies. Maximapple made the first such menu, for the ZV-E1 (zve1-open-gate-test, pull
 request 59), and a list of off switches for 16 bodies; both were read while this was made. The noise reduction items use other places and hold none
-of that code. Maximapple also found why the items were missing in movie mode (issue 59).
+of that code. Maximapple also found why the items were missing in movie mode (issue 59), and IAModder99 found it on their own, on an FX30 (issue 64).
 
 **Roll Lock is Maximapple's change.** They found the five places and built it as the USB kits' "4-Axis Anamorphic IBIS Roll Lock", first for the
 ZV-E1 (zve1-open-gate-test, pull request 58). It is part of the A7 IV's, A7C II's, A7S III's and FX30's kits, and proposed for the FX3, A6700 and
@@ -202,15 +204,18 @@ Maximapple's exists they are the same, and on the A7CR they are the tools' own.
 
 - The first version, `nrsw_fx30_v1`, on one FX30 (6.01) in a try in RAM on 24 December 2026; it works, in the tester's words (issue 34).
   Every body has had more versions since: the second takes another word of Sony's step, the third brings Roll Lock, the fourth takes any piece of memory, and the fifth, on every body but the FX6, takes a choice
-  in movie where Sony's frame rate is greyed for good (above). The sixth, again not on the FX6, is there in movie at the first MENU.
+  in movie where Sony's frame rate is greyed for good (above). The sixth, again not on the FX6, is there in movie at the first MENU; no camera has run it yet.
 - The third, `nrsw_*_v3`, on two cameras in tries in RAM on 26 December 2026: an A7C II, where no choice was taken (issue 32), and an FX30, whose tester wrote nothing about it
   (issue 40).
 - The fourth, `nrsw_c2_v4`, on the same A7C II (2.01) in a try in RAM: Noise Reduction can be switched off and on. In two pairs of clips at ISO 12800, On took out 20 to 25% of the brightness grain and 50 to 65% of the color
   noise (cheilladalv-commits, issue 32, 28 December 2026). It also went in place on an A7 IV on PAL on 27 December, in a try in RAM (issue 45); whether it takes a choice there has not been reported.
 - The fourth on an A7S III (5.01) too, in tries in RAM on 31 December 2026: in place, but its items were not in Movie Settings (kixaep, issue 59; above).
+- The fifth, `nrsw_fx30_v5`, on an FX30 (6.01, on NTSC) in a try in RAM on 1 January 2027 (IAModder99, issue 64): all six items are there, Noise Reduction takes On, Off and Custom,
+  and both it and Roll Lock work, in the tester's words. Roll Lock takes effect when it is switched on in movie mode, they add. No clips were compared. With the loader installed, and the
+  camera started with the dial on movie, the items were missing until MENU was opened on stills (above).
 - Roll Lock's five changes as a USB step, on Maximapple's own ZV-E1 (2.02) on 5 December 2026 (zve1-open-gate-test, pull request 58). With
   SteadyShot on, the live view and movie mode ran on without trouble, and so did putting the change back. The difference could not be told on the
   camera's screen without an anamorphic lens. No recording was compared.
 
 **Status:** by the run records of each camera (`catalogue.py matrix`). A body without a run record is `test`. A try in RAM counts for the
-start-up loader only, so the FX30's makes no record here.
+start-up loader only, so the ones above make no record here.
